@@ -1277,7 +1277,7 @@ def render_fast(
     decode = [
         "ffmpeg", "-hide_banner", "-nostdin", "-v", "error", *threads, *source,
         "-frames:v", str(total),
-        "-f", "rawvideo", "-pix_fmt", "yuv420p", "pipe:1",
+        "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "pipe:1",
     ]
     vf = f"subtitles='{_filter_path(ass)}':fontsdir='{_filter_path(cfg.fonts_dir)}'"
     cap = fit.render_cap(plan.duration, cfg)

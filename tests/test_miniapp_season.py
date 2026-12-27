@@ -154,6 +154,6 @@ def test_still_snow_for_people_who_turn_motion_off():
 
 def test_the_decoration_exists_only_in_the_mode():
     assert ':root:not([data-season="ny"]) .ny-only' in CSS
-    assert ':root[data-season="ny"] .ny-hide' in CSS
+    assert 'balance-box__gift ny-only' in HTML
     # Светлая тема тоже празднична: свои токены поверх светлых.
     assert ':root[data-season="ny"][data-theme="light"]' in CSS

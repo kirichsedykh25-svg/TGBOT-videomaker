@@ -93,10 +93,11 @@ class DeferredCut:
         """
         fc, _ = _cut_filter(self.segments, has_audio=True, fps=self.fps, picture=self.picture,
                             offsets=self.offsets, join_layer=self.join_layer)
-        return f"{fc};[ac]anullsink;[vc]{_grid(self.fps)}{video}"
+        fixed = bool(self.picture or self.offsets)
+        return f"{fc};[ac]anullsink;[vc]{_grid(self.fps, fixed=fixed)}{video}"
 
 
-def _grid(fps: int) -> str:
+def _grid(fps: int, *, fixed: bool = False) -> str:
     """Хвост графа реза: ровная сетка кадров и 8 бит, как было у `cut.mp4`.
 
     После `concat` время кадра не обязано лежать на сетке (кусок длится столько,
@@ -104,7 +105,9 @@ def _grid(fps: int) -> str:
     это делает фильтр — одинаково в проходе анализа и в проходе кропа, иначе
     номера кадров у них разошлись бы.
     """
-    return f"fps={fps},format=yuv420p"
+    # The frame-indexed concat already has the exact frame count. Applying
+    # a second fps filter can drop its last frame at EOF on FFmpeg 6.1.
+    return "format=yuv420p" if fixed else f"fps={fps},format=yuv420p"
 
 
 def deferred_path(cut: str | Path) -> Path:
@@ -241,8 +244,11 @@ def _cut_filter(
             # Совместный concat дополнил бы звук тишиной до длины картинки.
             video = "".join(f"[v{i}]" for i in range(n))
             audio = "".join(f"[a{i}]" for i in range(n))
-            output = "[basecut]" if join_layer else "[vc]"
-            parts.extend([f"{video}concat=n={n}:v=1:a=0{output}", f"{audio}concat=n={n}:v=0:a=1[ac]"])
+            output = "[gridcut]" if join_layer else "[vc]"
+            parts.extend([
+                f"{video}concat=n={n}:v=1:a=0,settb=1/{fps},setpts=N{output}",
+                f"{audio}concat=n={n}:v=0:a=1[ac]",
+            ])
             if join_layer:
                 # Оба потока на одной сетке: миллисекунды Matroska не должны
                 # задерживать короткую вставку на один кадр.
@@ -250,7 +256,6 @@ def _cut_filter(
                 path = Path(join_layer).as_posix().replace(":", r"\:").replace("'", r"'\\\''")
                 parts.extend([
                     f"movie=filename='{path}':dec_threads=1,settb=1/{fps}[joins]",
-                    f"[basecut]settb=1/{fps}[gridcut]",
                     "[gridcut][joins]overlay=eof_action=pass[vc]",
                 ])
         else:
@@ -404,7 +409,7 @@ def _defer(
                                picture=picture, join_layer=join_layer)
     resize = "area" if k < 1.0 else "bicubic"
     fc += (
-        f";[vc]{_grid(fps)},split=2[an_t][an_p]"
+        f";[vc]{_grid(fps, fixed=bool(picture))},split=2[an_t][an_p]"
         f";[an_t]scale={thumb_w}:{thumb_h}:flags=area,format=gray[thumbs]"
         f";[an_p]select='not(mod(n\\,{step}))',scale={proxy_w}:{proxy_h}:flags={resize}[proxy]"
     )

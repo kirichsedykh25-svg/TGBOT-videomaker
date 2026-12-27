@@ -1461,7 +1461,7 @@ async def test_rerender_job_sends_job_preset_to_crop(tmp_path, monkeypatch):
     from src.worker import tasks
 
     edl = valid_edl_of([(0.0, 6.0, "hook", "tight"), (6.0, 12.0, "keep", "wide")], 12.0)
-    job = SimpleNamespace(id="job-1", edl=edl.model_dump(), options={"cut": True})
+    job = SimpleNamespace(id="job-1", user_id=7, edl=edl.model_dump(), options={"cut": True})
 
     async def fake_get_job(job_id):
         return job

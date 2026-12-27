@@ -151,7 +151,7 @@ def test_match_cut_uses_moving_frames_and_survives_deferred_render(tmp_path):
     assert "perspective=" not in note.graph()
     rendered = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(src), "-filter_complex", note.graph(),
-        "-map", "[vcut]", "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1",
+        "-map", "[vcut]", "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1",
     ])
     assert len(rendered) == 90 * 320 * 180
     assert frames_of(plain) == note.frames == 90
