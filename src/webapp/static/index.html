@@ -11,6 +11,9 @@
   <!-- Иконки один раз, дальше — <use>. Обводка 1.7, как у всех значков приложения. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <symbol id="i-looks" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></g></symbol>
+      <symbol id="i-captions" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M6 11h3m4 0h5M6 15h7m3 0h2"/></g></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
       <symbol id="i-invite" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19c.8-3.3 3.3-5 6.5-5s5.7 1.7 6.5 5M19 8v6M16 11h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
       <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 3.5 11.6 8.4 16.5 10l-4.9 1.6L10 16.5 8.4 11.6 3.5 10l4.9-1.6zM18 13l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9z" fill="currentColor"/></symbol>
@@ -131,7 +134,7 @@
                 <span data-i18n="hero.title">Готовый ролик</span>
                 <span class="hero__accent" data-i18n="hero.title2">для Reels</span>
               </h1>
-              <p class="hero__sub" data-i18n="hero.sub">Смонтируем ваше видео: вырежем паузы и добавим субтитры.</p>
+              <p class="hero__sub" data-i18n="hero.sub">Субтитры, кадр 9:16 и монтаж без длинных пауз.</p>
             </div>
             <button class="hero__cta" type="button" data-nav="edit">
               <span data-i18n="hero.cta">Загрузить видео</span>
@@ -149,7 +152,7 @@
           <button class="card invite-card" type="button" data-nav="invite" data-needs="referral">
             <span class="invite-card__top">
               <span class="invite-card__icon"><svg width="20" height="20"><use href="#i-invite"/></svg></span>
-              <span class="invite-card__text"><b data-i18n="home.invite">ПАРТНЕРКА</b><span class="muted" id="home-invite-sub">Получайте токены с каждой его покупки</span></span>
+              <span class="invite-card__text"><b data-i18n="home.invite">Пригласить друзей</b><span class="muted" data-i18n="home.invite_sub">Бонус с каждой покупки</span></span>
               <span class="invite-card__chev"><svg width="18" height="18"><use href="#i-chevron"/></svg></span>
             </span>
             <span class="invite-card__bottom">
@@ -198,18 +201,16 @@
             <div class="list list--flush friends" id="ref-friends"></div>
           </div>
 
-          <!-- «Деньги вместо токенов»: кнопка сразу делает партнёром, и карточка
-               становится «Вы партнёр» с настоящим заработком. До этого сумма на
-               картинке — пример, а не чья-то настоящая. -->
+          <!-- Заработок деньгами доступен после включения партнёрства. -->
           <div class="promo">
             <div class="promo__text">
               <b class="promo__title" id="partner-title">Деньги вместо токенов</b>
               <p class="promo__sub"><span id="partner-sub"></span> <button class="promo__link" type="button" id="partner-terms" data-i18n="partner.terms">Условия</button></p>
               <button class="grad-btn" type="button" id="partner-go"><span data-i18n="partner.become">Стать партнёром</span><i class="grad-btn__arrow"><svg width="16" height="16"><use href="#i-arrow"/></svg></i></button>
             </div>
-            <div class="payout" aria-hidden="true">
-              <span class="payout__badge" id="payout-badge">Выплата</span>
-              <b class="payout__sum" id="payout-sum">+4&nbsp;500&nbsp;₽</b>
+            <div class="payout" id="partner-payout" aria-hidden="true" hidden>
+              <span class="payout__badge" data-i18n="partner.earned">Заработано</span>
+              <b class="payout__sum" id="payout-sum"></b>
               <i class="payout__line"></i><i class="payout__line payout__line--short"></i>
               <span class="payout__foot" id="payout-foot"></span>
             </div>
@@ -222,7 +223,6 @@
           <button class="studio-hero" type="button" data-nav="edit">
             <span class="studio-hero__text">
               <b class="studio-hero__title" data-i18n="home.new">Новый ролик</b>
-              <span class="studio-hero__sub" data-i18n="studio.new_sub">Ролик для Reels из вашего видео</span>
               <span class="pill-btn"><span data-i18n="cta.edit">Смонтировать</span><i class="pill-btn__arrow"><svg width="16" height="16"><use href="#i-arrow"/></svg></i></span>
             </span>
             <!-- Экран телефона: кадр последнего готового ролика, а пока роликов
@@ -232,11 +232,10 @@
             </span>
           </button>
 
-          <div class="row-head"><h2 data-i18n="studio.more">Ещё в студии</h2></div>
           <button class="card list-row list-row--card" type="button" data-nav="cover">
             <span class="cover-stack" id="cover-stack" aria-hidden="true"></span>
             <span class="list-row__text">
-              <b><span data-i18n="cover.title">Баннеры и обложки</span><i class="badge badge--new">NEW</i></b>
+              <b data-i18n="cover.title">Баннеры и обложки</b>
               <span class="muted" data-i18n="cover.sub">Для Reels, YouTube и соцсетей</span>
             </span>
             <svg width="18" height="18" class="chev"><use href="#i-chevron"/></svg>
@@ -289,15 +288,7 @@
         <section class="screen" data-screen="edit" hidden>
           <!-- Шаг 1: видео и нарезка -->
           <div class="step" data-step="1">
-            <h2 class="step__title" data-i18n="edit.s1_title">Загрузите видео для ролика</h2>
-            <p class="lead" id="s1-lead" data-i18n="edit.s1_lead">Выберите одно или несколько видео. Склеим их в один ролик для Reels в заданном вами порядке.</p>
-            <p class="muted small" data-i18n="edit.speech_hint">Говорите на камеру. Поддерживаем субтитры на кириллице и латинице. Обычно монтаж занимает 6–10 минут.</p>
-            <p class="muted small" id="long-video-hint" hidden></p>
-            <p class="muted small" id="admin-media-notice" hidden>
-              <span data-i18n="edit.admin_media_notice">Для проверки качества команда ClipLy может видеть исходник и готовый ролик в закрытом чате.</span>
-              <a href="/legal/privacy" target="_blank" rel="noopener" data-i18n="profile.privacy">Политика конфиденциальности</a>
-            </p>
-            <p class="trial-tariff-hint" id="trial-upload-notice" data-i18n="trial.preupload" hidden>Бесплатное превью с водяным знаком. Оригинал открывается после первой оплаты.</p>
+            <h2 class="step__title" data-i18n="edit.s1_title">Добавьте видео</h2>
 
             <div class="seg seg--wide" id="layout-seg" role="radiogroup"></div>
 
@@ -351,7 +342,6 @@
                 <button class="help" type="button" data-help="cut">?</button>
               </div>
               <div class="seg seg--wide" id="cut-seg" role="radiogroup"></div>
-              <p class="muted small" id="cut-hint"></p>
             </div>
 
             <button class="cta" id="next" type="button">
@@ -364,7 +354,7 @@
           <div class="step" data-step="2" hidden>
             <div class="design">
               <div class="design__stage">
-                <div class="preview-wrap" id="preview-wrap">
+                <div class="preview-wrap">
                   <div class="preview" id="preview">
                     <div class="preview__bg">
                       <!-- Демо-ролик превью: нарисованный говорящий человечек. Не
@@ -445,12 +435,11 @@
                         </g>
                       </svg>
                     </div>
-                    <!-- Приёмы поверх демо: что включено галочками, то и видно. -->
+                    <div id="preview-source" aria-hidden="true"></div>
                     <div class="pv-fx" aria-hidden="true">
                       <div class="pv-progress"><i id="pv-progress-fill"></i></div>
                       <div class="pv-label" data-i18n="preview.place">Новый фон</div>
                       <div class="pv-sticker">🔥</div>
-                      <div class="pv-chip" data-i18n="preview.chip">×2 охват</div>
                       <div class="pv-card">
                         <svg viewBox="0 0 200 250" preserveAspectRatio="xMidYMid slice">
                           <rect width="200" height="250" fill="#f6c36b"/><circle cx="140" cy="78" r="30" fill="#fff1c9"/>
@@ -459,185 +448,174 @@
                       </div>
                       <div class="pv-music">♪</div>
                     </div>
-                    <button class="preview__play" id="preview-play" type="button" data-i18n-aria="preview.pause">
-                      <svg viewBox="0 0 24 24" width="16" height="16" class="i-pause"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg>
-                      <svg viewBox="0 0 24 24" width="16" height="16" class="i-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
-                    </button>
-                    <div class="preview__caption" id="preview-caption"></div>
-                    <div class="preview__tag" id="preview-tag"></div>
+                    <div class="preview__caption" id="preview-caption" aria-hidden="true"></div>
                   </div>
+                </div>
+                <span class="preview-note" data-i18n="design.sample">Пример</span>
+                <div class="preview-tools">
+                  <button id="preview-play" type="button">
+                    <svg width="18" height="18" class="i-pause"><use href="#i-pause"/></svg>
+                    <svg width="18" height="18" class="i-play"><use href="#i-play"/></svg>
+                  </button>
+                  <button id="preview-expand" aria-controls="preview" type="button" data-i18n-aria="design.expand" aria-expanded="false">
+                    <svg width="20" height="20"><use href="#i-expand"/></svg>
+                  </button>
                 </div>
               </div>
 
               <div class="design__controls">
-                <!-- Превью стоит на месте, настройки листаются под ним одной
-                     колонкой: карточка субтитров (лента стилей и лента цветов),
-                     эффекты, музыка. Шрифт задаёт стиль — отдельного выбора
-                     шрифта нет: он перекрывал шрифт у всех стилей разом, и стили
-                     выглядели одинаково. -->
+                <div class="design-tabs" id="mode-seg" role="tablist" data-i18n-aria="design.title"></div>
                 <div class="dscroll" id="design-scroll">
-                  <!-- Два способа настроить ролик, открыт один (просьба
-                       владельца 04.12.2026): описать словами — настройки
-                       поставит модель (`/api/wish`) — или включить всё руками.
-                       Выбор сворачивает другой способ; настройки у них общие. -->
-                  <div class="seg seg--wide" id="mode-seg" role="radiogroup"></div>
+                  <section id="panel-look" role="tabpanel" aria-labelledby="tab-look" hidden>
+                    <div class="looks-grid" id="looks-list"></div>
+                    <p class="look-description" id="look-description" aria-live="polite"></p>
+                  </section>
 
-                  <!-- Шаблоны монтажа (`core/looks.py`): готовый вид одним
-                       нажатием — тема, цвет, приёмы и вид картинок. -->
-                  <div class="card looks" id="looks-card" hidden>
-                    <p class="looks__hint muted small" data-i18n="looks.hint">Готовый стиль одним нажатием. Детали можно поправить во вкладке «Вручную».</p>
-                    <div class="looks__list" id="looks-list" role="radiogroup" data-i18n-aria="mode.look"></div>
-                  </div>
-
-                  <div class="card wish" id="wish-card">
-                    <label class="wish__label" for="wish-text" data-i18n="wish.title">Опишите ролик словами</label>
-                    <textarea class="ed-area wish__area" id="wish-text" rows="3" maxlength="500" enterkeyhint="done" data-i18n-placeholder="wish.placeholder"></textarea>
-                    <p class="muted small" data-i18n="wish.hint">ИИ сам включит нужные настройки. Их можно посмотреть и поправить во вкладке «Вручную».</p>
+                  <div class="card wish" id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+                    <label class="wish__label" for="wish-text" data-i18n="wish.title">Каким сделать ролик?</label>
+                    <textarea class="ed-area wish__area" id="wish-text" rows="2" maxlength="500" enterkeyhint="done" data-i18n-placeholder="wish.placeholder"></textarea>
+                    <p class="muted small" data-i18n="wish.hint">Настройки можно поправить вручную.</p>
                     <button class="btn-soft wish__go" id="wish-go" type="button" data-i18n="wish.go">Настроить по описанию</button>
-                    <div class="wish__result" id="wish-result" hidden></div>
+                    <div class="wish__result" id="wish-result" role="status" hidden></div>
                   </div>
 
-                  <div class="dgroup" id="manual-group">
-                  <div class="card picker">
-                    <div class="picker__head"><h2 data-i18n="card.captions">Субтитры</h2></div>
-                    <div class="strip">
-                      <button class="strip__arrow strip__arrow--prev" type="button" data-dir="-1" data-i18n-aria="back" hidden><svg width="18" height="18"><use href="#i-back"/></svg></button>
-                      <div class="strip__track" id="preset-tabs" role="radiogroup" data-i18n-aria="edit.style"></div>
-                      <button class="strip__arrow strip__arrow--next" type="button" data-dir="1" data-i18n-aria="forward" hidden><svg width="18" height="18"><use href="#i-chevron"/></svg></button>
-                    </div>
-                    <div class="strip">
-                      <button class="strip__arrow strip__arrow--prev" type="button" data-dir="-1" data-i18n-aria="back" hidden><svg width="18" height="18"><use href="#i-back"/></svg></button>
-                      <div class="strip__track" id="accent-chips" role="radiogroup" data-i18n-aria="edit.color"></div>
-                      <button class="strip__arrow strip__arrow--next" type="button" data-dir="1" data-i18n-aria="forward" hidden><svg width="18" height="18"><use href="#i-chevron"/></svg></button>
-                    </div>
-                  </div>
-
-                  <!-- Переключатели монтажа — три карточки по смыслу: звук, кадр,
-                       графика. `data-option` — имя поля `JobOptions`; строка с
-                       `data-single-only` прячется в «Двух видео»: там этого
-                       приёма нет вовсе, и галочка ничего бы не меняла. -->
-                  <div class="card options">
-                    <div class="options__head"><h2 data-i18n="edit.sound">Звук</h2></div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.studio">Студийный звук</span>
-                      <button class="help" type="button" data-help="studio">?</button>
-                      <label class="switch"><input type="checkbox" data-option="studio" /><span></span></label>
-                    </div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.sfx">Звуковые эффекты</span>
-                      <button class="help" type="button" data-help="sfx">?</button>
-                      <label class="switch"><input type="checkbox" data-option="sfx" /><span></span></label>
-                    </div>
-                  </div>
-
-                  <div class="card options">
-                    <div class="options__head"><h2 data-i18n="edit.frame">Кадр</h2></div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.tracking">Слежение за головой</span>
-                      <button class="help" type="button" data-help="tracking">?</button>
-                      <label class="switch"><input type="checkbox" data-option="tracking" /><span></span></label>
-                    </div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.camera">Движение камеры</span>
-                      <button class="help" type="button" data-help="camera">?</button>
-                      <label class="switch"><input type="checkbox" data-option="camera" /><span></span></label>
-                    </div>
-                    <div class="toggle-row" data-single-only>
-                      <span class="toggle-row__label" data-i18n="opt.transitions">Переходы</span>
-                      <button class="help" type="button" data-help="transitions">?</button>
-                      <label class="switch"><input type="checkbox" data-option="transitions" /><span></span></label>
-                    </div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.grade">Цветокоррекция</span>
-                      <button class="help" type="button" data-help="grade">?</button>
-                      <label class="switch"><input type="checkbox" data-option="grade" /><span></span></label>
-                    </div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.smooth">Плавность 60 к/с</span>
-                      <button class="help" type="button" data-help="smooth">?</button>
-                      <label class="switch"><input type="checkbox" data-option="smooth" /><span></span></label>
-                    </div>
-                  </div>
-
-                  <div class="card options">
-                    <div class="options__head"><h2 data-i18n="edit.graphics">Графика</h2></div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.captions">Субтитры</span>
-                      <button class="help" type="button" data-help="captions">?</button>
-                      <label class="switch"><input type="checkbox" data-option="captions" /><span></span></label>
-                    </div>
-                    <div class="toggle-row">
-                      <span class="toggle-row__label" data-i18n="opt.title">Заголовок в начале</span>
-                      <button class="help" type="button" data-help="title">?</button>
-                      <label class="switch"><input type="checkbox" data-option="title" /><span></span></label>
-                    </div>
-                    <div class="toggle-row" data-single-only>
-                      <span class="toggle-row__label" data-i18n="opt.broll">Медиа-карточки</span>
-                      <button class="help" type="button" data-help="broll">?</button>
-                      <label class="switch"><input type="checkbox" data-option="broll" /><span></span></label>
-                    </div>
-                    <div class="toggle-row" data-single-only>
-                      <span class="toggle-row__label" data-i18n="opt.visuals">Графика и стикеры</span>
-                      <button class="help" type="button" data-help="visuals">?</button>
-                      <label class="switch"><input type="checkbox" data-option="visuals" /><span></span></label>
-                    </div>
-                    <div class="toggle-row" data-single-only>
-                      <span class="toggle-row__label" data-i18n="opt.backdrop">Смена фона</span>
-                      <button class="help" type="button" data-help="backdrop">?</button>
-                      <label class="switch"><input type="checkbox" data-option="backdrop" /><span></span></label>
-                    </div>
-                    <div class="toggle-row" data-single-only>
-                      <span class="toggle-row__label" data-i18n="opt.progress">Полоса прогресса</span>
-                      <button class="help" type="button" data-help="progress">?</button>
-                      <label class="switch"><input type="checkbox" data-option="progress" /><span></span></label>
-                    </div>
-                  </div>
-
-                  </div>
-
-                  <div class="card music" id="music-card" data-state="empty">
-                    <div class="options__head"><h2 data-i18n="opt.music">Фоновая музыка</h2></div>
-                    <div class="seg seg--wide music__modes" role="group" data-i18n-aria="opt.music">
-                      <button type="button" data-music-mode="off" data-i18n="music.off">Без музыки</button>
-                      <button type="button" data-music-mode="auto" data-i18n="music.auto">Пусть ИИ выбирает</button>
-                      <button type="button" data-music-mode="own" data-i18n="music.own">Своя</button>
-                    </div>
-                    <div id="music-own-fields" class="music__own" hidden>
-                      <input type="file" id="music-file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac" hidden />
-                      <button class="btn-soft music__upload" id="music-file-pick" type="button" data-i18n="music.upload">Загрузить аудиофайл</button>
-                      <p class="music__hint" data-i18n="music.link_hint">Или вставьте прямую HTTPS-ссылку на аудиофайл, который вы вправе использовать.</p>
-                      <div class="music__row">
-                        <svg class="music__icon" width="20" height="20" aria-hidden="true"><use href="#i-music"/></svg>
-                        <input class="music__input" id="music-input" type="url" inputmode="url" autocomplete="off"
-                               autocapitalize="off" spellcheck="false" enterkeyhint="done"
-                               data-i18n-placeholder="music.placeholder" data-i18n-aria="music.placeholder" />
-                        <button class="music__btn" type="button" id="music-paste" data-i18n="music.paste">Вставить</button>
+                  <section id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden>
+                    <div class="caption-bar">
+                      <div class="toggle-row" id="caption-toggle">
+                        <span class="toggle-row__label"><span data-i18n="opt.captions">Субтитры</span><small id="style-count"></small></span>
+                        <button class="help" type="button" data-help="captions">?</button>
+                        <label class="switch"><input type="checkbox" data-option="captions" /><span></span></label>
                       </div>
-                      <label class="music__rights"><input type="checkbox" id="music-rights" /><span data-i18n="music.rights">У меня есть право использовать это аудио</span></label>
-                      <button class="btn-soft music__upload" type="button" id="music-check" data-i18n="music.check_link">Добавить по ссылке</button>
-                      <div class="music__status" id="music-status" role="status" aria-live="polite">
-                        <span class="music__spin" aria-hidden="true"></span>
-                        <svg class="music__ok" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>
-                        <span id="music-status-text"></span>
-                        <button class="icon-btn icon-btn--sm music__clear" type="button" id="music-clear" data-i18n-aria="music.clear" hidden><svg width="16" height="16"><use href="#i-close"/></svg></button>
-                      </div>
-                      <audio class="ed-music-preview" id="music-preview" controls preload="metadata" data-i18n-aria="ed.music.preview" hidden></audio>
+                      <button type="button" id="palette-toggle" aria-controls="accent-chips" aria-expanded="false">
+                        <i class="color-dot"></i>
+                        <span><small data-i18n="design.color">Цвет</small><span id="accent-name"></span></span>
+                        <svg width="16" height="16"><use href="#i-down"/></svg>
+                      </button>
                     </div>
-                    <div class="music__volume" id="music-volume-box" hidden>
-                      <label for="music-volume"><span data-i18n="ed.music.volume">Громкость при сборке</span><output id="music-volume-value" for="music-volume">20%</output></label>
-                      <input type="range" min="0" max="100" step="1" value="20" id="music-volume" data-i18n-aria="ed.music.volume" />
+                    <div class="palette" id="accent-chips" role="group" data-i18n-aria="edit.color" hidden></div>
+                    <div class="caption-grid" id="preset-tabs" role="group" data-i18n-aria="edit.style"></div>
+                    <p id="captions-off" class="muted" data-i18n="design.off" hidden></p>
+                  </section>
+
+                  <div id="panel-effects" class="dgroup" role="tabpanel" aria-labelledby="tab-effects" hidden>
+                    <div class="card options">
+                      <div class="options__head"><h2 data-i18n="edit.frame">Кадр</h2></div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.tracking">Слежение за головой</span>
+                        <button class="help" type="button" data-help="tracking">?</button>
+                        <label class="switch"><input type="checkbox" data-option="tracking" /><span></span></label>
+                      </div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.camera">Движение камеры</span>
+                        <button class="help" type="button" data-help="camera">?</button>
+                        <label class="switch"><input type="checkbox" data-option="camera" /><span></span></label>
+                      </div>
+                      <div class="toggle-row" data-single-only>
+                        <span class="toggle-row__label" data-i18n="opt.transitions">Переходы</span>
+                        <button class="help" type="button" data-help="transitions">?</button>
+                        <label class="switch"><input type="checkbox" data-option="transitions" /><span></span></label>
+                      </div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.grade">Цветокоррекция</span>
+                        <button class="help" type="button" data-help="grade">?</button>
+                        <label class="switch"><input type="checkbox" data-option="grade" /><span></span></label>
+                      </div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.smooth">Плавность 60 к/с</span>
+                        <button class="help" type="button" data-help="smooth">?</button>
+                        <label class="switch"><input type="checkbox" data-option="smooth" /><span></span></label>
+                      </div>
+                    </div>
+
+                    <div class="card options">
+                      <div class="options__head"><h2 data-i18n="edit.graphics">Графика</h2></div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.title">Заголовок в начале</span>
+                        <button class="help" type="button" data-help="title">?</button>
+                        <label class="switch"><input type="checkbox" data-option="title" /><span></span></label>
+                      </div>
+                      <div class="toggle-row" data-single-only>
+                        <span class="toggle-row__label" data-i18n="opt.broll">Медиа-карточки</span>
+                        <button class="help" type="button" data-help="broll">?</button>
+                        <label class="switch"><input type="checkbox" data-option="broll" /><span></span></label>
+                      </div>
+                      <div class="toggle-row" data-single-only>
+                        <span class="toggle-row__label" data-i18n="opt.visuals">Графика и стикеры</span>
+                        <button class="help" type="button" data-help="visuals">?</button>
+                        <label class="switch"><input type="checkbox" data-option="visuals" /><span></span></label>
+                      </div>
+                      <div class="toggle-row" data-single-only>
+                        <span class="toggle-row__label" data-i18n="opt.backdrop">Смена фона</span>
+                        <button class="help" type="button" data-help="backdrop">?</button>
+                        <label class="switch"><input type="checkbox" data-option="backdrop" /><span></span></label>
+                      </div>
+                      <div class="toggle-row" data-single-only>
+                        <span class="toggle-row__label" data-i18n="opt.progress">Полоса прогресса</span>
+                        <button class="help" type="button" data-help="progress">?</button>
+                        <label class="switch"><input type="checkbox" data-option="progress" /><span></span></label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="panel-sound" class="dgroup" role="tabpanel" aria-labelledby="tab-sound" hidden>
+                    <div class="card music" id="music-card" data-state="empty">
+                      <div class="options__head"><h2 data-i18n="opt.music">Фоновая музыка</h2></div>
+                      <div class="seg seg--wide music__modes" role="group" data-i18n-aria="opt.music">
+                        <button type="button" data-music-mode="off" data-i18n="music.off">Без музыки</button>
+                        <button type="button" data-music-mode="auto" data-i18n="music.auto">Пусть ИИ выбирает</button>
+                        <button type="button" data-music-mode="own" data-i18n="music.own">Своя</button>
+                      </div>
+                      <div id="music-own-fields" class="music__own" hidden>
+                        <input type="file" id="music-file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac" hidden />
+                        <button class="btn-soft music__upload" id="music-file-pick" type="button" data-i18n="music.upload">Загрузить аудиофайл</button>
+                        <p class="music__hint" data-i18n="music.link_hint">Или вставьте прямую HTTPS-ссылку на аудиофайл, который вы вправе использовать.</p>
+                        <div class="music__row">
+                          <svg class="music__icon" width="20" height="20" aria-hidden="true"><use href="#i-music"/></svg>
+                          <input class="music__input" id="music-input" type="url" inputmode="url" autocomplete="off"
+                                 autocapitalize="off" spellcheck="false" enterkeyhint="done"
+                                 data-i18n-placeholder="music.placeholder" data-i18n-aria="music.placeholder" />
+                          <button class="music__btn" type="button" id="music-paste" data-i18n="music.paste">Вставить</button>
+                        </div>
+                        <label class="music__rights"><input type="checkbox" id="music-rights" /><span data-i18n="music.rights">У меня есть право использовать это аудио</span></label>
+                        <button class="btn-soft music__upload" type="button" id="music-check" data-i18n="music.check_link">Добавить по ссылке</button>
+                        <div class="music__status" id="music-status" role="status" aria-live="polite">
+                          <span class="music__spin" aria-hidden="true"></span>
+                          <svg class="music__ok" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>
+                          <span id="music-status-text"></span>
+                          <button class="icon-btn icon-btn--sm music__clear" type="button" id="music-clear" data-i18n-aria="music.clear" hidden><svg width="16" height="16"><use href="#i-close"/></svg></button>
+                        </div>
+                        <audio class="ed-music-preview" id="music-preview" controls preload="metadata" data-i18n-aria="ed.music.preview" hidden></audio>
+                      </div>
+                      <div class="music__volume" id="music-volume-box" hidden>
+                        <label for="music-volume"><span data-i18n="ed.music.volume">Громкость при сборке</span><output id="music-volume-value" for="music-volume">20%</output></label>
+                        <input type="range" min="0" max="100" step="1" value="20" id="music-volume" data-i18n-aria="ed.music.volume" />
+                      </div>
+                    </div>
+
+                    <div class="card options">
+                      <div class="options__head"><h2 data-i18n="edit.sound">Звук</h2></div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.studio">Студийный звук</span>
+                        <button class="help" type="button" data-help="studio">?</button>
+                        <label class="switch"><input type="checkbox" data-option="studio" /><span></span></label>
+                      </div>
+                      <div class="toggle-row">
+                        <span class="toggle-row__label" data-i18n="opt.sfx">Звуковые эффекты</span>
+                        <button class="help" type="button" data-help="sfx">?</button>
+                        <label class="switch"><input type="checkbox" data-option="sfx" /><span></span></label>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 <div class="design__foot">
+                  <p class="muted small" id="trial-edit-notice" hidden></p>
                   <button class="cta" id="cta" type="button">
                     <span class="cta__fill" id="cta-fill"></span>
-                    <span class="cta__title" id="cta-title"></span>
-                    <span class="cta__sub" id="cta-sub"></span>
+                    <span class="design-action"><span class="cta__title" id="cta-title"></span><svg width="18" height="18"><use href="#i-arrow"/></svg></span>
+                    <span class="cta__sub" id="cta-sub" aria-live="polite"></span>
                   </button>
                   <button class="link-hint link-hint--strong via-chat" type="button" id="via-chat"><svg width="16" height="16"><use href="#i-chat"/></svg><span data-i18n="chat.go">Через чат с ботом (можно свернуть)</span></button>
-                  <button class="link-quiet link-quiet--center" type="button" id="to-step1" data-i18n="edit.back_to_video">← Вернуться к видео</button>
                 </div>
               </div>
             </div>
@@ -694,7 +672,7 @@
                 <button class="btn-soft ed-trim__del" type="button" id="ed-trim-del" disabled data-i18n="ed.trim_delete">Удалить</button>
                 <button class="btn-soft ed-trim__done" type="button" id="ed-trim-done" data-i18n="ed.trim_done">Готово</button>
               </div>
-              <p class="ed-trim__hint muted small" data-i18n="ed.trim_hint">Листайте ленту пальцем. Кнопка «Разрезать» делит видео под белой чертой. Отделите лишний фрагмент с двух сторон, нажмите на него и удалите.</p>
+              <p class="ed-trim__hint muted small" data-i18n="ed.trim_hint">Разрежьте по белой линии с обеих сторон фрагмента. Выберите его и нажмите «Удалить».</p>
             </div>
             <div class="ed__nav">
               <button class="ed__hist" type="button" id="ed-undo" data-i18n-aria="ed.undo" disabled><svg width="20" height="20"><use href="#i-undo"/></svg></button>

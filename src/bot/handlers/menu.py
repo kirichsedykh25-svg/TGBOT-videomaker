@@ -151,14 +151,12 @@ async def run_action(action: str | None, message: Message, db_user, bot: Bot, us
             text, reply_markup=app_keyboard(None, lang, "btn.begin", "start", style="success"),
         )
     elif action == "balance":
-        done = db_user.videos_done or 0
         enough = db_user.balance // max(1, settings.tokens_per_video)
         await message.answer(
             t(
                 "menu.balance", lang,
                 balance=tokens_text(db_user.balance, lang),
-                enough=enough,
-                done=done,
+                enough=f"{enough} {videos_word(enough, lang)}",
             ),
             reply_markup=balance_keyboard(lang),
         )
@@ -207,8 +205,7 @@ async def run_action(action: str | None, message: Message, db_user, bot: Bot, us
         if already:
             return
         log.info("партнёр: %s", user.id)
-        await message.answer(t("menu.partner", lang, percent=settings.referral_percent,
-                               second=_second_rule(lang), contact=await _payout_contact(lang)))
+        await message.answer(t("menu.partner", lang, contact=await _payout_contact(lang)))
     elif action == "ref_terms":
         if settings.referral_percent <= 0:
             await message.answer(t("menu.referral_off", lang))
@@ -295,7 +292,7 @@ def faq_text(lang: str) -> str:
         price,
         t("faq.limits", lang, min_s=f"{settings.min_video_seconds:.0f}",
           max_m=f"{settings.max_video_minutes:.0f}"),
-        t("faq.tokens", lang, cost=cost),
+        t("faq.tokens", lang),
         storage,
         t("faq.more", lang),
     ])

@@ -1,6 +1,6 @@
 """Тексты и разметка экранов бота по скриншотам владельца.
 
-Тексты сверены с образцом построчно; цвета кнопок — `style` Bot API:
+Проверяем содержание сообщений и цвета кнопок (`style` Bot API):
 `success` — зелёная, `primary` — акцентная (в фиолетовой теме — сиреневая),
 без стиля — цвет темы.
 """
@@ -62,9 +62,8 @@ def test_bottom_menu_colours():
 
 
 def test_balance_screen():
-    # Вместе с огрехами образца: «~0 монтажа», «1 роликов» — так попросил владелец.
-    assert t("menu.balance", "ru", balance="0 токенов", enough=0, done=1) == (
-        "Ваш баланс: 0 токенов\nХватит на ~0 монтажа\nСмонтировано всего: 1 роликов"
+    assert t("menu.balance", "ru", balance="23 токена", enough="1 ролик") == (
+        "Баланс: 23 токена\nХватит на 1 ролик"
     )
     kb = keyboards.balance_keyboard("ru")
     assert _rows(kb) == [[("Пополнить баланс", "success")], [("Пригласить друга", None)]]
@@ -77,7 +76,7 @@ def test_referral_screen():
              second_invited="", earned="0 токенов")
     assert text.endswith(
         "Приглашено: 0 человек\nЗаработано: 0 токенов\n\n"
-        "Чтобы получать деньги вместо токенов, нажмите «Стать партнёром»."
+        "Партнёры получают деньги вместо токенов."
     )
     assert _rows(keyboards.share_keyboard("https://t.me/x?start=1", "ru")) == [
         [("Поделиться", "primary")], [("💼 Стать партнёром", None)], [("Условия программы", None)],
@@ -90,7 +89,7 @@ def test_a_partner_sees_money_and_no_partner_button():
 
     text = t("menu.referral_partner", "ru", percent=30, second="", link="L", invited="1 человек",
              second_invited="", earned=money_text(32970, "ru"))
-    assert "30% от суммы покупки" in text and text.endswith("Заработано: 329,70\u00a0₽")
+    assert "30% с каждой покупки" in text and text.endswith("Заработано: 329,70\u00a0₽")
     assert _rows(keyboards.share_keyboard("https://t.me/x?start=1", "ru", partner=True)) == [
         [("Поделиться", "primary")], [("Условия программы", None)],
     ]
@@ -104,11 +103,7 @@ def test_a_partner_sees_money_and_no_partner_button():
 
 def test_support_screen():
     assert t("menu.support", "ru") == (
-        "Чем помочь?\n\n"
-        "В FAQ собраны короткие ответы на частые вопросы: сколько стоит ролик и где смотреть цены, "
-        "лимиты видео, как считаются токены и сколько хранятся готовые ролики.\n\n"
-        "Если видео не проходит, монтаж завис, списались лишние токены или вопрос не из FAQ, "
-        "напишите оператору. Разберёмся."
+        "Цены, лимиты и сроки хранения — в FAQ. Если что-то не работает, напишите оператору."
     )
     kb = keyboards.support_keyboard("ru")
     assert [[b.text for b in row] for row in kb.inline_keyboard] == [
@@ -194,8 +189,8 @@ async def test_every_inline_button_answers(monkeypatch, action):
     assert answered and msg.sent, action
     if action == "start":
         (text, markup), = msg.sent
-        assert "🎁 Первый ролик: бесплатное превью с водяным знаком" in text
-        assert _rows(markup) == [[("Приступить", "success")]]
+        assert t("start.trial", "ru") in text
+        assert _rows(markup) == [[("Выбрать видео", "success")]]
         assert markup.inline_keyboard[0][0].web_app.url == "https://example.trycloudflare.com"
 
 
@@ -250,7 +245,7 @@ async def test_become_partner_in_the_chat_switches_the_message_in_place(monkeypa
     assert text.startswith("Вы партнёр") and text.endswith("Заработано: 329,70\u00a0₽")
     assert _rows(kb) == [[("Поделиться", "primary")], [("Условия программы", None)]]
     (done, _), = first.sent
-    assert done.startswith("Готово, вы партнёр!") and done.endswith("Для выплаты напишите @infoowner.")
+    assert done == "Вы партнёр. Для выплаты напишите @infoowner."
 
     again = await press("partner")
     assert again.edited and not again.sent, "второе нажатие повторило «Готово»"
@@ -261,13 +256,12 @@ async def test_become_partner_in_the_chat_switches_the_message_in_place(monkeypa
     assert text.endswith("Для выплаты напишите @infoowner.")
 
 
-def test_the_english_partner_reply_names_the_real_button():
+def test_the_english_partner_terms_name_the_real_button():
     from src.bot.keyboards import main_keyboard
 
     labels = [b.text for row in main_keyboard("en").keyboard for b in row]
     referral = t("kb.referral", "en")
     assert referral in labels
-    assert f"“{referral}”" in t("menu.partner", "en", percent=30, second="", contact="support")
     assert f"“{referral}”" in t("menu.ref_terms_partner", "en", percent=30, second="", contact="support")
 
 
@@ -312,11 +306,13 @@ async def test_the_referral_screen_tells_about_friends_of_friends(monkeypatch):
     """Просьба владельца 15.12.2026: с оплат друзей ваших друзей — ещё 10 %;
     заработок с них входит в «Заработано», а сколько их — отдельной строкой."""
     (text, _), = (await _press_referral(monkeypatch, "referral")).sent
-    assert "30% от купленных им токенов на баланс. Оплаты тех, кого пригласят ваши друзья, принесут вам ещё 10%." in text
+    assert "30% от токенов, которые покупают ваши друзья." in text
+    assert "Оплаты тех, кого пригласят ваши друзья, принесут вам ещё 10%." in text
     assert "Приглашено: 2 человека\nДрузья друзей: 5 человек\nЗаработано: 6,5 токена" in text
 
     (text, _), = (await _press_referral(monkeypatch, "referral", partner=True)).sent
-    assert "30% от суммы покупки. Оплаты тех, кого пригласят ваши друзья, принесут вам ещё 10%." in text
+    assert "30% с каждой покупки приглашённых друзей — деньгами." in text
+    assert "Оплаты тех, кого пригласят ваши друзья, принесут вам ещё 10%." in text
     assert text.endswith("Друзья друзей: 5 человек\nЗаработано: 439,60 ₽")
 
     (text, _), = (await _press_referral(monkeypatch, "ref_terms")).sent
@@ -324,8 +320,9 @@ async def test_the_referral_screen_tells_about_friends_of_friends(monkeypatch):
     (text, _), = (await _press_referral(monkeypatch, "ref_terms", partner=True)).sent
     assert text.startswith("Условия для партнёров") and "ещё 10%. Дальше по цепочке" in text
 
-    done, _ = (await _press_referral(monkeypatch, "partner")).sent[0]
-    assert "деньгами, а не токенами. Оплаты тех, кого пригласят ваши друзья, принесут вам ещё 10%." in done
+    activated = await _press_referral(monkeypatch, "partner")
+    assert "ещё 10%" in activated.edited[0][0]
+    assert "ещё 10%" not in activated.sent[0][0]  # Already shown in the updated referral message.
 
 
 async def test_without_the_second_circle_no_text_mentions_it(monkeypatch):

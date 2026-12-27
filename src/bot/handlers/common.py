@@ -82,7 +82,7 @@ def welcome_text(lang: str, *, trial: bool = False) -> str:
     if trial:
         text += f"\n\n{t('start.trial', lang)}"
     if settings.notify_admin_media:
-        text += f"\n\n{t('video.admin_media_notice', lang)}"
+        text += f"\n\n{t('start.privacy', lang)}"
     return text
 
 

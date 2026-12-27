@@ -4,6 +4,7 @@ const {chromium}=require("playwright"),fs=require("fs"),path=require("path"),ass
 const root=path.join(__dirname,"../src/webapp/static");
 const boot=JSON.parse(fs.readFileSync(process.env.CLIPLY_CONVERSION_BOOT,"utf8"));
 const id="11111111-1111-4111-8111-111111111111", link="https://payment.wata.pro/pay-form/mock";
+let submitted;
 let owner=42,created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[];
 function status() {
  const now=new Date(),expires=new Date(+now+(mode==="live"?3600000:-1000));
@@ -12,7 +13,7 @@ function status() {
    final:mode==="paid"||mode==="final",credited:mode==="paid",link_open:mode==="live"};
 }
 (async()=>{
- const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:["--no-sandbox"]});
  try {
   const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU"});
   const page=await context.newPage(),errors=[];
@@ -46,20 +47,63 @@ function status() {
     if(p==="/api/wata/orders/"+id)return owner===42?json(status()):json({error:"Not found"},404);
     if(p==="/api/invoice"){invoice++;return json({code:"pay.starter_pending",error:"Уже открыта оплата"},409);}
     if(p==="/api/uploads"&&m==="POST"){uploads++;return json({upload_id:"synthetic-upload",chunk_bytes:1048576,received:r.request().postDataJSON().size});}
-    if(p==="/api/uploads/synthetic-upload/finish"&&m==="POST"){finishes++;return json({job:{id:"stub",status:"queued",progress:0}});}
+    if(p==="/api/uploads/synthetic-upload/finish"&&m==="POST"){finishes++;submitted=r.request().postDataJSON();return json({job:{id:"stub",status:"queued",progress:0}});}
     if(p.startsWith("/api/"))return json({});
     return r.fulfill({status:404,body:""});
   });
   await page.goto("https://fixture.invalid/?screen=edit");
   await page.locator('[data-screen="edit"]:not([hidden]) #dropzone').waitFor();
-  assert.match(await page.locator("#trial-upload-notice").textContent(),/199|136/);
   await page.locator("#file-input").setInputFiles(process.env.CLIPLY_CONVERSION_VIDEO);
   await page.locator("#next:not(.is-idle)").waitFor();
   await page.locator("#next").click();
   await page.locator('[data-step="2"]:not([hidden])').waitFor();
+  assert.match(await page.locator("#trial-edit-notice").textContent(), /199|136/);
+  // The grid must work at phone widths, without dragging the page or losing
+  // the selected cell when the colour drawer is opened far down the list.
+  await page.locator('#looks-list [data-value="cinema"]').click();
+  await page.locator("#tab-manual").click();
+  assert.equal(await page.locator('#preset-tabs [aria-pressed="true"]').getAttribute("data-value"), "widescreen");
+  const last = page.locator("#preset-tabs button").last();
+  await last.scrollIntoViewIfNeeded();
+  const before = await last.boundingBox();
+  await last.click();
+  assert.deepEqual(await last.boundingBox(), before);
+  await page.locator("#palette-toggle").click();
+  const color = page.locator('#accent-chips [data-value="turquoise"]');
+  assert(await color.evaluate(el => el.getBoundingClientRect().top >= document.querySelector(".caption-bar").getBoundingClientRect().bottom));
+  await color.click();
+  await page.locator("#palette-toggle").click();
+  assert.equal(await last.getAttribute("aria-pressed"), "true");
+  await page.locator("#caption-toggle input").uncheck();
+  assert(await last.isHidden());
+  await page.locator("#caption-toggle input").check();
+  await page.locator("#tab-sound").click();
+  await page.locator('[data-music-mode="off"]').click();
+  await page.locator("#tab-effects").click();
+  await page.locator("#preview-expand").click();
+  assert(await page.locator("#mode-seg").isHidden());
+  await page.locator("#back").click();
+  for (const [width, height] of [[320,568],[390,744],[1280,800]]) {
+    await page.setViewportSize({width, height});
+    await page.locator("#tab-manual").click();
+    await page.waitForFunction(() => document.documentElement.style.getPropertyValue("--view-h") === innerHeight + "px");
+    assert(await page.evaluate(() => {
+      const area = document.querySelector("#design-scroll");
+      const cta = document.querySelector("#cta").getBoundingClientRect();
+      return area.scrollWidth <= area.clientWidth && window.scrollY === 0
+        && area.getBoundingClientRect().bottom <= cta.top && cta.bottom <= innerHeight;
+    }));
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.locator("#cta").click();
   await page.waitForFunction(()=>!document.querySelector('[data-step="1"]').hidden);
+  assert.equal(await page.locator("#preview-source video").count(), 0);
+  assert.equal(await page.locator("html.is-design").count(), 0);
   assert.equal(uploads,1);assert.equal(finishes,1);
+  assert.equal(submitted.preset,boot.presets.at(-1).name);
+  assert.equal(submitted.options.accent,"turquoise");
+  assert.equal(submitted.options.look,"cinema");
+  assert.equal(submitted.options.music,false);
   await page.goto("https://fixture.invalid/?screen=balance");
   await page.locator("#pay:visible").waitFor();
   await page.locator("#pay").click();
@@ -75,14 +119,14 @@ function status() {
   assert.equal(invoice,0);
   await page.reload();
   await page.locator("#wata-resume:visible").waitFor();
-  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent.includes("ранее открытое"));
+  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent === tr("pay.resume_wait"));
   assert.equal(await page.locator("#wata-resume-button").isHidden(),true);
   assert.equal(await page.locator("#pay").isHidden(),true);
   const keys=await page.evaluate(()=>Object.entries(sessionStorage));
   assert(keys.some(([k,v])=>k==="cliply-wata-order:42"&&v.includes("11111111")));
   assert(!JSON.stringify(keys).includes("payment.wata.pro"));
   mode="expired";await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent.includes("истекла"));
+  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent === tr("pay.resume_expired"));
   assert.equal(await page.locator("#wata-resume-button").isHidden(),true);
   mode="final";await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
   await page.locator("#pay:visible").waitFor();

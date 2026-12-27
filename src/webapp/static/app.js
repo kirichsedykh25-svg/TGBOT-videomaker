@@ -14,54 +14,50 @@ const I18N = {
     "title.invite": "Приглашайте друзей", "step": "Шаг {n} из 2",
     "home.new": "Новый ролик",
     "hero.title": "Готовый ролик", "hero.title2": "для Reels",
-    "hero.sub": "Смонтируем ваше видео: вырежем паузы и добавим субтитры.",
+    "hero.sub": "Субтитры, кадр 9:16 и монтаж без длинных пауз.",
     "hero.cta": "Загрузить видео",
-    "home.recent": "Последнее", "home.all": "Все", "home.invite": "ПАРТНЕРКА",
-    "home.invite_sub": "Получайте токены с каждой его покупки", "home.invite_bonus": "+{p}% токенов",
-    "studio.new_sub": "Ролик для Reels из вашего видео",
+    "home.recent": "Последнее", "home.all": "Все", "home.invite": "Пригласить друзей",
+    "home.invite_sub": "Бонус с каждой покупки", "home.invite_bonus": "+{p}% токенов",
     "notif.title": "Уведомления", "notif.empty": "Пока нет уведомлений",
     "notif.done": "Ролик готов", "notif.failed": "Ролик не получился", "notif.failed_sub": "Токены вернулись на баланс",
-    "home.empty": "Роликов пока нет", "home.empty_sub": "Первый ролик появится здесь",
+    "home.empty": "Смонтировать первый ролик",
     "preview.pause": "Пауза", "preview.play": "Воспроизвести",
-    "preview.place": "Новый фон", "preview.chip": "×2 охват",
+    "preview.place": "Новый фон",
     "preview.s1": ["это", "пример", "субтитров", "в", "стиле"],
-    "preview.s2": ["паузы", "уже", "вырезаны"],
-    "preview.s3": ["и", "кадр", "по центру", "лица"],
-    "edit.s1_title": "Загрузите видео для ролика",
-    "edit.s1_lead": "Выберите одно или несколько видео. Склеим их в один ролик для Reels в заданном вами порядке.",
-    "edit.s1_lead_one": "Видео, где человек говорит в камеру. Соберём из него вертикальный ролик с субтитрами.",
-    "edit.drop_many": "Можно выбрать сразу несколько",
+    "preview.s2": ["выделяйте", "главные", "слова"],
+    "preview.s3": ["и", "меняйте", "цвет", "текста"],
+    "edit.s1_title": "Добавьте видео",
     "edit.limits": "до {mb} МБ · от {min} с до {max} мин",
+    "edit.duration": "от {min} с до {max} мин",
     "edit.style": "Стиль субтитров", "edit.font": "Шрифт", "edit.color": "Цвет выделения",
     "edit.sound": "Звук", "edit.frame": "Кадр", "edit.graphics": "Графика",
-    "card.captions": "Субтитры",
-    "wish.title": "Опишите ролик словами", "wish.go": "Настроить по описанию", "wish.busy": "Читаю описание…",
-    "wish.placeholder": "Например: динамично, без музыки, субтитры жёлтые, картинок не надо, начни с самой сильной фразы",
-    "wish.hint": "ИИ сам включит нужные настройки. Их можно посмотреть и поправить во вкладке «Вручную».",
-    "mode.ai": "Описать ИИ", "mode.manual": "Вручную", "mode.look": "Шаблон",
-    "looks.hint": "Готовый стиль одним нажатием. Детали можно поправить во вкладке «Вручную».",
-    "looks.on": "Шаблон «{name}» применён",
+    "design.help": "Что это?", "design.color": "Цвет", "design.spotlight": "Акцент в три строки",
+    "wish.title": "Каким сделать ролик?", "wish.go": "Применить описание", "wish.busy": "Читаю описание…",
+    "wish.placeholder": "Например: жёлтые субтитры, без музыки",
+    "wish.hint": "Настройки можно поправить вручную.",
+    "mode.ai": "С ИИ", "mode.effects": "Эффекты", "mode.look": "Шаблоны",
+    "design.title": "Оформление", "design.sample": "Пример", "design.words": ["Твой", "стиль"],
+    "design.expand": "Увеличить пример", "design.collapse": "Вернуться к настройкам",
+    "design.custom": "Без шаблона", "design.hint": "Выберите шаблон или настройте ролик вручную.",
+    "design.off": "Включите субтитры, чтобы выбрать стиль и цвет.",
     "wish.got": "Понял так:", "wish.cant": "Этого пока не умею:", "wish.same": "Настройки уже такие, как вы описали.",
     "wish.empty": "Сначала напишите, каким должен быть ролик",
     "music.title": "Фоновая музыка", "music.placeholder": "HTTPS-ссылка на аудиофайл", "music.paste": "Вставить",
     "music.checking": "Подготавливаем звук…", "music.ready": "Трек готов · {t}", "music.clear": "Убрать трек",
     "music.hint": "Добавьте свой аудиофайл или прямую ссылку",
     "music.off": "Без музыки", "music.auto": "Пусть ИИ выбирает", "music.own": "Своя",
-    "music.upload": "Загрузить аудиофайл", "music.link_hint": "Или вставьте прямую HTTPS-ссылку на аудиофайл, который вы вправе использовать.",
+    "music.upload": "Загрузить аудиофайл", "music.link_hint": "Или добавьте аудио по прямой HTTPS-ссылке.",
     "music.rights": "У меня есть право использовать это аудио", "music.check_link": "Добавить по ссылке",
-    "music.need_track": "Добавьте свою музыку или выберите другой вариант.",
+    "music.need_track": "Добавьте трек или смените режим.",
     "music.need_rights": "Подтвердите право использовать это аудио.",
     "music.need_https": "Введите прямую HTTPS-ссылку на аудиофайл.",
     "music.catalog": "Треки из библиотеки", "music.current": "Оставить текущий",
     "music.pending": "Дождитесь подготовки аудио.", "music.custom_ready": "Трек готов",
     "music.dropped": "Музыка не успела подготовиться, поэтому ролик будет без неё",
-    "edit.requirements": "Требования к видео", "edit.in_chat": "Загрузить в боте",
+    "edit.requirements": "Требования к видео", "edit.in_chat": "Отправить в бот",
     "edit.untitled": "Видео", "edit.remove": "Убрать видео",
-    "edit.next": "Далее: оформление", "edit.next_idle": "Сначала добавьте видео", "edit.next_ready": "стиль, шрифт и цвет субтитров",
-    "edit.back_to_video": "← Вернуться к видео",
+    "edit.next": "Далее: оформление", "edit.next_idle": "Добавьте видео",
     "opt.cut": "Нарезка", "cut.on": "Вырезать паузы", "cut.off": "Без нарезки",
-    "cut.on_hint": "Уберём затяжные паузы и долгие «эээ», чтобы ролик стал плотнее.",
-    "cut.off_hint": "Видео пойдёт целиком, как снято: только кадр 9:16 и субтитры.",
     "opt.sfx": "Звуковые эффекты", "opt.broll": "Медиа-карточки", "opt.camera": "Движение камеры",
     "opt.studio": "Студийный звук", "opt.tracking": "Слежение за головой", "opt.transitions": "Переходы",
     "opt.grade": "Цветокоррекция", "opt.smooth": "Плавность 60 к/с", "opt.visuals": "Графика и стикеры",
@@ -84,44 +80,43 @@ const I18N = {
     "help.broll": ["Медиа-карточки", "Картинки и короткие клипы по смыслу сказанного. Не чаще одного раза за 8 секунд и никогда поверх субтитров."],
     "help.camera": ["Движение камеры", "На резах кадр чередует общий и крупный план, чтобы склейки читались как монтаж. Выключите, если хотите оставить один план на весь ролик."],
     "req.title": "Требования к видео",
-    "req.duration": "Длительность от {min} с до {max} мин.", "req.size": "Размер до {mb} МБ.",
-    "req.speaker": "В кадре должен быть говорящий человек. Речь должна быть слышна.",
-    "req.orientation": "Подойдёт и вертикальное, и горизонтальное: кадр 9:16 соберём сами.",
-    "req.clips": "Можно до {n} видео: склеим по порядку в один ролик. Длина считается по всем вместе.",
+    "req.duration": "Длительность: от {min} с до {max} мин.", "req.size": "Размер файла: до {mb} МБ.",
+    "req.speaker": "Разборчивая речь. Субтитры — на кириллице или латинице.",
+    "req.orientation": "Видео может быть вертикальным или горизонтальным.",
+    "req.clips": "До {n} видео. Длительность считается суммарно.",
     "clips.title": "Ваши видео · {n}", "clips.total": "всего {t}", "clips.add": "Добавить ещё видео",
     "clips.max": "В один ролик можно добавить не больше {n} видео.",
     "file.too_long": "Сервер не примет видео длиннее {max} мин.",
     "file.too_short": "Видео короче {min} с не подходит для монтажа.",
     "file.long_video_size": "Ролики длиннее {min} мин.: общий размер исходников не более {mb} МиБ.",
-    "req.long_video": "Длиннее {min} мин.: сжатые исходники до {mb} МиБ суммарно, до 1080p и 30 кадров/с. Готовый ролик — до 720p/30 кадров/с.",
+    "req.long_video": "Длиннее {min} мин.: до {mb} МиБ суммарно, 1080p и 30 к/с. Экспорт — до 720p и 30 к/с.",
     "size.mb": "МБ", "size.gb": "ГБ", "dur.s": "с",
     "cta.edit": "Смонтировать", "cta.choose": "Выбрать видео",
     "layout.single": "Одно видео", "layout.split": "Два видео",
     "split.top_title": "Сверху: что показываете", "split.top_sub": "без звука",
     "split.bottom_title": "Снизу: вы в кадре", "split.bottom_sub": "звук и субтитры отсюда",
     "split.need_both": "добавьте оба видео", "split.top_role": "Сверху", "split.bottom_role": "Снизу",
-    "edit.s1_lead_split": "Сверху добавьте то, что показываете. Снизу добавьте видео, где вы в кадре. Соберём из двух видео ролик с субтитрами.",
-    "cta.topup": "Пополнить баланс", "cta.missing": "на ролик не хватает {n}", "clips.stashed": "Остальные видео ({n}) вернутся в режиме «Одно видео»", "cta.one_in_flight": "Новый монтаж можно запустить, когда предыдущий ролик будет готов. А пока видео продолжит загружаться.",
+    "cta.topup": "Пополнить баланс", "cta.missing": "на ролик не хватает {n}", "clips.stashed": "Ещё {n} видео сохранено в режиме «Одно видео».", "cta.one_in_flight": "Следующий монтаж — после текущего. Загрузка продолжится.",
     "file.too_big": "Файл больше {mb} МБ. Выберите видео поменьше", "cover.missing": "на обложку не хватает {n}",
-    "cta.free": "бесплатно для владельца", "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "спишется {c} из {n}",
+    "cta.free": "бесплатно для владельца", "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "К списанию: {c}",
     "cta.uploading": "Загрузка {p}%", "cta.checking": "Проверяю видео…", "cta.keep_open": "не закрывайте приложение до 100%",
     "up.progress": "загружено {p}%", "up.done": "загружено ✓", "up.retry": "загрузка прервалась, повторим",
     "chat.go": "Через чат с ботом (можно свернуть)", "chat.title": "Отправьте видео в чат",
-    "chat.text": "Настройки сохранены. Пришлите видео боту. Telegram загрузит его, даже если свернуть приложение, и монтаж начнётся сам.",
+    "chat.text": "Настройки сохранены. Пришлите видео боту — монтаж начнётся сам, даже если свернуть приложение.",
     "chat.no_music": "Музыка по ссылке добавляется только при загрузке в приложении",
     "upload.lost": "Связь оборвалась во время загрузки. Попробуйте ещё раз.",
-    "toast.queued": "Ролик в очереди. Можно добавить следующий.",
+    "toast.queued": "Ролик в очереди. Результат придёт в чат.",
     "err.title": "Не получилось",
     "balance.unlimited": "без ограничений",
-    "balance.note": "Один ролик стоит {c}. Если монтаж не получится, токены вернутся на баланс.",
-    "balance.note_admin": "Вы владелец бота: монтаж бесплатный, баланс не списывается.",
+    "balance.note": "Монтаж: {c}. При сбое токены вернутся.",
+    "balance.note_admin": "Монтаж без списаний.",
     "status.queued": "в очереди", "status.running": "монтируется", "status.done": "готов", "status.failed": "не получилось", "status.cancelled": "отменён",
     "jobs.all": "Все",
-    "jobs.empty": "Роликов пока нет", "jobs.empty_hint": "Загрузите видео. Готовый ролик придёт в чат и появится здесь.",
+    "jobs.empty": "Роликов пока нет", "jobs.empty_hint": "Смонтируйте первый ролик.",
     "jobs.empty_filter": "Здесь пока пусто",
     "jobs.to_edit": "К монтажу", "jobs.reel": "Монтаж", "jobs.refunded": "Токены вернулись на баланс.",
     "jobs.keep": "хранится до {d}", "jobs.purged_short": "удалён с сервера",
-    "jobs.purged": "Удалён с сервера по сроку хранения. В чате ролик остался.",
+    "jobs.purged": "Срок хранения истёк. Ролик остался в чате.",
     "jobs.send": "Прислать в чат", "jobs.sent": "Отправил в чат.", "jobs.not_sent": "Не отправилось",
     "nav.editor": "Редактирование", "ed.build": "Собрать", "ed.scene_of": "{n} / {m}", "ed.general": "Общие",
     "ed.text_scene": "Текст сцены", "ed.picture": "Картинка", "ed.on_picture": "На картинке: «{w}»", "ed.own_picture": "Своё фото",
@@ -133,13 +128,13 @@ const I18N = {
     "ed.trim": "Вырезать", "ed.trim_split": "Разрезать", "ed.trim_delete": "Удалить",
     "ed.trim_restore": "Вернуть", "ed.trim_done": "Готово", "ed.trim_piece": "Кусок {s} с · {t}",
     "ed.trim_piece_cut": "Вырезано {s} с · {t}", "ed.trim_pick": "Нажмите на кусок ленты, чтобы выбрать его",
-    "ed.trim_hint": "Листайте ленту пальцем. Кнопка «Разрезать» делит видео под белой чертой. Отделите лишний фрагмент с двух сторон, нажмите на него и удалите.",
+    "ed.trim_hint": "Разрежьте по белой линии с обеих сторон фрагмента. Выберите его и нажмите «Удалить».",
     "ed.trim_all": "Так в ролике ничего не останется", "ed.trim_edge": "Здесь уже край куска",
     "ed.zoom_in": "Крупнее", "ed.zoom_out": "Мельче",
     "ed.layout": "Оформление", "ed.layout.backdrop": "Смена фона", "ed.layout.paper": "Белый лист",
     "ed.layout.card_top": "Доска", "ed.layout.phone": "Рамка телефона", "ed.layout_off": "убрано",
-    "ed.layout_hint": "На этом отрезке используется раскладка «{l}». Уберите её, чтобы оставить исходное видео.",
-    "ed.layout_back_hint": "Оформление «{l}» убрано: здесь будет видео как снято.",
+    "ed.layout_hint": "«{l}» на этом участке. Можно вернуть исходный кадр.",
+    "ed.layout_back_hint": "Исходный кадр вместо «{l}».",
     "ed.layout_remove": "Убрать оформление", "ed.layout_keep": "Вернуть оформление", "ed.layout_gone": "оформление убрано",
     "ed.music.title": "Фоновая музыка", "ed.music.current": "Текущий трек", "ed.music.volume": "Громкость при сборке",
     "ed.music.preview": "Прослушать трек", "ed.music.preview_error": "Не удалось воспроизвести трек",
@@ -152,7 +147,7 @@ const I18N = {
     "ed.speech": "Речь · текста в кадре нет", "ed.show_text": "Текст в кадре", "ed.show.on": "показан", "ed.show.off": "скрыт",
     "ed.cut_hint": "Нажмите на слова, чтобы убрать их из кадра и звука.",
     "ed.upload": "Добавить фото", "ed.uploading": "Загружаю фото…", "ed.remove_pic": "Убрать картинку",
-    "ed.media_hint": "Выберите до {n} фото. Они появятся по очереди поверх видео в этой сцене.",
+    "ed.media_hint": "До {n} фото. В сцене они появятся по очереди.",
     "ed.replace_pic": "Свои фото заменят текущую картинку.", "ed.photos": "{n} фото",
     "ed.photo": "Фото {n}", "ed.earlier": "Показать фото {n} раньше", "ed.later": "Показать фото {n} позже",
     "ed.remove_photo": "Убрать фото {n}", "ed.photo_limit": "В одной сцене может быть до {n} фото.",
@@ -162,43 +157,36 @@ const I18N = {
     "ed.started": "Собираю версию {n}. Готовый ролик придёт в чат.", "ed.nothing": "Сначала что-нибудь поменяйте",
     "ed.leave": "Правки не сохранятся.", "ed.leave_title": "Выйти из редактора?", "ed.leave_ok": "Выйти",
     "ed.no_tokens_title": "Не хватает токенов", "ed.hint_cost": "Сборка стоит {c}.",
-    "ed.no_tokens": "Сборка версии стоит {c}, на балансе {n}. Пополните баланс и вернитесь назад. Правки сохранятся.",
+    "ed.no_tokens": "Сборка: {c}. Баланс: {n}. Пополните баланс — правки сохранятся.",
     "ed.confirm_title": "Новая версия", "ed.cancel": "Отмена", "ed.sending": "Отправляю правки…",
     "ed.preview": "После сборки", "ed.changed": "изменено", "ed.preview_cut": "вырезано: {w}",
-    "ed.hint": "Правок: {n}. Нажмите «Собрать», чтобы получить новую версию ролика с этими правками.",
+    "ed.hint": "Правок: {n}.",
     "ed.global": "общие настройки для всего ролика",
     "jobs.edit": "Редактировать", "jobs.version": "{t} · версия {n}",
-    "jobs.download": "Скачать оригинал (полное качество)", "jobs.download_cover": "Скачать изображение",
-    "trial.ready": "Твой первый ролик готов!",
-    "trial.starter": "Стартовый пакет · один раз",
-    "trial.starter_terms": "Открой оригинал без водяного знака и получи {n} токенов на следующий ролик.",
-    "trial.pay_now": "Открыть за {price}",
-    "trial.preupload": "Бесплатное превью с водяным знаком. Оригинал без знака открывается после первой оплаты.",
-    "trial.preupload_starter": "Бесплатное превью с водяным знаком. Первый платёж {price} откроет оригинал и даст {n} токенов на следующий ролик.",
-    "edit.admin_media_notice": "Для проверки качества команда ClipLy может видеть исходник и готовый ролик в закрытом чате.",
-    "edit.speech_hint": "Говорите на камеру. Поддерживаем субтитры на кириллице и латинице (например русский и английский); без разборчивой речи результат не получится. Обычно монтаж занимает 6–10 минут, готовый ролик пришлём в чат.",
+    "jobs.download": "Скачать оригинал", "jobs.download_cover": "Скачать изображение",
+    "trial.ready": "Ваш ролик готов",
+    "trial.starter": "Стартовый пакет",
+    "trial.starter_package_hint": "Только первая покупка",
+    "trial.starter_terms": "Оригинал без водяного знака + {n} на следующие ролики.",
+    "trial.pay_now": "Открыть оригинал за {price}",
+    "trial.preupload": "Превью бесплатно, с водяным знаком. Оригинал — после первой оплаты.",
+    "trial.preupload_starter": "Бесплатное превью с водяным знаком. Первая покупка: оригинал + {n} за {price}.",
     "trial.badge": "Пробная версия",
-    "trial.title": "Забери видео без водяного знака",
-    "trial.subtitle": "Ролик уже смонтирован. Пополни баланс на любую доступную сумму, и оригинал сразу станет доступен.",
-    "trial.benefit_quality": "Полное качество исходного результата",
-    "trial.benefit_clean": "Никакого водяного знака",
-    "trial.benefit_keep": "Токены остаются на следующие ролики",
-    "trial.price": "Пакеты от {price}",
-    "trial.unlock": "Открыть чистый ролик",
-    "trial.free_download": "Скачать пробную версию",
-    "trial.free_hint": "Можно скачать сейчас с водяным знаком",
-    "trial.unlocked": "Оригинал разблокирован!",
-    "trial.pay_hint": "Первое пополнение открывает все твои оригиналы без повторного монтажа.",
-    "studio.more": "Ещё в студии", "cover.title": "Баннеры и обложки", "cover.sub": "Для Reels, YouTube и соцсетей", "cover.reel": "Ролик",
+    "trial.subtitle": "Первое пополнение откроет ролик без водяного знака в полном качестве.",
+    "trial.unlock": "Открыть оригинал",
+    "trial.free_download": "Скачать с водяным знаком",
+    "trial.unlocked": "Оригинал доступен",
+    "trial.pay_hint": "Первое пополнение откроет все оригиналы без водяного знака.",
+    "cover.title": "Баннеры и обложки", "cover.sub": "Для Reels, YouTube и соцсетей", "cover.reel": "Ролик",
     "cover.random": "Случайные", "cover.all": "Все стили", "cover.less": "Свернуть", "cover.caption": "Надпись",
-    "cover.format": "Формат", "cover.who": "Источник изображения", "cover.graphic": "Графика", "cover.graphic_hint": "Создадим абстрактный фон с надписью — не нужно загружать фото.", "cover.need_text": "Введите надпись для баннера", "cover.from_video": "Из ролика", "cover.from_photo": "Своё фото",
-    "cover.video_hint": "Возьмём кадр, где вас хорошо видно анфас.",
-    "cover.photo_hint": "Загрузите фото, где вас хорошо видно. Надпись появится под лицом.",
+    "cover.format": "Формат", "cover.who": "Источник изображения", "cover.graphic": "Графика", "cover.graphic_hint": "Фон с надписью, без фото.", "cover.need_text": "Введите надпись для баннера", "cover.from_video": "Из ролика", "cover.from_photo": "Своё фото",
+    "cover.video_hint": "Выберем кадр, где хорошо видно лицо.",
+    "cover.photo_hint": "Выберите фото с хорошо видимым лицом.",
     "cover.photo_pick": "Выбрать фото", "cover.photo_done": "Фото загружено · заменить",
-    "cover.go": "Создать обложку", "cover.charge": "спишется {c} из {n}", "cover.free": "готовая обложка придёт в чат",
-    "cover.need_reel": "Сначала смонтируйте ролик", "cover.need_reel_sub": "Обложка делается из готового ролика.",
+    "cover.go": "Создать обложку", "cover.charge": "К списанию: {c}", "cover.free": "готовая обложка придёт в чат",
+    "cover.need_reel": "Сначала смонтируйте ролик",
     "cover.need_photo": "сначала выберите фото",
-    "cover.started": "Рисую обложку. Она придёт в чат и появится в «Результатах».", "cover.ready": "Обложка готова",
+    "cover.started": "Обложка в работе. Результат придёт в чат.", "cover.ready": "Обложка готова",
     "jobs.reels": "Ролики", "jobs.covers": "Обложки",
     "tariffs.balance": "Баланс", "tariffs.history": "История", "tariffs.package": "Пакет", "tariffs.method": "Способ оплаты",
     "pkg.per": "до {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "популярный", "pkg.save": "выгода −{n}%",
@@ -206,57 +194,55 @@ const I18N = {
     "method.applepay": "Apple Pay", "method.googlepay": "Google Pay",
     "method.card": "Visa / Mastercard (Европа) 🌍", "method.sbp": "СБП 💳", "method.crypto": "Криптовалюта 🪙",
     "method.stars": "Telegram Stars ⭐", "method.from": "от {n} ₽",
-    "pay.opening": "Открываю оплату…", "pay.waiting": "Ждём оплату. После оплаты вернитесь в приложение: токены придут в течение минуты",
-    "pay.not_paid": "Оплата пока не подтверждена. Если банк уже списал деньги, дождитесь обновления баланса или обратитесь в поддержку.",
+    "pay.opening": "Открываю оплату…", "pay.waiting": "После оплаты вернитесь сюда. Токены появятся в течение минуты.",
+    "pay.not_paid": "Оплата не подтверждена. Если деньги списались, дождитесь обновления баланса или напишите в поддержку.",
     "pay.resume": "Вернуться к оплате",
-    "pay.resume_live": "Есть незавершённая оплата. Вернись по той же ссылке, повторный заказ не нужен.",
-    "pay.resume_wait": "Есть незавершённая оплата. Вернись в ранее открытое окно банка или дождись проверки статуса.",
-    "pay.resume_expired": "Ссылка оплаты истекла. Если оплата уже начата, дождись подтверждения банка.",
+    "pay.resume_live": "Продолжите начатую оплату по той же ссылке.",
+    "pay.resume_wait": "Вернитесь в окно банка или дождитесь подтверждения.",
+    "pay.resume_expired": "Ссылка истекла. Если вы уже оплатили, дождитесь подтверждения банка.",
     "pay.resume_check": "Проверяем ранее начатую оплату…",
-    "pay.resume_unavailable": "Не удалось открыть ссылку. Вернись в окно банка или дождись проверки статуса.",
+    "pay.resume_unavailable": "Не удалось открыть ссылку. Проверьте оплату в окне банка.",
     "pay.title": "Оплата", "pay.update": "Обновите Telegram: эта версия не поддерживает оплату звёздами.",
     "pay.failed": "Оплата не прошла", "pay.failed_text": "Звёзды не списаны. Попробуйте ещё раз.",
     "pay.crediting": "Оплачено. Зачисляю…", "pay.credited": "Зачислено: {n} {w}.", "pay.later": "Оплата прошла, баланс обновится через минуту.",
     "history.title": "История", "history.empty": "Оплат пока не было",
     "history.payment": "Покупка пакета", "history.bonus": "Бонус за друга", "history.bonus2": "Бонус за друга друга",
-    "invite.lead": "За каждую оплату друга вы получаете {p}% от купленных им токенов прямо на баланс.{s}",
+    "invite.lead": "{p}% от токенов, которые покупают ваши друзья.{s}",
     "invite.your_link": "Ваша ссылка", "invite.copy": "Скопировать", "invite.share": "Поделиться",
     "invite.copied": "Ссылка скопирована",
     "invite.all_time": "За всё время", "invite.came": "Пришли", "invite.paid": "Оплатили", "invite.earned": "Токенов",
     "invite.today": "+{n} сегодня",
-    "invite.credit": "Накоплено {n} токена. Как только накопится целый токен, он поступит на баланс.",
+    "invite.credit": "{n} токена накоплено. Целые токены зачисляются на баланс.",
     "invite.friends": "Приглашённые", "invite.sum_came": "пришли", "invite.sum_paid": "оплатили",
     "invite.sum_came_one": "пришёл", "invite.sum_paid_one": "оплатил",
     "invite.shown": "Показаны последние {n} из {total}",
-    "invite.none_period": "За этот период по вашей ссылке никто не зарегистрировался.",
-    "invite.none_all": "По вашей ссылке пока никто не зарегистрировался.",
+    "invite.none_period": "За этот период приглашений нет.",
+    "invite.none_all": "Поделитесь ссылкой, чтобы пригласить первого друга.",
     "invite.friend_paid": "оплатил", "invite.friend_waiting": "ещё не покупал", "invite.noname": "Без имени",
     "period.7": "7 дней", "period.30": "30 дней", "period.0": "Всё время", "period.title": "Период",
     "partner.title": "Деньги вместо токенов", "partner.terms": "Условия", "partner.become": "Стать партнёром",
-    "partner.sub": "Получайте {p}% от оплат приглашённых деньгами, а не токенами.",
-    "partner.payout": "Выплата", "partner.payout_foot": "{p}% · на карту",
-    "partner.terms_text": "Партнёрам платим за приглашённых деньгами, а не токенами: {p}% с каждой их оплаты.{s} Нажмите «Стать партнёром», чтобы сразу получить статус.",
+    "partner.sub": "{p}% от покупок приглашённых.",
+    "partner.terms_text": "{p}% с каждой оплаты приглашённых — деньгами вместо токенов.{s} Статус включается сразу.",
     "partner.you": "Вы партнёр", "partner.you_sub": "Вы получаете {p}% от оплат приглашённых деньгами.",
     "partner.earned": "Заработано", "partner.earned_foot": "{p}% · от друзей",
     "partner.earned_foot2": "{p}% + {s}% · друзья и их друзья",
-    "partner.you_terms": "Вы партнёр: с каждой оплаты приглашённых вам начисляется {p}% от суммы деньгами, а не токенами.{s} Заработок виден на этой странице. Для выплаты напишите в поддержку.",
-    "partner.done": "Готово, вы партнёр! Теперь вы получаете деньги",
-    "invite.lead_partner": "За каждую оплату друга вам начисляется {p}% от суммы деньгами.{s}",
+    "partner.you_terms": "{p}% с каждой оплаты приглашённых.{s} Для выплаты напишите в поддержку.",
+    "partner.done": "Вы партнёр",
+    "invite.lead_partner": "{p}% от покупок друзей — деньгами.{s}",
     "invite.second": " Оплаты тех, кого пригласят ваши друзья, принесут вам ещё {p}%.",
     "invite.second_title": "Друзья друзей · {p}%:",
-    "home.invite_sub_partner": "Приводите клиентов и Получайте деньги с каждой их покупки",
     "home.invite_bonus_partner": "+{p}% деньгами",
-    "profile.invite_sub_partner": "Деньгами: {p}% с каждой оплаты",
-    "invite.text": "Монтирую вертикальные ролики за пару минут: субтитры, паузы, кадр 9:16.",
+    "profile.invite_sub_partner": "{p}% с покупок друзей деньгами",
+    "invite.text": "ClipLy монтирует видео для Reels: субтитры, кадр 9:16, нарезка пауз.",
     "profile.noname": "Без имени",
     "profile.language": "Язык", "profile.theme": "Тема",
     "profile.season": "Новогодний режим",
-    "hero.badge_ny": "С наступающим!", "hero.badge_ny_em": "Видео за 2 минуты",
-    "profile.invite": "Пригласить друга", "profile.invite_sub": "{p}% с каждой оплаты на ваш баланс",
+    "hero.badge_ny": "С наступающим!",
+    "profile.invite": "Пригласить друга", "profile.invite_sub": "{p}% от купленных друзьями токенов",
     "profile.channel": "Официальный канал", "profile.support": "Поддержка",
     "profile.offer": "Публичная оферта", "profile.privacy": "Политика конфиденциальности",
     "profile.hint_admin": "Вы в списке владельцев: монтаж без списаний. Чтобы проверить оплату как обычный пользователь, уберите свой id из ADMIN_IDS.",
-    "blocker.title": "Откройте из Telegram", "blocker.text": "Приложение работает внутри бота: нажмите кнопку «Открыть» в чате.",
+    "blocker.title": "Откройте из Telegram", "blocker.text": "Нажмите «Открыть» в чате с ботом.",
     "blocker.failed": "Не получилось открыть",
   },
   en: {
@@ -266,54 +252,50 @@ const I18N = {
     "title.invite": "Invite friends", "step": "Step {n} of 2",
     "home.new": "New reel",
     "hero.title": "Your video,", "hero.title2": "ready for Reels",
-    "hero.sub": "We'll trim pauses and add captions to your footage.",
+    "hero.sub": "Captions, 9:16 framing and pauses trimmed.",
     "hero.cta": "Upload video",
-    "home.recent": "Recent", "home.all": "All", "home.invite": "AFFILIATE PROGRAM",
-    "home.invite_sub": "Earn tokens from every purchase they make", "home.invite_bonus": "+{p}% tokens",
-    "studio.new_sub": "From a video to a finished Reel",
+    "home.recent": "Recent", "home.all": "All", "home.invite": "Invite friends",
+    "home.invite_sub": "Earn on each purchase", "home.invite_bonus": "+{p}% tokens",
     "notif.title": "Notifications", "notif.empty": "No notifications yet",
     "notif.done": "Your reel is ready", "notif.failed": "The reel failed", "notif.failed_sub": "The tokens went back to your balance",
-    "home.empty": "No videos yet", "home.empty_sub": "Your first reel will show up here",
+    "home.empty": "Make your first reel",
     "preview.pause": "Pause", "preview.play": "Play",
-    "preview.place": "New background", "preview.chip": "×2 reach",
-    "preview.s1": ["this", "is", "captions", "in", "style"],
-    "preview.s2": ["pauses", "are", "gone"],
-    "preview.s3": ["and", "the frame", "follows", "the face"],
-    "edit.s1_title": "Upload a video for your reel",
-    "edit.s1_lead": "Choose one or several videos. We'll join them into one reel in the order you set.",
-    "edit.s1_lead_one": "A video of someone talking to the camera. We'll turn it into a vertical reel with captions.",
-    "edit.drop_many": "Several at once works too",
+    "preview.place": "New background",
+    "preview.s1": ["these", "are", "captions", "set", "in"],
+    "preview.s2": ["highlight", "key", "words"],
+    "preview.s3": ["and", "change", "text", "colour"],
+    "edit.s1_title": "Add a video",
     "edit.limits": "up to {mb} MB · {min} s to {max} min",
+    "edit.duration": "{min} s to {max} min",
     "edit.style": "Caption style", "edit.font": "Typeface", "edit.color": "Highlight colour",
     "edit.sound": "Sound", "edit.frame": "Frame", "edit.graphics": "Graphics",
-    "card.captions": "Captions",
-    "wish.title": "Describe the reel in words", "wish.go": "Set up from the description", "wish.busy": "Reading the description…",
-    "wish.placeholder": "For example: dynamic, no music, yellow captions, no pictures, start with the strongest line",
-    "wish.hint": "AI picks the settings. You can see and adjust them in the “Manual” tab.",
-    "mode.ai": "Describe to AI", "mode.manual": "Manual", "mode.look": "Template",
-    "looks.hint": "A ready-made style in one tap. Fine-tune it on the “Manual” tab.",
-    "looks.on": "Template “{name}” applied",
+    "design.help": "What is this?", "design.color": "Colour", "design.spotlight": "Three-line accent",
+    "wish.title": "How should we edit it?", "wish.go": "Apply description", "wish.busy": "Reading the description…",
+    "wish.placeholder": "Example: yellow captions, no music",
+    "wish.hint": "You can fine-tune the settings in the other tabs.",
+    "mode.ai": "AI", "mode.effects": "Effects", "mode.look": "Templates",
+    "design.title": "Design", "design.sample": "Sample", "design.words": ["Your", "style"],
+    "design.expand": "Enlarge sample", "design.collapse": "Back to settings",
+    "design.custom": "No template", "design.hint": "Choose a template or customise your reel manually.",
+    "design.off": "Turn captions on to choose a style and colour.",
     "wish.got": "Got it:", "wish.cant": "Can't do this yet:", "wish.same": "The settings already match your description.",
     "wish.empty": "First write how the reel should look",
     "music.title": "Background music", "music.placeholder": "HTTPS audio file link", "music.paste": "Paste",
     "music.checking": "Preparing audio…", "music.ready": "Track ready · {t}", "music.clear": "Remove track",
     "music.hint": "Add your own audio file or a direct link",
     "music.off": "No music", "music.auto": "Let AI choose", "music.own": "My own",
-    "music.upload": "Upload audio file", "music.link_hint": "Or enter a direct HTTPS link to audio that you have the right to use.",
+    "music.upload": "Upload audio file", "music.link_hint": "Or add audio from a direct HTTPS link.",
     "music.rights": "I have the right to use this audio", "music.check_link": "Add from link",
-    "music.need_track": "Add your own music or choose another option.",
+    "music.need_track": "Add a track or change modes.",
     "music.need_rights": "Confirm that you have the right to use this audio.",
     "music.need_https": "Enter a direct HTTPS link to an audio file.",
     "music.catalog": "Tracks from the library", "music.current": "Keep current",
     "music.pending": "Wait until the audio is ready.", "music.custom_ready": "Track ready",
     "music.dropped": "The music wasn't ready, so the video will have no music",
-    "edit.requirements": "Video requirements", "edit.in_chat": "Upload in the bot",
+    "edit.requirements": "Video requirements", "edit.in_chat": "Send to bot",
     "edit.untitled": "Video", "edit.remove": "Remove video",
-    "edit.next": "Next: design", "edit.next_idle": "Add a video first", "edit.next_ready": "caption style, typeface and colour",
-    "edit.back_to_video": "← Back to the video",
+    "edit.next": "Next: design", "edit.next_idle": "Add a video",
     "opt.cut": "Cutting", "cut.on": "Cut pauses", "cut.off": "No cutting",
-    "cut.on_hint": "We'll remove long pauses and drawn-out “umm”s to tighten up the reel.",
-    "cut.off_hint": "The video stays whole, as shot: just the 9:16 frame and captions.",
     "opt.sfx": "Sound effects", "opt.broll": "Media cards", "opt.camera": "Camera movement",
     "opt.studio": "Studio sound", "opt.tracking": "Head tracking", "opt.transitions": "Transitions",
     "opt.grade": "Colour correction", "opt.smooth": "Smooth 60 fps", "opt.visuals": "Graphics and stickers",
@@ -337,43 +319,42 @@ const I18N = {
     "help.camera": ["Camera movement", "At cuts the frame alternates between wide and close-up so the edits read as editing. Turn it off to keep one shot throughout."],
     "req.title": "Video requirements",
     "req.duration": "Length from {min} s to {max} min.", "req.size": "Up to {mb} MB.",
-    "req.speaker": "A person talking on camera, with audible speech.",
-    "req.orientation": "Portrait or landscape both work. We'll build the 9:16 frame for you.",
-    "req.clips": "Up to {n} videos: we join them in order into one reel. The length is counted across all of them.",
+    "req.speaker": "Clear speech. Captions support Cyrillic and Latin scripts.",
+    "req.orientation": "Both portrait and landscape video work.",
+    "req.clips": "Up to {n} videos per reel. The duration limit is for all clips combined.",
     "clips.title": "Your videos · {n}", "clips.total": "{t} total", "clips.add": "Add another video",
     "clips.max": "One reel takes up to {n} videos.",
     "file.too_long": "The server won't accept videos longer than {max} min.",
     "file.too_short": "Videos shorter than {min} s are too short to edit.",
     "file.long_video_size": "Videos longer than {min} min: combined sources must be at most {mb} MiB.",
-    "req.long_video": "Over {min} min: compressed sources up to {mb} MiB combined, up to 1080p and 30 fps. Finished video up to 720p/30 fps.",
+    "req.long_video": "Over {min} min: up to {mb} MiB total, 1080p and 30 fps. Export up to 720p/30 fps.",
     "size.mb": "MB", "size.gb": "GB", "dur.s": "s",
     "cta.edit": "Create reel", "cta.choose": "Choose a video",
     "layout.single": "One video", "layout.split": "Two videos",
     "split.top_title": "Top: what you show", "split.top_sub": "muted",
     "split.bottom_title": "Bottom: you on camera", "split.bottom_sub": "sound and captions come from here",
     "split.need_both": "add both videos", "split.top_role": "Top", "split.bottom_role": "Bottom",
-    "edit.s1_lead_split": "Put what you're showing on top and your on-camera video below. We'll turn the two videos into a reel with captions.",
-    "cta.topup": "Top up balance", "cta.missing": "{n} short of a reel", "clips.stashed": "The other videos ({n}) will return when you switch back to “One video”", "cta.one_in_flight": "Your previous reel is still being edited. You can start a new one when it's done. Your video will keep uploading in the meantime.",
+    "cta.topup": "Top up balance", "cta.missing": "{n} short of a reel", "clips.stashed": "{n} more videos are saved in One video mode.", "cta.one_in_flight": "Start another edit when this one is done. Uploading will continue.",
     "file.too_big": "The file is over {mb} MB. Pick a smaller video", "cover.missing": "{n} short of a cover",
-    "cta.free": "free for the owner", "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "uses {c} of your {n}",
+    "cta.free": "free for the owner", "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "Cost: {c}",
     "cta.uploading": "Uploading {p}%", "cta.checking": "Checking the video…", "cta.keep_open": "don't close the app until 100%",
     "up.progress": "uploaded {p}%", "up.done": "uploaded ✓", "up.retry": "upload interrupted; we'll retry",
     "chat.go": "Via the bot chat (you can minimise)", "chat.title": "Send the video to the chat",
-    "chat.text": "Settings saved. Send the video to the bot. Telegram will upload it even if you minimise the app, and editing will start automatically.",
+    "chat.text": "Settings saved. Send the video to the bot. Editing starts even if you close the mini app.",
     "chat.no_music": "Music from a link is added only when uploading in the app",
     "upload.lost": "The connection dropped during upload. Please try again.",
-    "toast.queued": "Video queued. You can add another one.",
+    "toast.queued": "Reel queued. It will arrive in chat.",
     "err.title": "Something went wrong",
     "balance.unlimited": "unlimited",
-    "balance.note": "One reel is {c}. If editing fails, the tokens go back to your balance.",
-    "balance.note_admin": "You own this bot: editing is free and your balance isn't used.",
+    "balance.note": "Edit: {c}. Tokens are returned if editing fails.",
+    "balance.note_admin": "Editing is not charged.",
     "status.queued": "queued", "status.running": "editing", "status.done": "ready", "status.failed": "failed", "status.cancelled": "cancelled",
     "jobs.all": "All",
-    "jobs.empty": "No videos yet", "jobs.empty_hint": "Upload a video. The finished reel will arrive in the chat and show up here.",
+    "jobs.empty": "No videos yet", "jobs.empty_hint": "Edit your first reel.",
     "jobs.empty_filter": "Nothing here yet",
     "jobs.to_edit": "Go to editor", "jobs.reel": "Reel", "jobs.refunded": "The tokens went back to your balance.",
     "jobs.keep": "kept until {d}", "jobs.purged_short": "removed from the server",
-    "jobs.purged": "Removed from the server after the storage period. It's still in your chat.",
+    "jobs.purged": "Storage expired. The reel is still in chat.",
     "jobs.send": "Send to chat", "jobs.sent": "Sent to the chat.", "jobs.not_sent": "Couldn't send",
     "nav.editor": "Editing", "ed.build": "Build", "ed.scene_of": "{n} / {m}", "ed.general": "General",
     "ed.text_scene": "Scene text", "ed.picture": "Picture", "ed.on_picture": "On the picture: “{w}”", "ed.own_picture": "Your photo",
@@ -385,13 +366,13 @@ const I18N = {
     "ed.trim": "Cut", "ed.trim_split": "Split", "ed.trim_delete": "Delete",
     "ed.trim_restore": "Restore", "ed.trim_done": "Done", "ed.trim_piece": "Piece {s} s · {t}",
     "ed.trim_piece_cut": "Cut {s} s · {t}", "ed.trim_pick": "Tap a piece of the strip to select it",
-    "ed.trim_hint": "Scroll the strip with your finger. “Split” cuts at the white line. Cut on both sides of the part you don't want, then tap it and delete it.",
+    "ed.trim_hint": "Split at the white line on both sides of the clip. Select it and tap Delete.",
     "ed.trim_all": "Nothing would be left in the reel", "ed.trim_edge": "There is already an edge here",
     "ed.zoom_in": "Zoom in", "ed.zoom_out": "Zoom out",
     "ed.layout": "Layout", "ed.layout.backdrop": "New background", "ed.layout.paper": "White sheet",
     "ed.layout.card_top": "Board", "ed.layout.phone": "Phone frame", "ed.layout_off": "removed",
-    "ed.layout_hint": "For these seconds the usual frame is replaced by “{l}”. Remove it and the video stays as filmed.",
-    "ed.layout_back_hint": "“{l}” is removed: the video stays as filmed here.",
+    "ed.layout_hint": "“{l}” is on for this section. You can restore the original frame.",
+    "ed.layout_back_hint": "Original frame instead of “{l}”.",
     "ed.layout_remove": "Remove the layout", "ed.layout_keep": "Bring the layout back", "ed.layout_gone": "layout removed",
     "ed.music.title": "Background music", "ed.music.current": "Current track", "ed.music.volume": "Volume in the finished video",
     "ed.music.preview": "Listen to the track", "ed.music.preview_error": "Couldn't play this track",
@@ -404,7 +385,7 @@ const I18N = {
     "ed.speech": "Speech · no text on screen", "ed.show_text": "Text on screen", "ed.show.on": "shown", "ed.show.off": "hidden",
     "ed.cut_hint": "Tap the words you want to remove from the video and audio.",
     "ed.upload": "Add photos", "ed.uploading": "Uploading the photo…", "ed.remove_pic": "Remove the picture",
-    "ed.media_hint": "Choose up to {n} photos. They’ll appear one at a time over the video in this scene.",
+    "ed.media_hint": "Up to {n} photos, shown in order within this scene.",
     "ed.replace_pic": "Your photos will replace the current picture.", "ed.photos": "{n} photos",
     "ed.photo": "Photo {n}", "ed.earlier": "Show photo {n} earlier", "ed.later": "Show photo {n} later",
     "ed.remove_photo": "Remove photo {n}", "ed.photo_limit": "You can add up to {n} photos per scene.",
@@ -414,43 +395,36 @@ const I18N = {
     "ed.started": "Building version {n}. The finished reel will arrive in the chat.", "ed.nothing": "Change something first",
     "ed.leave": "Your edits won't be saved.", "ed.leave_title": "Leave the editor?", "ed.leave_ok": "Leave",
     "ed.no_tokens_title": "Not enough tokens", "ed.hint_cost": "A build costs {c}.",
-    "ed.no_tokens": "Building a version costs {c}; your balance is {n}. Top up and go back. Your edits will be kept.",
+    "ed.no_tokens": "Build: {c}. Balance: {n}. Top up; your edits will be kept.",
     "ed.confirm_title": "New version", "ed.cancel": "Cancel", "ed.sending": "Sending your edits…",
     "ed.preview": "After the build", "ed.changed": "changed", "ed.preview_cut": "cut: {w}",
-    "ed.hint": "Edits: {n}. Tap “Build” to get a new version of the reel with your edits.",
+    "ed.hint": "Edits: {n}.",
     "ed.global": "general settings apply to the whole reel",
     "jobs.edit": "Edit", "jobs.version": "{t} · version {n}",
-    "jobs.download": "Download original (full quality)", "jobs.download_cover": "Download image",
-    "trial.ready": "Your first reel is ready!",
-    "trial.starter": "Starter pack · one time",
-    "trial.starter_terms": "Unlock the clean original and get {n} tokens for your next reel.",
-    "trial.pay_now": "Unlock for {price}",
-    "trial.preupload": "Free watermarked preview. Your clean original unlocks with the first payment.",
-    "trial.preupload_starter": "Free watermarked preview. Your first payment of {price} unlocks the original and gives you {n} tokens for your next reel.",
-    "edit.admin_media_notice": "The ClipLy team may see your source and finished reel in a private chat to check quality.",
-    "edit.speech_hint": "Speak clearly to the camera. Captions support Cyrillic and Latin scripts (such as Russian and English); editing requires intelligible speech. Editing usually takes around 6–10 minutes and the result arrives in chat.",
+    "jobs.download": "Download original", "jobs.download_cover": "Download image",
+    "trial.ready": "Your reel is ready",
+    "trial.starter": "Starter pack",
+    "trial.starter_package_hint": "First purchase only",
+    "trial.starter_terms": "Watermark-free original + {n} for future edits.",
+    "trial.pay_now": "Unlock original for {price}",
+    "trial.preupload": "Free watermarked preview. The first payment unlocks the original.",
+    "trial.preupload_starter": "Free watermarked preview. First purchase: original + {n} for {price}.",
     "trial.badge": "Trial preview",
-    "trial.title": "Get your video without the watermark",
-    "trial.subtitle": "Your video is already edited. Make any available first top-up to unlock the original instantly.",
-    "trial.benefit_quality": "Full-quality original export",
-    "trial.benefit_clean": "No watermark",
-    "trial.benefit_keep": "Keep your tokens for future reels",
-    "trial.price": "Packages from {price}",
-    "trial.unlock": "Unlock clean video",
-    "trial.free_download": "Download trial preview",
-    "trial.free_hint": "You can download a watermarked preview now",
-    "trial.unlocked": "Original unlocked!",
-    "trial.pay_hint": "Your first top-up unlocks all your original videos, without re-editing.",
-    "studio.more": "More in the studio", "cover.title": "Banners & covers", "cover.sub": "For Reels, YouTube and social media", "cover.reel": "Reel",
+    "trial.subtitle": "Your first top-up unlocks the full-quality reel without a watermark.",
+    "trial.unlock": "Unlock original",
+    "trial.free_download": "Download with watermark",
+    "trial.unlocked": "Original unlocked",
+    "trial.pay_hint": "Your first top-up unlocks all originals without watermarks.",
+    "cover.title": "Banners & covers", "cover.sub": "For Reels, YouTube and social media", "cover.reel": "Reel",
     "cover.random": "Shuffle", "cover.all": "All styles", "cover.less": "Show fewer", "cover.caption": "Caption",
-    "cover.format": "Format", "cover.who": "Image source", "cover.graphic": "Graphic", "cover.graphic_hint": "Create an abstract backdrop with a caption — no photo required.", "cover.need_text": "Enter a banner caption", "cover.from_video": "From the reel", "cover.from_photo": "My photo",
-    "cover.video_hint": "We'll take a frame where your face is clearly visible.",
-    "cover.photo_hint": "Upload a photo where you're clearly visible. The caption will appear below your face.",
+    "cover.format": "Format", "cover.who": "Image source", "cover.graphic": "Graphic", "cover.graphic_hint": "A graphic background with text, no photo.", "cover.need_text": "Enter a banner caption", "cover.from_video": "From the reel", "cover.from_photo": "My photo",
+    "cover.video_hint": "We'll pick a frame that clearly shows your face.",
+    "cover.photo_hint": "Choose a photo that clearly shows your face.",
     "cover.photo_pick": "Choose a photo", "cover.photo_done": "Photo uploaded · replace",
-    "cover.go": "Create cover", "cover.charge": "uses {c} of your {n}", "cover.free": "the finished cover arrives in the chat",
-    "cover.need_reel": "Edit a reel first", "cover.need_reel_sub": "A cover is made from a finished reel.",
+    "cover.go": "Create cover", "cover.charge": "Cost: {c}", "cover.free": "the finished cover arrives in the chat",
+    "cover.need_reel": "Edit a reel first",
     "cover.need_photo": "choose a photo first",
-    "cover.started": "Making the cover. It will arrive in the chat and show up in “Results”.", "cover.ready": "Your cover is ready",
+    "cover.started": "Cover queued. It will arrive in chat.", "cover.ready": "Your cover is ready",
     "jobs.reels": "Reels", "jobs.covers": "Covers",
     "tariffs.balance": "Balance", "tariffs.history": "History", "tariffs.package": "Package", "tariffs.method": "Payment method",
     "pkg.per": "up to {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "popular", "pkg.save": "save {n}%",
@@ -458,57 +432,55 @@ const I18N = {
     "method.applepay": "Apple Pay", "method.googlepay": "Google Pay",
     "method.card": "Visa / Mastercard (Europe) 🌍", "method.sbp": "SBP 💳", "method.crypto": "Crypto 🪙",
     "method.stars": "Telegram Stars ⭐", "method.from": "from {n} ₽",
-    "pay.opening": "Opening the payment page…", "pay.waiting": "Waiting for payment. Return to the app after paying. Tokens will arrive within a minute",
-    "pay.not_paid": "Payment has not been confirmed yet. If your bank charged you, wait for a balance update or contact support.",
+    "pay.opening": "Opening the payment page…", "pay.waiting": "Return here after paying. Tokens should arrive within a minute.",
+    "pay.not_paid": "Payment is unconfirmed. If you were charged, wait for the balance to update or contact support.",
     "pay.resume": "Return to payment",
-    "pay.resume_live": "A checkout is still open. Return to the same link; no new order is needed.",
-    "pay.resume_wait": "A checkout is still open. Return to the bank window opened earlier or wait for the status check.",
-    "pay.resume_expired": "The payment link has expired. If you already started paying, wait for the bank to confirm.",
+    "pay.resume_live": "Continue your open checkout using the same link.",
+    "pay.resume_wait": "Return to your bank's window or wait for confirmation.",
+    "pay.resume_expired": "The link expired. If you already paid, wait for bank confirmation.",
     "pay.resume_check": "Checking your earlier checkout…",
-    "pay.resume_unavailable": "We couldn't reopen this link. Return to the bank window or wait for the status check.",
+    "pay.resume_unavailable": "Couldn't open the link. Check payment in your bank's window.",
     "pay.title": "Payment", "pay.update": "Please update Telegram. This version doesn't support payments with Stars.",
     "pay.failed": "Payment failed", "pay.failed_text": "No Stars were charged. Please try again.",
     "pay.crediting": "Paid. Adding to your balance…", "pay.credited": "Added: {n} {w}.", "pay.later": "Payment received; your balance will update in a minute.",
     "history.title": "History", "history.empty": "No payments yet",
     "history.payment": "Package purchase", "history.bonus": "Friend bonus", "history.bonus2": "Friend-of-a-friend bonus",
-    "invite.lead": "Every time a friend pays, you get {p}% of the tokens they bought, straight to your balance.{s}",
+    "invite.lead": "{p}% of the tokens your friends buy.{s}",
     "invite.your_link": "Your link", "invite.copy": "Copy", "invite.share": "Share",
     "invite.copied": "Link copied",
     "invite.all_time": "All time", "invite.came": "Joined", "invite.paid": "Paid", "invite.earned": "Tokens",
     "invite.today": "+{n} today",
-    "invite.credit": "You've saved {n} of a token. Once you've saved a whole token, it'll be added to your balance.",
+    "invite.credit": "{n} tokens accrued. Whole tokens go to your balance.",
     "invite.friends": "Invited", "invite.sum_came": "joined", "invite.sum_paid": "paid",
     "invite.sum_came_one": "joined", "invite.sum_paid_one": "paid",
     "invite.shown": "Showing the latest {n} of {total}",
-    "invite.none_period": "Nobody signed up with your link in this period.",
-    "invite.none_all": "Nobody has signed up with your link yet.",
+    "invite.none_period": "No referrals in this period.",
+    "invite.none_all": "Share your link to invite your first friend.",
     "invite.friend_paid": "paid", "invite.friend_waiting": "hasn't bought yet", "invite.noname": "No name",
     "period.7": "7 days", "period.30": "30 days", "period.0": "All time", "period.title": "Period",
     "partner.title": "Money instead of tokens", "partner.terms": "Terms", "partner.become": "Become a partner",
-    "partner.sub": "Earn {p}% of your invited friends' payments in money, not tokens.",
-    "partner.payout": "Payout", "partner.payout_foot": "{p}% · to your card",
-    "partner.terms_text": "Partners get paid for the friends they invite in money, not tokens: {p}% of every payment.{s} Tap “Become a partner” to get partner status right away.",
+    "partner.sub": "{p}% of purchases by friends you invite.",
+    "partner.terms_text": "{p}% in cash, not tokens, on each referral payment.{s} Partner status starts immediately.",
     "partner.you": "You're a partner", "partner.you_sub": "You earn {p}% of your invited friends' payments in money.",
     "partner.earned": "Earned", "partner.earned_foot": "{p}% · from friends",
     "partner.earned_foot2": "{p}% + {s}% · friends + their friends",
-    "partner.you_terms": "You're a partner: every payment by the friends you invited earns you {p}% of the amount in money, not tokens.{s} Your earnings are shown on this page. To get paid, write to support.",
-    "partner.done": "Done, you're a partner! You'll now earn money instead of tokens",
-    "invite.lead_partner": "Every time a friend pays, you earn {p}% of the amount in money.{s}",
+    "partner.you_terms": "{p}% on each referral payment.{s} Contact support for payouts.",
+    "partner.done": "You're now a partner",
+    "invite.lead_partner": "{p}% of friends' purchases, in cash.{s}",
     "invite.second": " Payments by people your friends invite bring you another {p}%.",
     "invite.second_title": "Friends of friends · {p}%:",
-    "home.invite_sub_partner": "Refer customers and earn money on every purchase they make",
     "home.invite_bonus_partner": "+{p}% in money",
-    "profile.invite_sub_partner": "{p}% of each payment in money",
-    "invite.text": "I turn talking-head videos into vertical reels in a couple of minutes: captions, pauses cut, 9:16 frame.",
+    "profile.invite_sub_partner": "{p}% cash on friends' purchases",
+    "invite.text": "ClipLy edits videos for Reels: captions, 9:16 framing and shorter pauses.",
     "profile.noname": "No name",
     "profile.language": "Language", "profile.theme": "Theme",
     "profile.season": "New Year mode",
-    "hero.badge_ny": "Happy holidays!", "hero.badge_ny_em": "A video in 2 minutes",
-    "profile.invite": "Invite a friend", "profile.invite_sub": "{p}% of each payment goes to your balance",
+    "hero.badge_ny": "Happy holidays!",
+    "profile.invite": "Invite a friend", "profile.invite_sub": "{p}% of the tokens your friends buy",
     "profile.channel": "Official channel", "profile.support": "Support",
     "profile.offer": "Public offer", "profile.privacy": "Privacy policy",
     "profile.hint_admin": "You're on the owners list: editing is free. To test payments as a regular user, remove your id from ADMIN_IDS.",
-    "blocker.title": "Open from Telegram", "blocker.text": "This app runs inside the bot: tap the “Open” button in the chat.",
+    "blocker.title": "Open from Telegram", "blocker.text": "Tap Open in the bot chat.",
     "blocker.failed": "Couldn't open the app",
   },
 };
@@ -561,6 +533,7 @@ const state = {
   // Своя музыка хранится отдельно от авто-подбора. seq отбрасывает устаревшие ответы.
   music: { own: false, status: "empty", id: null, duration: null, error: null, seq: 0, url: "", preview: null },
   busy: false,
+  sendingSettings: false,
   jobs: [],
   jobsLoaded: false,
   jobsFilter: "all",
@@ -961,10 +934,51 @@ function activeAccent() {
   return (chosen && chosen.color) || (p ? p.colors.accent : "#F3D28F");
 }
 
+// Предпросмотр берёт первый клип с устройства, не ждёт фоновой загрузки.
+// Текст демонстрационный. Если WebView не знает кодек, остаётся SVG-демо.
+function mountPreviewSource() {
+  const source = $("#preview-source");
+  if (source.children.length || !ready()) return;
+  const still = state.clips[0]?.thumb;
+  if (still) $(".design__stage").style.setProperty("--still", `url("${still}")`);
+  const files = state.layout === "split" ? [state.topFile, state.file] : [state.file];
+  for (const file of files) {
+    const video = el("video", { playsinline: true, loop: true, preload: "auto" });
+    video.muted = true;
+    video.onloadeddata = () => {
+      if ([...source.children].every((v) => v.readyState >= 2)) $("#preview").classList.add("has-source");
+    };
+    video.onerror = unmountPreviewSource;
+    video.src = URL.createObjectURL(file);
+    source.append(video);
+  }
+}
+
+function unmountPreviewSource() {
+  $(".design__stage").style.removeProperty("--still");
+  $("#preview").classList.remove("has-source");
+  for (const video of $$("#preview-source video")) {
+    video.onloadeddata = video.onerror = null;
+    video.pause();
+    URL.revokeObjectURL(video.src);
+    video.removeAttribute("src");
+    video.load();
+    video.remove();
+  }
+}
+
+function expandPreview(expanded) {
+  $(".design").classList.toggle("is-expanded", expanded);
+  const btn = $("#preview-expand");
+  btn.setAttribute("aria-expanded", String(expanded));
+  btn.setAttribute("aria-label", tr(expanded ? "design.collapse" : "design.expand"));
+  btn.replaceChildren(icon(expanded ? "close" : "expand"));
+}
+
 const preview = {
   timer: null,
-  paused: false,
-  step: 0,
+  paused: !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+  step: 6,
   script() {
     const title = (activePreset() || {}).title || "Glass";
     const [a1, a2, big1, a3, a4] = tr("preview.s1");
@@ -1082,7 +1096,6 @@ const preview = {
         }
       }
     }
-    $("#preview-tag").textContent = p.label || p.title;
   },
   // Приёмы на демо-кадре: что включено галочками, то и видно. Сцена 1 — стикер и
   // плашка графики, сцена 2 — смена фона, сцена 3 — картинка-вставка. Это
@@ -1099,7 +1112,7 @@ const preview = {
     on("fx-backdrop", !split && o.visuals && o.backdrop && scene === 1 && shown >= 1 && shown <= 8);
     on("fx-card", !split && o.broll && scene === 2 && shown >= 3 && shown <= 7);
     on("fx-progress", !split && o.progress);
-    on("fx-music", o.music);
+    on("fx-music", o.music || state.music.status === "ready");
     on("fx-nocap", o.captions === false);
     const total = 30;
     $("#pv-progress-fill").style.width = `${Math.round(((this.step % total) + 1) / total * 100)}%`;
@@ -1108,26 +1121,37 @@ const preview = {
     this.step += 1;
     this.render();
   },
+  showStyle() {
+    // Сразу виден цвет главного слова, даже если поставили на паузу.
+    this.step = 6;
+    this.render();
+  },
   start() {
     clearInterval(this.timer);
-    // При сокращённом движении кадр собирается один раз и стоит: мигание слов
-    // раз в 280 мс — ровно то, от чего эта настройка защищает.
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      this.step = 5;
-      this.render();
-      return;
+    mountPreviewSource();
+    for (const video of $$("#preview-source video")) {
+      if (this.paused) video.pause();
+      else video.play().catch(() => { /* WebView запретил автовоспроизведение */ });
     }
-    this.timer = setInterval(() => { if (!this.paused) this.tick(); }, 280);
+    $(".design__stage").classList.toggle("is-paused", this.paused);
+    $("#preview-play").setAttribute("aria-label", tr(this.paused ? "preview.play" : "preview.pause"));
+    if (!this.paused) this.timer = setInterval(() => this.tick(), 280);
     this.render();
   },
   stop() {
     clearInterval(this.timer);
     this.timer = null;
+    $("#music-preview").pause();
+    if (state.screen !== "edit" || state.step !== 2) {
+      unmountPreviewSource();
+      expandPreview(false);
+    } else {
+      for (const video of $$("#preview-source video")) video.pause();
+    }
   },
   toggle() {
     this.paused = !this.paused;
-    $("#preview").classList.toggle("is-paused", this.paused);
-    $("#preview-play").setAttribute("aria-label", tr(this.paused ? "preview.play" : "preview.pause"));
+    this.start();
   },
 };
 
@@ -1142,260 +1166,111 @@ function syncPreview() {
 
 // ------------------------------------------------------------------ экран «Монтаж», шаг 2
 
-// Лента перерисовывается целиком, поэтому к активному элементу прокручиваемся
-// уже ПОСЛЕ замены: старый узел к этому моменту не в документе.
-//
-// Двигаем САМУ ленту, а не зовём scrollIntoView: тот бы потянул и страницу по
-// вертикали, а на открытии приложения это прыжок экрана ещё до первого
-// касания.
-// Вызывается ОДИН раз — когда шаг оформления открывается. Позже лента сама не
-// ездит никогда: человек уже листает её и целится в плитку, а самоходная лента
-// уводит плитку из-под пальца.
-function scrollToActive(box) {
-  const active = box.querySelector(".is-active");
-  if (!active || box.scrollWidth <= box.clientWidth) return;
-  const a = active.getBoundingClientRect();
-  const b = box.getBoundingClientRect();
-  jumpTo(box, box.scrollLeft + a.left - b.left - (b.width - a.width) / 2);
-  // Дальше держим на месте именно выбранную плитку: шрифты ещё едут.
-  pinAnchor(box, [...box.children].indexOf(active));
-}
-
-// Поставить ленту в точку мгновенно. У ленты в CSS плавная прокрутка, и обычное
-// присваивание `scrollLeft` превращается в езду; `behavior: "instant"` знают
-// не все клиенты. Встроенный стиль выключает плавность наверняка и везде.
-function jumpTo(box, left) {
-  const was = box.style.scrollBehavior;
-  box.style.scrollBehavior = "auto";
-  box.scrollLeft = left;
-  box.style.scrollBehavior = was;
-}
-
-// ЯКОРЬ ЛЕНТЫ. Подписи плиток набраны шрифтами тем, а шрифты приезжают не
-// сразу — по туннелю секундами. Каждый приехавший шрифт меняет ширину своей
-// плитки, и всё, что правее, сдвигается: человек нажал на стиль, а лента ещё
-// несколько секунд ползёт под пальцем (замер с медленными шрифтами: 49 px за
-// шесть секунд). Поэтому у ленты есть якорь — плитка, которая обязана стоять
-// на месте, — и на каждое изменение ширины плиток прокрутка поправляется так,
-// чтобы якорь не сдвинулся. Поправка идёт из ResizeObserver, то есть до
-// отрисовки кадра: сдвига на экране нет вовсе.
-//
-// Якорь — плитка, на которую нажали (или выбранная при открытии шага), пока
-// она видна; ушла из вида — самая левая видимая.
-const stripAnchors = new WeakMap();
-
-function anchorOf(box, pinned) {
-  const b = box.getBoundingClientRect();
-  const kids = box.children;
-  const at = (i) => {
-    const r = kids[i].getBoundingClientRect();
-    return r.right > b.left + 1 && r.left < b.right - 1 ? { index: i, x: r.left - b.left, pinned } : null;
-  };
-  if (pinned !== null && pinned >= 0 && pinned < kids.length) {
-    const held = at(pinned);
-    if (held) return held;
+// Плитки остаются на месте при выборе и загрузке шрифтов: меняется только
+// состояние, а не состав и размеры сетки. Один набор настроек у всех вкладок.
+function markChoice(group, value) {
+  for (const button of group.children) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === value));
   }
-  for (let i = 0; i < kids.length; i++) {
-    const seen = at(i);
-    if (seen) return { ...seen, pinned: null };
-  }
-  return null;
-}
-
-function pinAnchor(box, index) {
-  const anchor = anchorOf(box, index);
-  if (anchor) stripAnchors.set(box, anchor);
-  else stripAnchors.delete(box);
-}
-
-// Лента прокручена пальцем или стрелкой: якорь тот же, место — новое.
-//
-// Собственную поправку (`holdAnchor`) сюда не пускаем: прокрутка округляется
-// до долей пикселя, и перезапись места после каждой поправки копила бы эту
-// ошибку — десять приехавших шрифтов сдвигали плитку на шесть пикселей.
-function saveAnchor(box) {
-  const was = stripAnchors.get(box);
-  if (was && was.heldAt === box.scrollLeft) return;
-  pinAnchor(box, was ? was.pinned : null);
-}
-
-// Плитки сменили ширину: вернуть якорь туда, где он стоял.
-function holdAnchor(box) {
-  const anchor = stripAnchors.get(box);
-  const kid = anchor && box.children[anchor.index];
-  if (!kid) return;
-  const drift = kid.getBoundingClientRect().left - box.getBoundingClientRect().left - anchor.x;
-  if (Math.abs(drift) < 0.5) return;
-  jumpTo(box, box.scrollLeft + drift);
-  anchor.heldAt = box.scrollLeft;
-}
-
-const pillWatch = new WeakMap();
-function watchPills(box) {
-  if (!window.ResizeObserver) return;
-  let watch = pillWatch.get(box);
-  if (!watch) {
-    watch = new ResizeObserver(() => holdAnchor(box));
-    pillWatch.set(box, watch);
-  }
-  watch.disconnect();
-  for (const kid of box.children) watch.observe(kid);
-}
-
-// Стрелки ленты видны, только когда в их сторону есть куда листать: стрелка
-// «назад» на самом начале ленты обещала бы то, чего нет. Пересчитываются на
-// прокрутке, на смене размера и после каждой перерисовки ленты — ширина
-// таблеток меняется с языком и с загрузкой шрифтов тем.
-function syncArrows(strip) {
-  const track = strip.querySelector(".strip__track");
-  const max = track.scrollWidth - track.clientWidth;
-  const prev = max > 2 && track.scrollLeft > 2;
-  const next = max > 2 && track.scrollLeft < max - 2;
-  strip.querySelector(".strip__arrow--prev").hidden = !prev;
-  strip.querySelector(".strip__arrow--next").hidden = !next;
-  strip.classList.toggle("has-prev", prev);
-  strip.classList.toggle("has-next", next);
-}
-function syncAllArrows() {
-  for (const strip of $$(".strip")) syncArrows(strip);
-}
-function initStrips() {
-  for (const strip of $$(".strip")) {
-    const track = strip.querySelector(".strip__track");
-    track.addEventListener("scroll", () => { syncArrows(strip); saveAnchor(track); }, { passive: true });
-    for (const btn of strip.querySelectorAll(".strip__arrow")) {
-      btn.addEventListener("click", () => {
-        haptic();
-        const step = Math.max(160, track.clientWidth * 0.7) * Number(btn.dataset.dir);
-        try { track.scrollBy({ left: step, behavior: "smooth" }); } catch (_) { track.scrollLeft += step; }
-      });
-    }
-    if (window.ResizeObserver) new ResizeObserver(() => syncArrows(strip)).observe(track);
-  }
-}
-
-// Подпись таблетки. У темы с парой шрифтов последнее слово подписи набрано
-// вторым шрифтом — пара видна ещё в ленте, до нажатия.
-function pillName(p) {
-  const label = p.uppercase ? (p.label || p.title).toUpperCase() : (p.label || p.title);
-  const attrs = {
-    class: `style-pill__name${p.uppercase ? " is-caps" : ""}`,
-    style: `font-family:"${p.font}", system-ui, sans-serif;letter-spacing:${p.letter_spacing}em`,
-  };
-  const cut = label.lastIndexOf(" ");
-  if (!p.accent_font || cut < 0) return el("span", { ...attrs, text: label });
-  return el("span", attrs, [
-    el("span", { text: label.slice(0, cut + 1) }),
-    el("span", {
-      class: "style-pill__accent",
-      text: label.slice(cut + 1),
-      style: `font-family:"${p.accent_font.family}", system-ui, sans-serif`,
-    }),
-  ]);
-}
-
-// Перерисовать ленту, не сдвинув её: после выбора лента обязана стоять там,
-// где её оставил палец. Раньше она сама ехала, ставя выбранное по центру, —
-// человек тянулся к соседней таблетке, а та уезжала из-под пальца.
-// `scrollLeft` присваивается напрямую и мгновенно: у ленты в CSS плавная
-// прокрутка, и обычное присваивание превратилось бы в ту же езду.
-function keepScroll(box, redraw) {
-  const left = box.scrollLeft;
-  redraw();
-  if (box.scrollLeft !== left) jumpTo(box, left);
-  // Плитки новые — следим за шириной уже их. Якорь — выбранная плитка: на неё
-  // только что нажали, и уехать из-под пальца она не должна.
-  pinAnchor(box, [...box.children].findIndex((kid) => kid.classList.contains("is-active")));
-  watchPills(box);
 }
 
 function renderPresets() {
-  const box = $("#preset-tabs");
-  keepScroll(box, () => box.replaceChildren(...state.boot.presets.map((p) =>
-    el("button", {
-      class: `style-pill${p.name === state.preset ? " is-active" : ""}`,
-      type: "button",
-      // Не «вкладка»: панели у неё нет, и скринридер обещал бы то, чего нет.
-      // Это выбор одного из многих — радиогруппа.
-      role: "radio",
-      title: `${p.label || p.title} · ${p.title}`,
-      "aria-checked": p.name === state.preset ? "true" : "false",
+  const grid = $("#preset-tabs");
+  const [first, last] = tr("design.words");
+  const n = state.boot.presets.length;
+  const unit = currentLang() === "ru" ? plural(n, "стиль", "стиля", "стилей") : (n === 1 ? "style" : "styles");
+  $("#style-count").textContent = `${n} ${unit}`;
+  grid.replaceChildren(...state.boot.presets.map((p) => {
+    const label = p.name === "spotlight" ? tr("design.spotlight") : p.label || p.title;
+    const scale = Math.min(1.12, Math.max(.92, p.size / 76));
+    const sample = el("span", {
+      class: "caption-sample", "aria-hidden": "true",
+      style: `--scale:${scale};font-family:"${p.font}",sans-serif;letter-spacing:${p.letter_spacing}em;color:${p.colors.text}`,
+    }, [first + " ", el("b", {
+      text: last, style: `font-family:"${p.accent_font?.family || p.font}",sans-serif;--default:${p.colors.accent}`,
+    })]);
+    if (p.uppercase) sample.classList.add("is-caps");
+    if (p.panel?.enabled && p.panel.opacity) sample.style.background = p.panel.color;
+    return el("button", {
+      type: "button", class: "design-tile", "data-value": p.name,
       onclick: () => {
         state.preset = p.name;
         haptic();
-        renderPresets();
-        renderAccents();
-        preview.render();
+        syncCaptions();
+        preview.showStyle();
       },
-    }, [
-      // Таблетка — это образец: подпись набрана шрифтом темы и её регистром.
-      // Семнадцать одинаково набранных подписей ничего не говорили бы о том,
-      // чем темы отличаются. Текст — понятная подпись («Крупные субтитры»), а
-      // не название темы: «Chisel» тому, кто видит её впервые, не говорит ничего.
-      pillName(p),
-    ]))));
-  syncArrows(box.parentNode);
+    }, [sample, el("span", { class: "caption-label", text: label }), icon("check", 16, "tile-check")]);
+  }));
 }
 
 function renderAccents() {
-  const p = activePreset();
-  const box = $("#accent-chips");
-  keepScroll(box, () => box.replaceChildren(...state.boot.accents.map((a) =>
-    el("button", {
-      class: `swatch${a.key === state.accent ? " is-active" : ""}`,
-      type: "button",
-      role: "radio",
-      "aria-checked": a.key === state.accent ? "true" : "false",
-      title: a.title,
-      onclick: () => {
-        state.accent = a.key;
-        haptic();
-        renderAccents();
-        preview.render();
-      },
-    }, [
-      el("i", { class: "swatch__dot", style: `background:${a.color || (p ? p.colors.accent : "#F3D28F")}` }),
-      el("span", { class: "swatch__name", text: a.title }),
-    ]))));
-  syncArrows($("#accent-chips").parentNode);
+  const colors = $("#accent-chips");
+  colors.replaceChildren(...state.boot.accents.map((a) => el("button", {
+    type: "button", title: a.title, "aria-label": a.title, "data-value": a.key,
+    onclick: () => {
+      state.accent = a.key;
+      haptic();
+      syncCaptions();
+      preview.showStyle();
+    },
+  }, [el("i", { class: "color-dot", style: a.color ? `background:${a.color}` : "" },
+    [icon(a.color ? "check" : "spark", 16)])])));
+}
+
+function showPalette(open) {
+  $("#accent-chips").hidden = !open;
+  $("#palette-toggle").setAttribute("aria-expanded", String(open));
+  if (open) $("#design-scroll").scrollTop = 0;
+  else if (state.mode === "manual") revealPreset();
+}
+
+function syncCaptions() {
+  const off = state.options.captions === false;
+  $("#style-count").hidden = off;
+  const palette = $("#palette-toggle");
+  const chosen = state.boot.accents.find((a) => a.key === state.accent);
+  const label = chosen?.title || tr("edit.color");
+  $("#accent-name").textContent = label;
+  palette.setAttribute("aria-label", `${tr("edit.color")}: ${label}`);
+  palette.style.setProperty("--accent", activeAccent());
+  $("#accent-chips").style.setProperty("--accent", activePreset()?.colors.accent || activeAccent());
+  $("#preset-tabs").style.setProperty("--override", chosen?.color || "");
+  palette.hidden = $("#preset-tabs").hidden = off;
+  $("#captions-off").hidden = !off;
+  if (off) showPalette(false);
+  markChoice($("#preset-tabs"), state.preset);
+  markChoice($("#accent-chips"), state.accent);
 }
 
 function renderOptions() {
-  for (const input of $$("[data-option]")) input.checked = !!state.options[input.dataset.option];
+  for (const input of $$("[data-option]")) {
+    input.checked = !!state.options[input.dataset.option];
+    const label = tr(`opt.${input.dataset.option}`);
+    input.setAttribute("aria-label", label);
+    input.closest(".toggle-row").querySelector(".help").setAttribute("aria-label", label + " — " + tr("design.help"));
+  }
   renderCut();
   renderLayout();
-  renderMode();
+  syncCaptions();
+  syncLooks();
   renderMusic();
 }
 
-// Ролик по описанию: текст человека читает модель на сервере (`/api/wish`) и
-// возвращает настройки. Они встают в те же галочки, тему и цвет, что человек
-// ставит руками, — ничего скрытого, кроме пожелания режиссёру (`options.wish`),
-// и оно показано строкой «понял так».
 const wish = { busy: false, got: null };
-
-// Способ настройки: описать ИИ или включить руками. Открыт один, второй свёрнут;
-// настройки у них общие — то, что поставил ИИ, стоит и во «Вручную». Выбор
-// помнится между заходами.
 const MODE_KEY = "reelbot:setup-mode";
-
-const MODES = [["look", "mode.look"], ["ai", "mode.ai"], ["manual", "mode.manual"]];
-
-// Без шаблонов на сервере (старый сервер, ни одной их темы) вкладки «Шаблон» нет.
-function hasLooks() { return !!(state.boot && state.boot.looks && state.boot.looks.length); }
+// «manual» — прежнее сохранённое значение ручного выбора субтитров.
+const MODES = [
+  ["look", "mode.look", "looks"], ["manual", "opt.captions", "captions"],
+  ["effects", "mode.effects", "sliders"], ["sound", "edit.sound", "music"], ["ai", "mode.ai", "spark"],
+];
 
 function loadMode() {
-  let saved = null;
-  try { saved = localStorage.getItem(MODE_KEY); } catch (_) { /* приватный режим */ }
-  if (saved === "manual" || saved === "ai") return saved;
-  return hasLooks() ? "look" : "ai";
+  try { return localStorage.getItem(MODE_KEY); } catch (_) { return null; }
 }
 
-// Шаблон монтажа: тема, цвет и галочки встают разом, а ключ едет с роликом —
-// по нему сервер берёт вид картинок и подачу для режиссёра (`core/looks.py`).
-// Повторное нажатие снимает шаблон; выставленные им настройки остаются.
 function applyLook(look) {
-  if (state.options.look === look.key) {
+  // Снять шаблон можно, не потеряв сделанные поверх него ручные правки.
+  if (!look || state.options.look === look.key) {
     state.options.look = "";
   } else {
     state.options.look = look.key;
@@ -1404,57 +1279,77 @@ function applyLook(look) {
     for (const [key, value] of Object.entries(look.switches || {})) {
       if (key in state.options && typeof value === "boolean") state.options[key] = value;
     }
-    toast(tr("looks.on", { name: look.title }));
   }
   haptic("success");
-  renderLooks();
   renderOptions();
-  preview.render();
+  preview.showStyle();
 }
 
 function renderLooks() {
-  if (!hasLooks()) return;
-  $("#looks-list").replaceChildren(...state.boot.looks.map((look) => {
-    const on = state.options.look === look.key;
-    const [bg, ink] = look.swatch || ["#15171C", "#FFFFFF"];
+  const list = $("#looks-list");
+  const looks = state.boot.looks || [];
+  list.replaceChildren(...[...looks, null].map((look) => {
+    const key = look?.key || "";
+    const [bg, ink] = look?.swatch || ["var(--card-2)", "var(--text)"];
     return el("button", {
-      type: "button", role: "radio", class: `look${on ? " is-active" : ""}`,
-      "aria-checked": on ? "true" : "false",
+      type: "button", class: "look design-tile", "data-value": key,
+      style: `--poster:${bg};--ink:${ink}`,
       onclick: () => applyLook(look),
     }, [
-      el("span", { class: "look__swatch", style: `background:${bg};color:${ink}`, text: "Aa", "aria-hidden": "true" }),
-      el("span", { class: "look__text" }, [
-        el("b", { class: "look__title", text: look.title }),
-        el("span", { class: "look__blurb", text: look.blurb }),
-      ]),
+      !look && icon("sliders", 19),
+      el("span", { class: "look-title", text: look?.title || tr("design.custom") }),
+      icon("check", 16, "tile-check"),
     ]);
   }));
+  syncLooks();
+}
+
+function syncLooks() {
+  const active = state.boot.looks?.find((look) => look.key === state.options.look);
+  markChoice($("#looks-list"), active?.key || "");
+  $("#look-description").textContent = active?.blurb || tr("design.hint");
+}
+
+function selectMode(mode) {
+  const changed = state.mode !== mode;
+  state.mode = mode;
+  for (const tab of $("#mode-seg").children) {
+    const on = tab.dataset.mode === mode;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $(`#panel-${tab.dataset.mode}`).hidden = !on;
+  }
+  if (!changed) return;
+  try { localStorage.setItem(MODE_KEY, mode); } catch (_) { /* приватный режим */ }
+  if (mode !== "sound") $("#music-preview").pause();
+  $("#design-scroll").scrollTop = 0;
+  if (mode === "manual") showPalette(false);
+}
+
+function revealPreset() {
+  const area = $("#design-scroll");
+  const chosen = $('#preset-tabs [aria-pressed="true"]');
+  if (!chosen || !chosen.offsetHeight) return;
+  const bottom = chosen.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom;
+  if (bottom > 0) area.scrollTop += bottom + 8;
 }
 
 function renderMode() {
-  let mode = state.mode || (state.mode = loadMode());
-  if (mode === "look" && !hasLooks()) mode = state.mode = "ai";
-  $("#mode-seg").replaceChildren(...MODES.filter(([value]) => value !== "look" || hasLooks()).map(([value, key]) =>
-    el("button", {
-      type: "button", role: "radio", class: value === mode ? "is-active" : "",
-      "aria-checked": value === mode ? "true" : "false", text: tr(key),
-      onclick: () => {
-        if (state.mode === value) return;
-        state.mode = value;
-        try { localStorage.setItem(MODE_KEY, value); } catch (_) { /* приватный режим */ }
-        haptic();
-        renderMode();
-      },
-    })));
-  $("#wish-card").hidden = mode !== "ai";
-  $("#looks-card").hidden = mode !== "look";
-  if (mode === "look") renderLooks();
-  const manual = $("#manual-group");
-  const opened = manual.hidden && mode === "manual";
-  manual.hidden = mode !== "manual";
-  // Ленты стилей и цветов меряются только видимыми: у свёрнутой группы ширина
-  // нулевая, поэтому после раскрытия они рисуются заново.
-  if (opened) { renderPresets(); renderAccents(); }
+  const modes = MODES.filter(([id]) => {
+    if (id === "look") return state.boot.looks?.length;
+    if (id === "effects") return $("#panel-effects .options:not([hidden])");
+    return true;
+  });
+  const saved = state.mode || loadMode();
+  const mode = modes.some(([id]) => id === saved) ? saved : modes[0][0];
+  const tablist = $("#mode-seg");
+  tablist.replaceChildren(...modes.map(([id, key, symbol]) => el("button", {
+    type: "button", id: `tab-${id}`, role: "tab", "data-mode": id, "aria-controls": `panel-${id}`,
+    onclick: () => { haptic(); selectMode(id); },
+  }, [icon(symbol, 21), el("span", { text: tr(key) })])));
+  for (const panel of $$(".dscroll > [role=tabpanel]")) panel.hidden = true;
+  renderLooks();
+  selectMode(mode);
 }
 
 function renderWish() {
@@ -1473,11 +1368,12 @@ function renderWish() {
 }
 
 async function applyWish() {
-  if (wish.busy) return;
+  if (wish.busy || state.busy) return;
   const text = $("#wish-text").value.trim();
   if (!text) { haptic("warning"); toast(tr("wish.empty")); return; }
   wish.busy = true;
   renderWish();
+  renderCta();
   try {
     const got = await api("/api/wish", {
       method: "POST",
@@ -1491,16 +1387,19 @@ async function applyWish() {
     state.accent = got.accent || state.accent;
     wish.got = got;
     haptic("success");
-    renderPresets();
-    renderAccents();
     renderOptions();
-    preview.render();
+    preview.showStyle();
   } catch (e) {
     haptic("warning");
     popup(tr("err.title"), e.message);
   } finally {
     wish.busy = false;
     renderWish();
+    renderCta();
+    if (state.mode === "ai" && wish.got) {
+      const area = $("#design-scroll");
+      area.scrollTop = area.scrollHeight;
+    }
   }
 }
 
@@ -1512,6 +1411,7 @@ async function applyWish() {
 function renderSwitches() {
   const split = state.layout === "split";
   const live = state.boot && state.boot.switches;
+  $("#caption-toggle").hidden = !!live && !live.includes("captions");
   for (const card of $$(".card.options")) {
     let shown = 0;
     for (const row of card.querySelectorAll(".toggle-row")) {
@@ -1551,7 +1451,6 @@ function renderLayout() {
   $("#drop-role").textContent = tr("split.bottom_sub");
   $("#drop-role").hidden = !split;
   $("#drop-role-chip").hidden = !split;
-  $("#s1-lead").textContent = tr(split ? "edit.s1_lead_split" : (maxClips() > 1 ? "edit.s1_lead" : "edit.s1_lead_one"));
   // Два файла в чат с ботом не отправить.
   $("#send-in-chat").hidden = split;
   renderSwitches();
@@ -1595,25 +1494,14 @@ function renderCut() {
       "aria-checked": value === on ? "true" : "false", text: tr(key),
       onclick: () => { state.options.cut = value; haptic(); renderCut(); },
     })));
-  $("#cut-hint").textContent = tr(on ? "cut.on_hint" : "cut.off_hint");
 }
 
 function renderLimits() {
   const l = state.boot.limits;
-  // Под «Выбрать видео» — что видео можно несколько; сами пределы длины и
-  // размера живут в «Требованиях к видео». Сервер склейку не умеет — пределы.
-  $("#admin-media-notice").hidden = !state.boot.admin_media_notice;
-  const notice = $("#trial-upload-notice");
-  notice.hidden = !!state.boot.user.clean_export_unlocked;
-  const starter = cheapestTrialPackage();
-  notice.textContent = starter && starter.p.starter
-    ? tr("trial.preupload_starter", { price: starter.label, n: starter.p.tokens }) : tr("trial.preupload");
-  $("#drop-limits").textContent = maxClips() > 1
-    ? tr("edit.drop_many")
-    : tr("edit.limits", { mb: l.max_upload_mb, min: l.min_seconds, max: l.max_minutes });
-  const longHint = $("#long-video-hint");
-  longHint.hidden = !l.long_video_seconds || l.max_minutes * 60 <= l.long_video_seconds;
-  if (!longHint.hidden) longHint.textContent = tr("req.long_video", { min: l.long_video_seconds / 60, mb: l.long_video_max_mb });
+  const sizeVaries = l.long_video_seconds && l.max_minutes * 60 > l.long_video_seconds;
+  $("#drop-limits").textContent = tr(sizeVaries ? "edit.duration" : "edit.limits", {
+    mb: l.max_upload_mb, min: l.min_seconds, max: l.max_minutes,
+  });
 }
 
 // Поля загрузки: нижнее (говорящий, оно же единственное в обычном режиме) и
@@ -1795,7 +1683,11 @@ function setFile(file, which = "bottom") {
     thumb.style.backgroundImage = `url(${dataUrl})`;
     thumb.classList.add("has-image");
     const clip = which === "bottom" ? clipOf(file) : null;
-    if (clip) { clip.thumb = dataUrl; renderClips(); }
+    if (clip) {
+      clip.thumb = dataUrl;
+      if (state.step === 2 && state.screen === "edit") $(".design__stage").style.setProperty("--still", `url("${dataUrl}")`);
+      renderClips();
+    }
   });
   renderCta();
 }
@@ -1803,8 +1695,8 @@ function setFile(file, which = "bottom") {
 function renderNext() {
   const btn = $("#next");
   btn.classList.toggle("is-idle", !ready());
-  $("#next-sub").textContent = tr(
-    ready() ? "edit.next_ready" : (state.layout === "split" && (state.file || state.topFile) ? "split.need_both" : "edit.next_idle"),
+  $("#next-sub").textContent = ready() ? "" : tr(
+    state.layout === "split" && (state.file || state.topFile) ? "split.need_both" : "edit.next_idle",
   );
 }
 
@@ -1817,22 +1709,10 @@ function setStep(step) {
   syncBackButton();
   syncPreview();
   if (step === 2) {
-    // Ленты меряются только видимыми: на скрытом шаге ширина нулевая. А шрифты
-    // плиток браузер начинает тянуть, только когда шаг стал видимым, — первый
-    // замер идёт по подставному шрифту, поэтому второй ждёт их загрузки.
-    //
-    // Ленты ставятся к выбранному ОДИН раз, сейчас. Когда шрифты приедут,
-    // стрелки и превью пересчитываются, а ленты не трогаются: человек к этому
-    // времени уже листает и нажимает, и лента, уехавшая к выбранному стилю,
-    // уводит плитку из-под пальца. Ширину плиток, которая меняется с каждым
-    // приехавшим шрифтом, держит якорь ленты (`holdAnchor`).
-    const refit = () => {
-      syncAllArrows();
-      preview.render();
-    };
-    for (const id of ["#preset-tabs", "#accent-chips"]) scrollToActive($(id));
-    refit();
-    if (document.fonts && document.fonts.ready) requestAnimationFrame(() => document.fonts.ready.then(refit));
+    $("#design-scroll").scrollTop = 0;
+    renderMode();
+    if (state.mode === "manual") showPalette(false);
+    if (document.fonts) document.fonts.ready.then(() => preview.render());
   }
 }
 
@@ -1859,13 +1739,13 @@ function syncTabbarHeight() {
 // Высота окна для шага оформления — меряем сами. «Стабильная» высота Telegram
 // на Android застревала на половине экрана (приложение открылось шторкой, потом
 // развернулось), и шаг ужимался: настройки — полоска в палец, ниже пустота.
-// Пока открыта клавиатура (фокус в поле), высоту не трогаем: иначе шаг
-// сжимался бы под неё и прыгал.
+// В оформлении даём полям и кнопкам место и при открытой клавиатуре.
 function syncViewHeight() {
   const root = document.documentElement;
   const put = () => {
     const a = document.activeElement;
-    if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && root.style.getPropertyValue("--view-h")) return;
+    if (!root.classList.contains("is-design") && a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")
+        && root.style.getPropertyValue("--view-h")) return;
     const h = Math.round(window.innerHeight);
     if (h > 200) root.style.setProperty("--view-h", `${h}px`);
   };
@@ -1877,17 +1757,31 @@ function syncViewHeight() {
 
 function initEdit() {
   $("#preview-play").addEventListener("click", () => { preview.toggle(); haptic(); });
+  $("#preview-expand").addEventListener("click", () => expandPreview(!$(".design").classList.contains("is-expanded")));
+  $("#palette-toggle").addEventListener("click", () => showPalette($("#accent-chips").hidden));
+  $("#mode-seg").addEventListener("keydown", (event) => {
+    const tabs = [...event.currentTarget.children];
+    const at = tabs.indexOf(event.target);
+    const index = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (index == null) return;
+    event.preventDefault();
+    const tab = tabs[(index + tabs.length) % tabs.length];
+    tab.focus();
+    tab.click();
+  });
   $("#requirements").addEventListener("click", () => {
     const l = state.boot.limits;
-    popup(tr("req.title"), [
+    const requirements = [
+      tr("req.speaker"),
       tr("req.duration", { min: l.min_seconds, max: l.max_minutes }),
       tr("req.size", { mb: l.max_upload_mb }),
       l.long_video_seconds && l.max_minutes * 60 > l.long_video_seconds
         ? tr("req.long_video", { min: l.long_video_seconds / 60, mb: l.long_video_max_mb }) : "",
-      tr("req.speaker"),
       tr("req.orientation"),
       maxClips() > 1 ? tr("req.clips", { n: maxClips() }) : "",
-    ].filter(Boolean).join("\n"));
+    ].filter(Boolean);
+    openSheet(tr("req.title"), el("ul", { class: "requirements-list" },
+      requirements.map((text) => el("li", { text }))));
   });
   $("#via-chat").addEventListener("click", sendViaChat);
   $("#send-in-chat").addEventListener("click", () => {
@@ -1940,7 +1834,23 @@ function initEdit() {
   });
 
   for (const box of $$("[data-option]")) {
-    box.addEventListener("change", () => { state.options[box.dataset.option] = box.checked; haptic(); });
+    const row = box.closest(".toggle-row");
+    row.addEventListener("click", (event) => {
+      if (!event.target.closest("button, label")) box.click();
+    });
+    box.addEventListener("change", () => {
+      state.options[box.dataset.option] = box.checked;
+      haptic();
+      if (box.dataset.option === "captions") {
+        syncCaptions();
+        if (box.checked) {
+          revealPreset();
+          preview.showStyle();
+          return;
+        }
+      }
+      preview.render();
+    });
   }
   $("#wish-go").addEventListener("click", applyWish);
   // Описание стёрли — пожелание режиссёру уходит вместе с ним: иначе оно
@@ -1959,7 +1869,6 @@ function initEdit() {
     haptic();
     setStep(2);
   });
-  $("#to-step1").addEventListener("click", () => { haptic(); setStep(1); });
   $("#cta").addEventListener("click", onCta);
   initMusic();
 }
@@ -2059,6 +1968,7 @@ function chooseMusic(mode) {
     else state.music.own = true;
   }
   renderMusic();
+  preview.render();
   haptic();
 }
 
@@ -2149,14 +2059,18 @@ function renderCta(progressText, share) {
   // (loadJobs → renderBalance) сбрасывал «Загрузка N%» в обычный вид.
   if (!progressText && state.busy) return;
   $("#via-chat").hidden = Boolean(progressText) || !chatTakes();
+  $("#via-chat").disabled = wish.busy || state.sendingSettings;
   if (progressText) {
     title.textContent = progressText;
     sub.textContent = tr("cta.keep_open");
     btn.disabled = true;
     return;
   }
-  btn.disabled = false;
-  if (pays(u) && u.balance < videoCost()) {
+  btn.disabled = wish.busy;
+  if (wish.busy) {
+    title.textContent = tr("wish.busy");
+    sub.textContent = "";
+  } else if (pays(u) && u.balance < videoCost()) {
     title.textContent = tr("cta.topup");
     sub.textContent = tr("cta.missing", { n: tokensText(videoCost() - u.balance) });
   } else {
@@ -2168,7 +2082,7 @@ function renderCta(progressText, share) {
     const free = u.is_admin ? "cta.free" : "cta.ready";
     sub.textContent = !ready()
       ? tr(state.layout === "split" ? "split.need_both" : "cta.pick")
-      : (pays(u) ? tr("cta.charge", { c: tokensText(videoCost()), n: u.balance }) : tr(free));
+      : (pays(u) ? tr("cta.charge", { c: tokensText(videoCost()) }) : tr(free));
     // Видео ещё едет на сервер в фоне — пусть это будет видно и здесь.
     const jobs = ready() ? wantedFiles().map((f) => uploads.get(f)).filter(Boolean) : [];
     const share = jobs.length ? uploadShare() : 1;
@@ -2181,11 +2095,12 @@ function renderCta(progressText, share) {
 }
 
 async function onCta() {
-  if (state.busy) return;
+  if (state.busy || wish.busy) return;
   const u = state.boot.user;
   if (pays(u) && u.balance < videoCost()) { go("tariffs"); return; }
   if (!ready()) { haptic("warning"); missingInput().click(); return; }
   if (!musicReadyToStart()) {
+    selectMode("sound");
     haptic("warning");
     popup(tr("err.title"), tr(state.music.status === "checking" ? "music.pending" : "music.need_track"));
     return;
@@ -2201,8 +2116,7 @@ async function onCta() {
     setFile(null);
     setFile(null, "top");
     clearMusic();
-    state.step = 1;
-    for (const s of $$("[data-step]")) s.hidden = Number(s.dataset.step) !== 1;
+    setStep(1);
     state.jobs = [job, ...state.jobs.filter((j) => j.id !== job.id)];
     state.jobsLoaded = true;
     renderActivity();
@@ -2240,14 +2154,17 @@ async function sendViaChat() {
   if (state.busy || initialMusicMode() === "own") return;
   haptic();
   const btn = $("#via-chat");
+  state.sendingSettings = true;
   btn.disabled = true;
   try {
     await api("/api/settings", { method: "POST", body: { preset: state.preset, options: { ...state.options, accent: state.accent } } });
   } catch (e) {
     // Старый сервер без этой ручки: ролик из чата возьмёт прошлые настройки — в чат всё равно ведём.
-    if (e.status !== 404) { btn.disabled = false; popup(tr("err.title"), e.message); return; }
+    if (e.status !== 404) { popup(tr("err.title"), e.message); return; }
+  } finally {
+    state.sendingSettings = false;
+    btn.disabled = wish.busy;
   }
-  btn.disabled = false;
   popup(tr("chat.title"), tr("chat.text"));
   openTelegram(`https://t.me/${state.boot.bot_username}`);
 }
@@ -2719,22 +2636,11 @@ function openTrialUpsell(j) {
   if (!playable(current) || !current.watermarked) { if (playable(current)) openPlayer(current); return; }
   const pkg = cheapestTrialPackage();
   const thumb = thumbOf(current);
-  const benefits = ["trial.benefit_quality", "trial.benefit_clean", "trial.benefit_keep"];
   openSheet(tr("trial.ready"), [
     el("div", { class: "trial-offer" }, [
-      el("div", { class: "trial-offer__hero" }, [
-        thumb ? el("img", { src: thumb, alt: "", class: "trial-offer__thumb" }) :
-          el("span", { class: "trial-offer__fallback" }, icon("film", 34)),
-        el("div", { class: "trial-offer__hero-text" }, [
-          el("span", { class: "trial-offer__badge" }, [icon("spark", 14), el("span", { text: tr("trial.badge") })]),
-          el("h2", { text: tr("trial.title") }),
-        ]),
-      ]),
       el("video", { class: "player trial-offer__player", src: current.video_url, controls: true, playsinline: true, preload: "metadata", poster: thumb || "" }),
       el("p", { class: "muted", text: pkg && pkg.p.starter
-        ? tr("trial.starter_terms", { n: pkg.p.tokens }) : tr("trial.subtitle") }),
-      el("div", { class: "trial-offer__benefits" }, benefits.map((key) =>
-        el("div", {}, [icon("check", 17), el("span", { text: tr(key) })]))),
+        ? tr("trial.starter_terms", { n: tokensText(pkg.p.tokens) }) : tr("trial.subtitle") }),
       el("button", { class: "cta cta--slim trial-offer__cta", type: "button", onclick: () => {
         state.trialTarget = current.id;
         try { localStorage.setItem(trialTargetKey(), current.id); } catch (_) {}
@@ -2742,11 +2648,9 @@ function openTrialUpsell(j) {
         go("tariffs");
       } }, [
         el("span", { class: "cta__title", text: pkg ? tr("trial.pay_now", { price: pkg.label }) : tr("trial.unlock") }),
-        pkg ? el("span", { class: "cta__sub", text: pkg.p.starter ? tr("trial.starter") : tr("trial.price", { price: pkg.label }) }) : null,
       ]),
       el("button", { class: "btn-soft trial-offer__secondary", type: "button",
         text: tr("trial.free_download"), onclick: () => downloadJob(current) }),
-      el("p", { class: "muted small trial-offer__hint", text: tr("trial.free_hint") }),
     ]),
   ]);
 }
@@ -2823,9 +2727,9 @@ function renderHome() {
   }
   const recent = state.jobs.slice(0, 3);
   if (!recent.length) {
-    box.replaceChildren(el("button", { class: "list-row", type: "button", onclick: () => go("studio") }, [
+    box.replaceChildren(el("button", { class: "list-row", type: "button", onclick: () => go("edit") }, [
       el("span", { class: "thumb" }, [icon("film", 20)]),
-      el("span", { class: "list-row__text" }, [el("b", { text: tr("home.empty") }), el("span", { class: "muted", text: tr("home.empty_sub") })]),
+      el("span", { class: "list-row__text" }, el("b", { text: tr("home.empty") })),
       icon("chevron", 18, "chev"),
     ]));
     return;
@@ -3050,10 +2954,8 @@ function packageFacts() {
 
 function renderTariffs() {
   const hint = $("#trial-tariff-hint");
-  if (hint) {
-    hint.hidden = !state.trialTarget || state.boot.user.clean_export_unlocked;
-    hint.textContent = tr("trial.pay_hint");
-  }
+  hint.hidden = state.boot.user.clean_export_unlocked;
+  hint.textContent = tr("trial.pay_hint");
   const facts = packageFacts();
   if (state.pkg === null || !facts.some((p) => p.tokens === state.pkg)) {
     const pop = facts.find((p) => p.starter) || facts.find((p) => p.popular) || facts[0];
@@ -3070,7 +2972,7 @@ function renderTariffs() {
         p.starter ? el("span", { class: "badge", text: tr("trial.starter") }) :
           p.popular ? el("span", { class: "badge", text: tr("pkg.popular") }) : null,
         el("span", { class: "package__amount" }, [el("b", { text: String(p.tokens) }), el("span", { class: "muted", text: tokensWord(p.tokens) })]),
-        el("span", { class: "muted", text: p.starter ? tr("trial.starter_terms", { n: p.tokens }) :
+        el("span", { class: "muted", text: p.starter ? tr("trial.starter_package_hint") :
           tr("pkg.per", { n: p.videos, w: videosWord(p.videos) }) }),
       ]),
       el("span", { class: "package__price" }, [
@@ -3109,7 +3011,7 @@ function renderPayMethods(pkg) {
     const ok = usable(m);
     const on = ok && m.key === state.payMethod;
     const rub = pkg && pkg.rub ? `${m.approx ? "≈ " : ""}${fmtRub(pkg.rub)} ₽` : "";
-    const price = !pkg ? "" : (m.kind === "stars" ? `${pkg.stars} ⭐` : rub);
+    const price = pkg && list.length > 1 ? (m.kind === "stars" ? `${pkg.stars} ⭐` : rub) : "";
     return el("button", {
       class: `pay-method${ok ? "" : " is-off"}`, type: "button", role: "radio",
       "aria-checked": on ? "true" : "false", "aria-disabled": ok ? "false" : "true",
@@ -4654,9 +4556,7 @@ function renderCover() {
     box.replaceChildren(el("div", { class: "skeleton skeleton--flat" }));
   } else if (!reels.length) {
     cover.jobId = null;
-    box.replaceChildren(el("div", { class: "empty-line" }, [
-      el("b", { text: tr("cover.need_reel") }), el("span", { class: "muted small", text: tr("cover.need_reel_sub") }),
-    ]));
+    box.replaceChildren(el("div", { class: "empty-line" }, el("b", { text: tr("cover.need_reel") })));
   } else {
     if (!reels.some((r) => r.id === cover.jobId)) coverPickReel(reels[0]);
     box.replaceChildren(...reels.map((r) =>
@@ -4719,7 +4619,7 @@ function renderCoverCta() {
     ? tr("cover.missing", { n: tokensText(cost - u.balance) })
     : (cover.who === "video" && !cover.jobId ? tr("cover.need_reel")
       : (!ready ? tr(cover.who === "graphic" ? "cover.need_text" : "cover.need_photo")
-        : (cost ? tr("cover.charge", { c: tokensText(cost), n: u.balance }) : tr("cover.free"))));
+        : (cost ? tr("cover.charge", { c: tokensText(cost) }) : tr("cover.free"))));
 }
 
 async function coverSubmit() {
@@ -4906,13 +4806,12 @@ function renderInviteStatic() {
   $("#partner-title").textContent = tr(partner ? "partner.you" : "partner.title");
   $("#partner-sub").textContent = tr(partner ? "partner.you_sub" : "partner.sub", { p });
   $("#partner-go").hidden = partner;
-  $("#payout-badge").textContent = tr(partner ? "partner.earned" : "partner.payout");
-  // У партнёра сумма — с обоих кругов, и подпись называет оба процента.
-  const foot = partner ? (secondPercent() > 0 ? "partner.earned_foot2" : "partner.earned_foot") : "partner.payout_foot";
-  $("#payout-foot").textContent = tr(foot, { p, s: secondPercent() });
-  // До статуса — пример выплаты, после — настоящий заработок за всё время.
-  const earned = state.refs ? state.refs.stats.earned_kopecks : 0;
-  $("#payout-sum").textContent = partner ? `+${fmtMoney(earned)}` : `+${fmtRub(4500)}\u00a0₽`;
+  $("#partner-payout").hidden = !partner;
+  if (partner) {
+    const foot = secondPercent() > 0 ? "partner.earned_foot2" : "partner.earned_foot";
+    $("#payout-foot").textContent = tr(foot, { p, s: secondPercent() });
+    $("#payout-sum").textContent = `+${fmtMoney(state.refs?.stats.earned_kopecks ?? 0)}`;
+  }
   fitInvite();
 }
 
@@ -5100,7 +4999,6 @@ function renderUser() {
   const p = state.boot.referral ? state.boot.referral.percent : 0;
   const partner = isPartner();
   $("#profile-invite-sub").textContent = tr(partner ? "profile.invite_sub_partner" : "profile.invite_sub", { p });
-  $("#home-invite-sub").textContent = tr(partner ? "home.invite_sub_partner" : "home.invite_sub");
   $("#home-invite-bonus").textContent = tr(partner ? "home.invite_bonus_partner" : "home.invite_bonus", { p });
 }
 
@@ -5129,6 +5027,14 @@ function renderBalance() {
     u.is_admin ? "balance.note_admin" : "balance.note",
     { c: tokensText(videoCost()) },
   );
+  const notice = $("#trial-edit-notice");
+  notice.hidden = u.clean_export_unlocked || (pays(u) && n < videoCost());
+  if (!notice.hidden) {
+    const starter = cheapestTrialPackage();
+    notice.textContent = starter?.p.starter
+      ? tr("trial.preupload_starter", { price: starter.label, n: tokensText(starter.p.tokens) })
+      : tr("trial.preupload");
+  }
   renderCta();
   if (state.screen === "cover") renderCoverCta();
 }
@@ -5153,9 +5059,10 @@ async function setLanguage(code) {
   rerenderAll();
   try {
     await api("/api/language", { method: "POST", body: { lang: code } });
-    // Названия цветов и стадий приходят с сервера на языке пользователя —
-    // перечитываем.
+    // Подписи шаблонов, стилей и цветов приходят на языке пользователя.
     const fresh = await api("/api/bootstrap");
+    state.boot.looks = fresh.looks;
+    state.boot.presets = fresh.presets;
     state.boot.accents = fresh.accents;
     state.boot.user = fresh.user;
     rerenderAll();
@@ -5204,10 +5111,11 @@ function renderHeader() {
   $("#ed-build").hidden = !editing;
   $("#topbar-title").hidden = root;
   for (const n of $$("[data-root-only]")) n.hidden = !root;
-  $("#page-title").textContent = tr(TITLES[state.screen] || "nav.home");
+  const designing = state.screen === "edit" && state.step === 2;
+  $("#page-title").textContent = tr(designing ? "design.title" : TITLES[state.screen] || "nav.home");
   const step = $("#page-step");
   step.hidden = state.screen !== "edit";
-  step.textContent = tr("step", { n: state.step });
+  step.textContent = designing ? "2 / 2" : tr("step", { n: state.step });
   document.title = `${tr(TITLES[state.screen] || "nav.home")} · ${(state.boot && state.boot.bot_name) || "Reels"}`;
 }
 
@@ -5217,6 +5125,7 @@ function canGoBack() {
 
 function goBack() {
   if (closeSheet()) return;
+  if ($(".design.is-expanded")) { expandPreview(false); return; }
   if (state.screen === "edit" && state.step === 2) { setStep(1); return; }
   if (state.screen === "editor" && edDirty()) {
     // Правки живут только здесь: уйти — значит их потерять, спрашиваем.
@@ -5396,14 +5305,9 @@ async function main() {
   initEdit();
   initEditor();
   initCover();
-  initStrips();
   initSidebar();
-  // Ширина строки и подписи плиток меряются шрифтами тем — до их загрузки
-  // замер идёт по подставному системному и врёт в меньшую сторону: названия
-  // приезжали обрезанными многоточием ровно на первом, холодном открытии.
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
-      syncAllArrows();
       preview.render();
       if (state.screen === "invite") fitInvite();
     });
@@ -5426,7 +5330,9 @@ async function main() {
   for (const btn of $$("[data-nav]")) btn.addEventListener("click", () => { haptic(); go(btn.dataset.nav); });
   $("#back").addEventListener("click", () => { haptic(); goBack(); });
   for (const n of $$("[data-sheet-close]")) n.addEventListener("click", () => closeSheet());
-  addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeSheet(); });
+  addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !closeSheet() && $(".design.is-expanded")) expandPreview(false);
+  });
   $("#history-open").addEventListener("click", openHistory);
   // Пока заказ создаётся, кнопка заперта: двойное нажатие заводило два заказа.
   $("#wata-resume-button").addEventListener("click", () => {
