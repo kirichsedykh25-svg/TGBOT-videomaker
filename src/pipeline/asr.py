@@ -654,6 +654,21 @@ def speech_edges(wav: Path, spans: Sequence[tuple[float, float]]) -> list[tuple[
     return edges
 
 
+def _restore_word_edges(words: list[Word], old_ends: Sequence[float], wav: Path) -> None:
+    """An aligned word must not claim the start of a separate, untranscribed phrase."""
+    if not any(word.end - max(word.start, end) >= 0.6 for word, end in zip(words, old_ends)):
+        return
+    spans = _detect_speech(wav) or []
+    gaps = [(left[1], right[0]) for left, right in zip(spans, spans[1:])
+            if right[0] - left[1] >= 0.6]
+    for word, old_end in zip(words, old_ends):
+        if old_end < word.start + _TRIM_MIN_WORD:
+            continue
+        if any(word.start < left and old_end <= left + 0.15
+               and old_end < right < word.end for left, right in gaps):
+            word.end = old_end
+
+
 # ------------------------------------------------------------------ слова на речь без слов
 #
 # Речь, которую основной проход не понял (другой язык), распознаётся заново —
@@ -852,7 +867,7 @@ def fill_unheard(result: ASRResult, wav: Path) -> int:
             # Неверное письмо на таджикском просим исправить по звуку.
             if is_tajik(
                 [text for *_, text in answers] + [w.text for w in result.words],
-                result.language, [*languages, str(result.meta.get("heard_language") or "")],
+                result.language, [*languages, *heard_languages(result)],
             ):
                 for answer in answers:
                     if not answer[2].strip() or not _needs_tajik_script(answer[2]):
@@ -2359,11 +2374,14 @@ def transcribe(
 
         # WhisperX выравнивает сам, своей моделью.
         can_align = chosen != "whisperx"
+        old_ends = [w.end for w in result.words]
         fit: dict = {}
         aligned = (
             align_words(result.words, wav, result.language, duration=result.duration, stats=fit)
             if can_align else 0
         )
+        if aligned:
+            _restore_word_edges(result.words, old_ends, wav)
         # Слова со звуком не сошлись — текст модели текста по звуку напрямую
         # (песня: тайминги whisper-1 на пении врут, а текст верен).
         if not aligned and can_align and align_text_first(result, wav, beat=fit.get("sure")):
@@ -2398,8 +2416,10 @@ def transcribe(
         if chosen == "openai" and fill_unheard(result, wav):
             # Новые слова стоят по долям куска — уточняем по звуку вместе со всеми.
             # И когда в первый раз выравнивать было нечего: слов было два-три.
+            old_ends = [w.end for w in result.words]
             again = align_words(result.words, wav, result.language, duration=result.duration)
             if again:
+                _restore_word_edges(result.words, old_ends, wav)
                 result.meta["aligned_words"] = again
         fixed = unify_script(result.words, result.language, heard_languages(result))
         result.meta["script_fixed"] = fixed

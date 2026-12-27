@@ -1960,3 +1960,19 @@ def test_ukrainian_is_not_replaced_by_a_forced_russian_pass(monkeypatch, tmp_pat
     assert [w.text for w in result.words] == ["Привіт", "усім!"]
     assert result.language == "uk" and result.meta["text_languages"] == ["uk"]
     assert len(calls) == 2 and 'name="languages[]"' not in _form(calls[1])
+
+
+def test_alignment_cannot_hide_a_missing_phrase_across_a_pause(monkeypatch, tmp_path):
+    from src.core.edl import Word
+    from src.pipeline import asr
+
+    wav = tmp_path / "mixed.wav"
+    spans = [(1.0, 5.0), (7.5, 11.0)]
+    monkeypatch.setattr(asr, "_detect_speech", lambda path: spans)
+    words = [
+        Word(idx=0, text="династией", start=4.2, end=9.0),
+        Word(idx=1, text="салом", start=9.1, end=9.8),
+    ]
+    asr._restore_word_edges(words, [4.9, 9.65], wav)
+    assert words[0].end == 4.9 and words[1].end == 9.8
+    assert (7.5, 8.85) in asr.find_unheard_speech(words, wav, 1.0)
