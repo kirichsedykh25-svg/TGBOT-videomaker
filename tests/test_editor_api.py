@@ -366,6 +366,23 @@ async def test_a_picture_must_be_the_users_own_upload(stand):
     assert log.created[0]["edl"]["broll"][0]["asset_key"] == own
 
 
+async def test_every_photo_in_a_series_is_checked_and_saved_in_order(stand):
+    client, log = stand
+    keys = ["edit-media/2026/11/27/42/" + c * 32 + ".jpg" for c in "cab"]
+    url = f"/api/jobs/{JOB_ID}/edit"
+    media = {"op": "set", "keys": [keys[0], keys[1].replace("/42/", "/77/"), keys[2]]}
+    body = {"edits": {"scenes": {"0": {"media": media}}}}
+    assert (await client.post(url, json=body, headers=auth())).status == 400
+    assert not log.created and not log.queued
+    media["keys"] = keys
+    assert (await client.post(url, json=body, headers=auth())).status == 200
+    assert len(log.created) == len(log.queued) == 1
+    log.jobs[JOB_ID].edl = log.created[0]["edl"]
+    scenes = await (await client.get(f"/api/jobs/{JOB_ID}/scenes", headers=auth())).json()
+    assert scenes["limits"]["photos"] >= len(keys)
+    assert scenes["scenes"][0]["photo_keys"] == keys
+
+
 async def test_no_tokens_no_version(stand):
     client, log = stand
     log.no_balance = True
@@ -395,6 +412,16 @@ async def test_an_uploaded_picture_becomes_a_jpeg_under_the_users_key(stand, mon
     assert r.status == 200, await r.text()
     body = await r.json()
     assert mod._own_media_key(42, body["key"]) and body["aspect"] == 2.0
+    assert body["thumb"].startswith("data:image/jpeg;base64,")
+
+    async def download(key, path):
+        path.write_bytes(stored[key])
+
+    monkeypatch.setattr(mod.storage, "download", download)
+    params = {"key": body["key"]}
+    assert (await client.get("/api/edit-media", params=params, headers=auth(77))).status == 404
+    preview = await client.get("/api/edit-media", params=params, headers=auth())
+    assert (await preview.json())["thumb"] == body["thumb"]
     with Image.open(io.BytesIO(stored[body["key"]])) as img:
         assert img.format == "JPEG" and max(img.size) == 1600
 

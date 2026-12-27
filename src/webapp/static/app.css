@@ -299,8 +299,8 @@ html.is-sub .topbar__logo { display: none; }
 
 /* ---------------------------------------------------------------- главная */
 .hero {
-  position: relative; overflow: hidden; width: 100%; min-height: 228px;
-  display: flex; flex-direction: column; gap: 0; padding: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) min(34%, 210px);
+  gap: 14px 12px; align-items: center; padding: 20px 18px; overflow: hidden;
   border-radius: 26px; border: 1px solid rgb(255 255 255 / 70%);
   background:
     radial-gradient(60% 75% at 82% 38%, rgb(255 255 255 / 85%), transparent 70%),
@@ -316,47 +316,27 @@ html.is-sub .topbar__logo { display: none; }
     var(--card);
   box-shadow: none;
 }
-.hero__badge {
-  position: relative; z-index: 1;
-  display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
-  margin: 18px 0 0 18px; padding: 6px 12px 6px 10px; border-radius: 999px;
-  background: rgb(45 181 71 / 12%); color: var(--text); font-size: 12.5px; font-weight: 700;
-}
-.hero__badge svg { color: #1f9e3c; }
-.hero__badge b { font-weight: 800; color: #1f9e3c; }
-:root:not([data-theme="light"]) .hero__badge { background: rgb(45 181 71 / 20%); }
-:root:not([data-theme="light"]) .hero__badge svg,
-:root:not([data-theme="light"]) .hero__badge b { color: #4cd964; }
-.hero__body { position: relative; display: block; padding: 12px 18px 20px; }
-.hero__text { position: relative; z-index: 1; width: 62%; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.hero__text { display: grid; gap: 8px; align-self: end; }
 .hero__title {
-  font-family: var(--display); font-weight: 800; font-size: clamp(22px, 6.5vw, 27px); letter-spacing: -0.025em; line-height: 1.08;
-  white-space: nowrap;
+  font-family: var(--display); font-weight: 800; font-size: clamp(21px, 6vw, 27px); letter-spacing: -0.025em; line-height: 1.12;
 }
-.hero__title strong { font-weight: 800; color: #1f9e3c; }
-:root:not([data-theme="light"]) .hero__title strong { color: #4cd964; }
-.hero__sub { color: var(--muted); font-size: 12.5px; line-height: 1.38; }
+.hero__accent { display: block; color: #137332; }
+:root:not([data-theme="light"]) .hero__accent { color: #4cd964; }
+.hero__sub { color: var(--muted); font-size: 13px; line-height: 1.4; max-width: 38ch; }
 .hero__cta {
-  display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
-  margin-top: 6px; min-height: 48px; padding: 0 20px 0 22px; border-radius: 999px;
-  background: linear-gradient(180deg, #3cc451 0%, #22a33c 100%); color: #fff; font-weight: 800; font-size: 16px;
-  box-shadow: 0 8px 20px rgb(34 163 60 / 35%), inset 0 1px 0 rgb(255 255 255 / 25%);
+  display: inline-flex; align-items: center; gap: 8px; place-self: start;
+  min-height: 46px; padding: 8px 16px; border-radius: 999px;
+  background: linear-gradient(180deg, #66e57a, #37c955); color: #0b2512; font-weight: 800; font-size: 15px;
+  box-shadow: 0 6px 16px rgb(34 163 60 / 25%);
   transition: transform 120ms ease;
 }
-.hero__cta svg { flex: none; }
+.hero__cta:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .hero__cta:active { transform: scale(0.97); }
 .hero__visual {
-  position: absolute; z-index: 0; right: -4px; top: 8px;
-  width: 47%; max-width: 220px; height: auto; pointer-events: none;
-  filter: drop-shadow(0 14px 24px rgb(30 140 60 / 28%));
-  animation: hero-float 6s ease-in-out infinite;
+  grid-column: 2; grid-row: 1 / 3;
+  width: 100%; height: auto;
+  filter: drop-shadow(0 8px 16px rgb(30 140 60 / 24%));
 }
-@media (max-width: 380px) { .hero__visual { top: 52px; width: 40%; } }
-@keyframes hero-float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-5px) rotate(-1.2deg); } }
-.hero__cta svg { transition: transform 200ms ease; animation: nudge 2.8s ease-in-out infinite; }
-@keyframes nudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(4px); } 90% { transform: translateX(0); } }
-.hero__offer { color: var(--text); font-weight: 700; }
-.hero:active { transform: scale(0.99); }
 
 /* ---------------------------------------------------------------- карточка приглашения */
 .invite-card {
@@ -1447,32 +1427,25 @@ video.player { min-height: 120px; }
 #home-recent .thumb:not(.has-image) { background: rgb(45 181 71 / 14%); color: #2db547; }
 :root:not([data-theme="light"]) #home-recent .thumb:not(.has-image) { color: #4cd964; }
 @media (prefers-reduced-motion: reduce) {
-  .hero__visual, .hero__cta svg, .tabbar__orb, .tabbar__item.is-active svg, #bell svg { animation: none !important; }
+  .tabbar__orb, .tabbar__item.is-active svg, #bell svg { animation: none !important; }
 }
 .topbar__logo { flex: none; }
-.hero__cta { white-space: nowrap; }
 @media (max-width: 380px) {
   .topbar { gap: 8px; padding: 0 14px; }
   .topbar .logo { font-size: 24px; }
   .icon-btn--top { width: 38px; height: 38px; }
   .balance-pill { height: 38px; padding: 0 12px 0 10px; font-size: 15px; gap: 5px; }
-  .hero__cta { padding: 0 16px 0 18px; font-size: 15px; }
+  .hero { grid-template-columns: minmax(0, 1fr) 30%; gap: 12px 8px; padding: 16px; }
+  .hero__visual { grid-row: 1; }
+  .hero__cta { grid-column: 1 / -1; }
 }
 
 /* ---------------------------------------------------------------- главная по высоте окна
    Главная должна помещаться в экран без прокрутки: на коротких окнах
    (Android с панелью Telegram, ноутбук 1366×768) поля и картинки поджимаются
-   ступенями, а второстепенная подпись героя уходит только на самых низких. */
+   ступенями. */
 @media (max-width: 719.98px) and (max-height: 820px) {
   [data-screen="home"].screen { gap: 12px; }
-  .hero { min-height: 0; }
-  .hero__badge { margin: 14px 0 0 16px; }
-  .hero__body { padding: 10px 16px 16px; }
-  .hero__text { gap: 8px; }
-  .hero__title { font-size: clamp(21px, 6.2vw, 25px); }
-  .hero__sub { font-size: 12.5px; }
-  .hero__cta { min-height: 44px; font-size: 15px; margin-top: 4px; }
-  .hero__visual { width: 44%; max-width: 200px; top: 8px; }
   .row-head { margin: 2px 0 -6px; }
   .row-head h2 { font-size: 18px; }
   .row-head .link-quiet { min-height: 36px; }
@@ -1493,26 +1466,19 @@ video.player { min-height: 120px; }
   .tabbar { padding: 8px 4px; }
   .tabbar__orb { width: 56px; height: 56px; margin-top: -30px; }
 }
-@media (max-width: 380px) and (max-height: 820px) { .hero__visual { top: 40px; width: 41%; } }
 @media (max-width: 719.98px) and (max-height: 648px) {
-  .hero__sub { display: none; }
-  .hero__visual { top: 12px !important; width: 34%; }
   .invite-card__text .muted { display: none; }
 }
 @media (max-width: 719.98px) and (max-height: 581px) {
   :root { --top-h: 52px; }
   [data-screen="home"].screen { gap: 10px; }
-  .hero__badge { display: none; }
-  .hero__body { padding-top: 14px; }
-  .hero__visual { top: 8px !important; width: 30%; }
   .invite-card__bottom { margin-top: 6px; }
 }
 
-/* Планшет и ноутбук: герою — полная высота, картинка по центру справа. */
 @media (min-width: 720px) {
-  .hero { min-height: 250px; }
-  .hero__text { width: 55%; }
-  .hero__visual { width: 180px; max-width: none; top: 50%; margin-top: -91px; right: 22px; }
+  .hero { gap: 16px 24px; padding: 24px 28px; }
+  .hero__title { font-size: clamp(28px, 3.4vw, 36px); }
+  .hero__sub { font-size: 15px; }
 }
 /* Широкий экран: «Последнее» и приглашение рядом, а не столбиком на пол-экрана. */
 @media (min-width: 1000px) {
@@ -1525,13 +1491,6 @@ video.player { min-height: 120px; }
   [data-screen="home"] > .row-head { grid-area: head; margin: 6px 0 -6px; }
   [data-screen="home"] > #home-recent { grid-area: recent; }
   [data-screen="home"] > .invite-card, #home-recent + .invite-card { grid-area: invite; margin-top: 0; }
-  .hero__text { width: 58%; }
-  .hero__visual { width: 230px; margin-top: -116px; right: 40px; }
-  .hero { min-height: 270px; }
-  .hero__body { padding: 16px 28px 28px; }
-  .hero__badge { margin: 26px 0 0 28px; }
-  .hero__title { font-size: 34px; }
-  .hero__sub { font-size: 15px; max-width: 420px; }
 }
 /* «Последнее» на телефоне — столько строк, сколько влезает без прокрутки
    (полный список — по «Все»): на низком экране одна, как на макете. */
@@ -1539,9 +1498,7 @@ video.player { min-height: 120px; }
 @media (max-width: 719.98px) and (min-height: 820.02px) and (max-height: 911px) { #home-recent > .list-row:nth-child(n+3) { display: none; } }
 /* Ноутбук с низким окном (1280×720, 1366×768 с панелями браузера). */
 @media (min-width: 720px) and (max-height: 800px) {
-  .hero { min-height: 230px; }
-  .hero__title { font-size: 30px; }
-  .hero__visual { width: 200px; margin-top: -100px; }
+  .hero { grid-template-columns: minmax(0, 1fr) min(34%, 172px); }
   #home-recent > .list-row:nth-child(n+3) { display: none; }
 }
 
@@ -1639,7 +1596,6 @@ html.is-design .design { padding-bottom: calc(12px + var(--safe-bottom)); }
    красные с золотом; фирменный зелёный остаётся у баланса, активной вкладки и
    заголовков. Снег и гирлянда — на всех экранах, монтаж и редактор тоже. */
 :root:not([data-season="ny"]) .ny-only { display: none !important; }
-:root[data-season="ny"] .ny-hide { display: none !important; }
 
 :root[data-season="ny"] {
   --bg: #101a2a;
@@ -1771,10 +1727,8 @@ html.is-design .design { padding-bottom: calc(12px + var(--safe-bottom)); }
 :root[data-season="ny"] .tabbar::after { right: 16px; transform: scaleX(-1); }
 
 /* ---- праздничные главные кнопки */
-:root[data-season="ny"] .hero__cta,
 :root[data-season="ny"] .cta:not(.is-idle),
 :root[data-season="ny"] .badge { background: var(--ny-red); }
-:root[data-season="ny"] .hero__cta { box-shadow: 0 8px 20px var(--ny-red-glow), inset 0 1px 0 rgb(255 255 255 / 25%); }
 :root[data-season="ny"] .cta:not(.is-idle) { box-shadow: 0 10px 30px var(--ny-red-glow); }
 :root[data-season="ny"] .pill-btn__arrow { background: #e03a44; }
 /* Шар «Студия» — ёлочная игрушка: красный шар с золотым колпачком. */
@@ -1793,10 +1747,7 @@ html.is-design .design { padding-bottom: calc(12px + var(--safe-bottom)); }
   50% { box-shadow: 0 10px 34px rgb(214 40 52 / 62%), 0 0 0 6px rgb(245 196 81 / 14%), inset 0 2px 0 rgb(255 255 255 / 25%); }
 }
 
-/* ---- мелочи: плашка героя, снежинка в профиле, подарок у баланса, ёлка в телефоне */
-:root[data-season="ny"] .hero__badge--ny { background: rgb(245 196 81 / 16%); }
-:root[data-season="ny"] .hero__badge--ny svg,
-:root[data-season="ny"] .hero__badge--ny b { color: var(--ny-gold); }
+/* ---- мелочи: снежинка в профиле, подарок у баланса, ёлка в телефоне */
 .tile--season { color: var(--ny-ice, var(--muted)); }
 .balance-box__label { display: inline-flex; align-items: center; gap: 6px; }
 .balance-box__gift { display: inline-flex; color: var(--ny-gold); }

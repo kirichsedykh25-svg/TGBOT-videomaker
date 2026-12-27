@@ -21,22 +21,29 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
 from dataclasses import asdict, dataclass
+from itertools import pairwise
 from pathlib import Path
 
 from src.core.config import Settings, settings as default_settings
 from src.core.edl import EDL, Cut
+from src.core.framing import picture_advances
+from src.core.video_limits import LONG_VIDEO_SECONDS
 from src.core.proc import INTERMEDIATE_PRESET, ffmpeg
 from src.pipeline.audio import loudnorm_filter, measure_loudness
 from src.pipeline.fps import target_fps
 from src.pipeline.lazy import lazy_enabled
 from src.pipeline.probe import MediaInfo, probe
+from src.pipeline.seams import frame_ranges, make_join_layer
 
 log = logging.getLogger(__name__)
 
 
 # Сколько кадров в секунду смотрит детектор лица (`crop.autocrop`, sample_fps).
 ANALYSIS_SAMPLE_FPS = 6.0
+Offset = tuple[float, float]
+JOIN_FADE = 0.006  # короткое сглаживание стыка без сдвига звука или картинки
 
 
 def defer_enabled() -> bool:
@@ -69,6 +76,9 @@ class DeferredCut:
     thumbs: str  # серые уменьшенные кадры, ВСЕ, сырьём
     thumb_w: int
     thumb_h: int
+    picture: list[tuple[float, float]] | None = None
+    offsets: list[Offset] | None = None
+    join_layer: str | None = None
 
     @property
     def duration(self) -> float:
@@ -81,7 +91,8 @@ class DeferredCut:
         более длинной из дорожек, и без звука картинка легла бы на другую сетку —
         а окна кропа посчитаны по этой.
         """
-        fc, _ = _cut_filter(self.segments, has_audio=True, fps=self.fps)
+        fc, _ = _cut_filter(self.segments, has_audio=True, fps=self.fps, picture=self.picture,
+                            offsets=self.offsets, join_layer=self.join_layer)
         return f"{fc};[ac]anullsink;[vc]{_grid(self.fps)}{video}"
 
 
@@ -112,7 +123,8 @@ def load_deferred(cut: str | Path) -> DeferredCut | None:
         found = DeferredCut(**data)
     except (OSError, ValueError, TypeError, KeyError) as e:
         raise RuntimeError(f"описание нарезки не читается: {path} ({e})") from e
-    if found.frames <= 0 or not Path(found.thumbs).is_file() or not Path(found.src).is_file():
+    if (found.frames <= 0 or not Path(found.thumbs).is_file() or not Path(found.src).is_file()
+            or (found.join_layer and not Path(found.join_layer).is_file())):
         raise RuntimeError(f"нарезка отложена, но её файлов нет: {path}")
     return found
 
@@ -121,17 +133,65 @@ def segments_of(edl: EDL) -> list[Cut]:
     return sorted(edl.kept_cuts, key=lambda c: c.src_in)
 
 
+def _picture_segments(edl: EDL, segments: list[Cut]) -> list[tuple[float, float]] | None:
+    """На L-склейке забираем время у уходящего плана и отдаём входящему."""
+    leads = picture_advances(edl)
+    if not leads:
+        return None
+    picture = [(c.src_in, c.src_out) for c in segments]
+    for i, (previous, following) in enumerate(pairwise(segments)):
+        lead = leads.get(following.src_in, 0.0)
+        if lead:
+            picture[i] = (picture[i][0], previous.src_out - lead)
+            picture[i + 1] = (following.src_in - lead, following.src_out)
+    return picture
+
+
+def _join_offsets(edl: EDL, segments: list[Cut]) -> list[Offset] | None:
+    """Сдвиг на каждом стыке. Не переносим его на новый ручной рез."""
+    if not edl.camera:
+        return None
+    offsets = {(c.src_in, c.src_out): c.match_offset for c in edl.cuts if not c.kept and c.match_offset}
+    if not offsets:
+        return None
+    zero = (0.0, 0.0)
+    joins = [offsets.get((a.src_out, b.src_in), zero) for a, b in pairwise(segments)]
+    return [zero, *joins, zero] if any(j != zero for j in joins) else None
+
+
+def _match_filter(start: Offset, end: Offset, margin: float, count: int, fps: int) -> str:
+    """Старые отложенные нарезки: кропу нужен тот же граф, что при замере."""
+    # В отличие от целочисленного crop, perspective интерполирует пиксели.
+    # Только перенос: все стороны обрезаются на одну и ту же долю.
+    window = max(1, min(count - 1, fps * 2))
+
+    def axis(size: str, a: float, b: float) -> tuple[str, str]:
+        shift = (
+            f"({a:.7f}*(1+cos(PI*min(on/{window},1)))"
+            f"+{b:.7f}*(1+cos(PI*min(({count-1}-on)/{window},1))))/2"
+        )
+        return (f"'{size}*({margin:.7f}+{shift})'", f"'{size}*({1-margin:.7f}+{shift})'")
+
+    x0, x1 = axis("W", -start[0], end[0])
+    y0, y1 = axis("H", -start[1], end[1])
+    return f",perspective={x0}:{y0}:{x1}:{y0}:{x0}:{y1}:{x1}:{y1}:eval=frame:interpolation=cubic"
+
+
 def build_filter(
     segments: list[Cut],
     *,
     has_audio: bool,
     fps: int,
     audio_filter: str | None = None,
+    picture: list[tuple[float, float]] | None = None,
+    offsets: list[Offset] | None = None,
+    join_layer: str | None = None,
 ) -> tuple[str, list[str]]:
     """filter_complex для нарезки и склейки + имена выходных лейблов."""
     return _cut_filter(
         [(c.src_in, c.src_out) for c in segments],
-        has_audio=has_audio, fps=fps, audio_filter=audio_filter,
+        has_audio=has_audio, fps=fps, audio_filter=audio_filter, picture=picture, offsets=offsets,
+        join_layer=join_layer,
     )
 
 
@@ -141,28 +201,61 @@ def _cut_filter(
     has_audio: bool,
     fps: int,
     audio_filter: str | None = None,
+    picture: list[tuple[float, float]] | None = None,
+    offsets: list[Offset] | None = None,
+    join_layer: str | None = None,
 ) -> tuple[str, list[str]]:
     parts: list[str] = []
-    labels: list[str] = []
+    if offsets:
+        margin = max(abs(v) for point in offsets for v in point)
+        picture = picture or segments
+    if picture:
+        # Одна сетка до нарезки. Вместо копий последнего кадра подбираем
+        # первый кадр плана так, чтобы округление не накапливалось.
+        sources = "".join(f"[src{i}]" for i in range(len(segments)))
+        parts.append(f"[0:v]fps={fps},split={len(segments)}{sources}")
+        ranges = frame_ranges(picture, fps)
     for i, (src_in, src_out) in enumerate(segments):
-        # fps=... перед trim выравнивает сетку кадров: иначе на стыках дублируются
-        # или теряются кадры, и звук уезжает относительно картинки.
-        parts.append(
-            f"[0:v]trim=start={src_in:.4f}:end={src_out:.4f},"
-            f"setpts=PTS-STARTPTS,fps={fps}[v{i}]"
-        )
-        labels.append(f"[v{i}]")
+        if picture:
+            start, stop = ranges[i]
+            video = f"[src{i}]trim=start_frame={start}:end_frame={stop},setpts=PTS-STARTPTS"
+            if offsets:
+                video += _match_filter(offsets[i], offsets[i + 1], margin, stop - start, fps)
+        else:
+            video = f"[0:v]trim=start={src_in:.4f}:end={src_out:.4f},setpts=PTS-STARTPTS,fps={fps}"
+        parts.append(f"{video}[v{i}]")
         if has_audio:
-            parts.append(
-                f"[0:a]atrim=start={src_in:.4f}:end={src_out:.4f},"
-                f"asetpts=PTS-STARTPTS[a{i}]"
-            )
-            labels.append(f"[a{i}]")
+            duration = src_out - src_in
+            fade = min(JOIN_FADE, duration / 4)
+            audio = f"[0:a]atrim=start={src_in:.4f}:end={src_out:.4f},asetpts=PTS-STARTPTS"
+            if fade >= 0.0001:
+                if i > 0 and src_in - segments[i - 1][1] > 0.001:
+                    audio += f",afade=t=in:st=0:d={fade:.4f}"
+                if i + 1 < len(segments) and segments[i + 1][0] - src_out > 0.001:
+                    audio += f",afade=t=out:st={duration - fade:.4f}:d={fade:.4f}"
+            parts.append(f"{audio}[a{i}]")
 
     n = len(segments)
     if has_audio:
-        order = "".join(f"[v{i}][a{i}]" for i in range(n))
-        parts.append(f"{order}concat=n={n}:v=1:a=1[vc][ac]")
+        if picture:
+            # Совместный concat дополнил бы звук тишиной до длины картинки.
+            video = "".join(f"[v{i}]" for i in range(n))
+            audio = "".join(f"[a{i}]" for i in range(n))
+            output = "[basecut]" if join_layer else "[vc]"
+            parts.extend([f"{video}concat=n={n}:v=1:a=0{output}", f"{audio}concat=n={n}:v=0:a=1[ac]"])
+            if join_layer:
+                # Оба потока на одной сетке: миллисекунды Matroska не должны
+                # задерживать короткую вставку на один кадр.
+                # Два уровня экранирования: граф и аргументы фильтра movie.
+                path = Path(join_layer).as_posix().replace(":", r"\:").replace("'", r"'\\\''")
+                parts.extend([
+                    f"movie=filename='{path}':dec_threads=1,settb=1/{fps}[joins]",
+                    f"[basecut]settb=1/{fps}[gridcut]",
+                    "[gridcut][joins]overlay=eof_action=pass[vc]",
+                ])
+        else:
+            order = "".join(f"[v{i}][a{i}]" for i in range(n))
+            parts.append(f"{order}concat=n={n}:v=1:a=1[vc][ac]")
         vout, aout = "[vc]", "[ac]"
         if audio_filter:
             parts.append(f"[ac]{audio_filter}[aout]")
@@ -226,39 +319,59 @@ def apply_cuts(
         audio_filter = loudnorm_filter(measure_loudness(src))
 
     dropped = sum(c.duration for c in edl.cuts if not c.kept)
-    # Без звука у `cut.mp4` не осталось бы дорожки, по которой меряется длина
-    # нарезки, — такой ролик режется по-старому.
-    if defer_video and defer_enabled() and info.has_audio and info.width > 0 and info.height > 0:
+    picture = _picture_segments(edl, segments) if info.has_audio else None
+    offsets = _join_offsets(edl, segments)
+    join_layer = None
+    if offsets and info.has_audio:
+        # Оценку позы берём как разрешение на выравнивание, а не как
+        # команду двигать весь кадр. При отказе оптики остаётся прямой рез.
+        picture = picture or [(c.src_in, c.src_out) for c in segments]
+        with tempfile.NamedTemporaryFile(dir=dst.parent, suffix=".joins.mkv", delete=False) as f:
+            layer = Path(f.name)
+        active = [offset != (0.0, 0.0) for offset in offsets[1:-1]]
+        if make_join_layer(src, layer, picture, active, fps, info.width, info.height):
+            join_layer = str(layer.resolve())
+        else:
+            layer.unlink(missing_ok=True)
+
+    # Без звука у cut.mp4 не осталось бы дорожки, по которой меряется длина.
+    deferred = defer_video and defer_enabled() and info.has_audio and info.width > 0 and info.height > 0
+    try:
+        if deferred:
+            log.info(
+                "нарезка (картинку снимет кроп): %d кусков, вырезано %.1f с из %.1f с",
+                len(segments), dropped, info.duration,
+            )
+            _defer(segments, src, dst, info=info, fps=fps, audio_filter=audio_filter,
+                   picture=picture, join_layer=join_layer)
+            return dst
+
+        fc, outputs = build_filter(segments, has_audio=info.has_audio, fps=fps,
+                                   audio_filter=audio_filter, picture=picture, join_layer=join_layer)
+
+        args = ["-i", str(src), "-filter_complex", fc]
+        for label in outputs:
+            args += ["-map", label]
+        args += [
+            "-c:v", "libx264", "-preset", preset_speed, "-crf", str(crf),
+            "-pix_fmt", "yuv420p", "-r", str(fps),
+        ]
+        long_video = info.duration > LONG_VIDEO_SECONDS
+        if long_video:
+            # Bound disk use before the 720p long render.
+            args += ["-maxrate", "1500k", "-bufsize", "3000k"]
+        if info.has_audio:
+            args += ["-c:a", "aac", "-b:a", "128k" if long_video else "192k", "-ar", "48000"]
+        args += ["-movflags", "+faststart", str(dst)]
+
         log.info(
-            "нарезка (картинку снимет кроп): %d кусков, вырезано %.1f с из %.1f с",
+            "нарезка: %d кусков, вырезано %.1f с из %.1f с",
             len(segments), dropped, info.duration,
         )
-        _defer(segments, src, dst, info=info, fps=fps, audio_filter=audio_filter)
-        return dst
-
-    fc, outputs = build_filter(segments, has_audio=info.has_audio, fps=fps, audio_filter=audio_filter)
-
-    args = ["-i", str(src), "-filter_complex", fc]
-    for label in outputs:
-        args += ["-map", label]
-    args += [
-        "-c:v", "libx264", "-preset", preset_speed, "-crf", str(crf),
-        "-pix_fmt", "yuv420p", "-r", str(fps),
-    ]
-    from src.core.video_limits import LONG_VIDEO_SECONDS
-    if info.duration > LONG_VIDEO_SECONDS:
-        # The intermediate is consumed by the 720p long render. Bound disk
-        # amplification rather than allowing CRF alone to inflate it.
-        args += ["-maxrate", "1500k", "-bufsize", "3000k"]
-    if info.has_audio:
-        args += ["-c:a", "aac", "-b:a", "128k" if info.duration > LONG_VIDEO_SECONDS else "192k", "-ar", "48000"]
-    args += ["-movflags", "+faststart", str(dst)]
-
-    log.info(
-        "нарезка: %d кусков, вырезано %.1f с из %.1f с",
-        len(segments), dropped, info.duration,
-    )
-    ffmpeg(args, timeout=7200)
+        ffmpeg(args, timeout=7200)
+    finally:
+        if join_layer and not (deferred and deferred_path(dst).is_file()):
+            Path(join_layer).unlink(missing_ok=True)
     return dst
 
 
@@ -270,6 +383,8 @@ def _defer(
     info: MediaInfo,
     fps: int,
     audio_filter: str | None,
+    picture: list[tuple[float, float]] | None,
+    join_layer: str | None,
 ) -> None:
     """Звук нарезки и кадры для анализа — за один проход по исходнику."""
     # Локально: кроп тянет OpenCV, а обычной нарезке он не нужен.
@@ -285,7 +400,8 @@ def _defer(
     step = max(1, int(round(fps / ANALYSIS_SAMPLE_FPS)))
     thumbs = dst.with_name(dst.name + ".thumbs.gray")
 
-    fc, outputs = build_filter(segments, has_audio=True, fps=fps, audio_filter=audio_filter)
+    fc, outputs = build_filter(segments, has_audio=True, fps=fps, audio_filter=audio_filter,
+                               picture=picture, join_layer=join_layer)
     resize = "area" if k < 1.0 else "bicubic"
     fc += (
         f";[vc]{_grid(fps)},split=2[an_t][an_p]"
@@ -310,6 +426,7 @@ def _defer(
     if frames <= 0:
         raise RuntimeError("нарезка не дала ни одного кадра")
     meta = DeferredCut(
+        picture=picture, join_layer=join_layer,
         src=str(src), segments=[(c.src_in, c.src_out) for c in segments], fps=fps,
         width=info.width, height=info.height, frames=frames, step=step,
         proxy_w=proxy_w, proxy_h=proxy_h,

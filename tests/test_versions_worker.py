@@ -106,6 +106,31 @@ async def test_own_pictures_are_fetched_and_dead_cache_entries_dropped(tmp_path)
     assert not list(tmp_path.glob("*.src")), "сырой файл за собой убран"
 
 
+async def test_a_series_keeps_order_and_aspects_if_one_picture_is_missing(tmp_path):
+    from src.core.edit import apply_edits
+    from src.core.render_plan import build_plan
+    from src.pipeline.fastrender import card_backdrops
+    from src.pipeline.reedit import stage_pictures
+
+    media = {"op": "set", "keys": ["missing", "tall", "wide", "square"]}
+    edl, _ = apply_edits(base_edl(), {"scenes": {"0": {"media": media}}}, apply_cuts=True)
+
+    async def download(key, path):
+        if key == "missing":
+            raise FileNotFoundError(key)
+        path.write_bytes(_jpeg({"tall": (200, 400), "wide": (400, 200), "square": (300, 300)}[key]))
+
+    assert await stage_pictures(edl, tmp_path, download) == 1
+    assert edl.broll[0].photo_keys == ["tall", "wide", "square"]
+    plan = build_plan(edl, "v.mp4", fps=30, apply_cuts=True)
+    assert [p.aspect for p in plan.broll] == [0.5, 2.0, 1.0]
+    assert len({p.asset for p in plan.broll if Path(p.asset).is_file()}) == 3
+    assert [(p.start, p.end) for p in plan.broll] == [(0, 0.5), (0.5, 1), (1, 1.5)]
+    (backdrop,) = card_backdrops(plan)
+    assert (backdrop.first, backdrop.last) == (0, 45)
+    assert backdrop.opacity(15) == backdrop.opacity(30) == 1
+
+
 async def test_a_picture_that_fails_to_download_is_dropped_not_fatal(tmp_path):
     from src.pipeline.reedit import stage_pictures
 

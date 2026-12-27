@@ -45,6 +45,7 @@ import numpy as np
 
 from src.core.config import Settings, settings as default_settings
 from src.core.edl import EDL, Emphasis, Music, Sfx, Timeline, Word, broll_window, music_gain_db, music_muted
+from src.core.framing import picture_advances
 from src.core.preset import Preset, load_preset
 from src.core.proc import capture, ffmpeg
 from src.pipeline import voice_ai
@@ -591,12 +592,13 @@ def _punch_ins(edl: EDL, tl: Timeline) -> list[tuple[int, float]]:
     """Резы с укрупнением: (слово-ссылка, момент РЕЗА на выходном таймлайне).
 
     Якорь — именно рез, а не первое слово после него. Крупность меняет
-    `crop.framing_spans` по накопленным длительностям кусков, то есть ровно в
-    `tl.map(cut.src_in)`; эффект, подчёркивающий рез, обязан ударить туда же.
+    `crop.framing_spans` с учётом раннего реза картинки; эффект, подчёркивающий
+    рез, обязан ударить туда же.
     Привязка к слову опаздывала на всю паузу между резом и первым словом.
     """
     out: list[tuple[int, float]] = []
     kept = sorted(edl.kept_cuts, key=lambda c: c.src_in)
+    advances = picture_advances(edl)
     for prev, cur in zip(kept, kept[1:]):
         if not (prev.framing == "wide" and cur.framing == "tight"):
             continue  # укрупнение, а не любой рез: пулбэк звуком не подчёркиваем
@@ -604,7 +606,7 @@ def _punch_ins(edl: EDL, tl: Timeline) -> list[tuple[int, float]]:
         at = tl.map(cur.src_in, clamp=False)
         if w is None or at is None:
             continue
-        out.append((w.idx, at))
+        out.append((w.idx, at - advances.get(cur.src_in, 0.0)))
     return out
 
 

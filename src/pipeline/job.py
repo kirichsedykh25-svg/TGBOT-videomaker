@@ -46,6 +46,7 @@ from src.pipeline.asr import (
 from src.pipeline.audio_post import REEL_DUCK_DB, build_audio
 from src.pipeline.crop import autocrop, framing_spans
 from src.pipeline.fps import to_output_fps
+from src.pipeline.gaze import refine_gaze_cuts
 from src.pipeline.cut import apply_cuts
 from src.pipeline.director import (
     clean_transcript, direct, keep_unheard_speech, make_metadata, voice_clip,
@@ -353,6 +354,7 @@ async def process_video(
         await _notify(progress, "direct")
         t = time.perf_counter()
         directed: dict[str, Any] = {}
+        speech_spans = asr.meta.get("speech_spans")
         edl = await direct(
             words,
             info.duration,
@@ -363,11 +365,17 @@ async def process_video(
             report=directed,
             wish=looks.brief(options.look, options.wish),
             stumbles=options.cut,
+            cut_pauses=cut_pauses,
+            speech_spans=speech_spans,
         )
         mark("direct", t)
-        # Речь на языке, которого распознавание не поняло, — не тишина: такие
-        # куски монтаж не режет (ролик владельца 07.12.2026, узбекский + русский).
-        keep_unheard_speech(edl, asr.meta.get("unheard_speech"))
+        if cut_pauses and speech_spans is None:
+            # Старый результат ASR может содержать только речь без слов.
+            keep_unheard_speech(edl, asr.meta.get("unheard_speech"))
+        if cut_pauses and top_src is None and asr.meta.get("speech_edges"):
+            await asyncio.to_thread(
+                refine_gaze_cuts, edl, src, asr.meta["speech_edges"], cfg.cut_min_segment
+            )
         errors = validate_edl(edl)
         if errors:
             raise JobError("Не удалось собрать монтажный лист: " + "; ".join(errors[:3]), "edl_invalid")

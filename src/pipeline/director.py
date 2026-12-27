@@ -18,7 +18,6 @@ import math
 import re
 import subprocess
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -47,16 +46,13 @@ from src.core.edl import (
 )
 from src.core.geometry import single_emoji
 from src.core.proc import ProcError, ffmpeg
-from src.core.text import strip_punctuation
+from src.core.text import is_hesitation, strip_punctuation
 from src.llm.client import LLMBadOutput, LLMBudgetExceeded, LLMClient, LLMUnavailable
 from src.llm.schemas import DIRECT_SCHEMA
 
 log = logging.getLogger(__name__)
 
 EPS = 1e-3
-# Зазор вокруг выброшенного слова. Больше шага округления границ (3 знака),
-# иначе после round() середина слова может снова оказаться внутри kept-куска.
-DROP_MARGIN = 5e-3
 SENTENCE_END = re.compile(r"[.!?…]+[\"»)]*$")
 
 # Крупность (Ф6). Смена происходит на резе и только на нём, поэтому единственное,
@@ -82,47 +78,34 @@ FRAMING_MIN_HOLD = 4.5
 # который короче, чем нужно, чтобы его прочитали, даёт не крупный план, а рывок.
 FRAMING_MIN_SEGMENT = 0.8
 
-# Ярус-1: заминки, режутся всегда, даже без LLM.
-HESITATIONS = {
-    "ээ", "эээ", "эм", "эмм", "мм", "ммм", "аа", "ааа", "мгм", "эээм",
-    "ии", "иии", "ыы", "ыыы", "ээм", "ааэ",
-    "uh", "uhh", "um", "umm", "erm", "hmm", "mmm",
-}
-
-
 # --------------------------------------------------------------------------- нарезка
 
-
-@dataclass(slots=True)
-class Span:
-    start: float
-    end: float
-    hook: bool = False
-
-    @property
-    def duration(self) -> float:
-        return self.end - self.start
-
-
-def _normalize(text: str) -> str:
-    return re.sub(r"[^\w']+", "", text.lower(), flags=re.UNICODE)
+FILLER_JOIN = 0.08  # почти слитные «э-э, эм» — одна заминка и один рез
+MIN_PAUSE_REMOVAL = 0.20  # не делать скачок ради нескольких кадров
+SPEECH_GUARD = 0.05  # поверх уже добавленного Silero запаса в 100 мс
+FILLER_VAD_MARGIN = 0.20  # короткий запас VAD вокруг самой заминки, а не отдельная реплика
 
 
 def hesitation_indices(words: Sequence[Word], cfg: Settings | None = None) -> set[int]:
-    """Заминки — их режем без всякой LLM, но только ЗАТЯЖНЫЕ.
-
-    Каждое выброшенное слово — отдельный рез: спаны через выброс не склеиваются
-    (`build_cuts`, `between_dropped`). Значит короткое «эм» на 0.15 с стоит
-    зрителю видимого скачка, а экономит полкадра. Порог `cut_min_filler`
-    оставляет только те заминки, которые слышны как затяжка.
-    """
+    """Одиночные долгие заминки и серии коротких, вместе ставшие долгими."""
     cfg = cfg or default_settings
-    floor = cfg.cut_min_filler
-    return {
-        w.idx
-        for w in words
-        if _normalize(w.text) in HESITATIONS and (w.end - w.start) >= floor
-    }
+    out: set[int] = set()
+    for filler, group in itertools.groupby(words, key=lambda w: is_hesitation(w.text)):
+        if not filler:
+            continue
+        run: list[int] = []
+        end, voiced = 0.0, 0.0
+        for w in group:
+            if run and w.start - end > FILLER_JOIN:
+                if voiced + EPS >= cfg.cut_min_filler:
+                    out.update(run)
+                run, voiced = [], 0.0
+            voiced += max(0.0, w.end - (max(w.start, end) if run else w.start))
+            run.append(w.idx)
+            end = max(end, w.end)
+        if voiced + EPS >= cfg.cut_min_filler:
+            out.update(run)
+    return out
 
 
 # Запинки: куски, которые режиссёр назвал сбивчивыми. Модель здесь судит о
@@ -198,6 +181,33 @@ def stumble_indices(
     return out
 
 
+def _retakes(words: Sequence[Word], speech: Sequence[Sequence[float]]) -> list[dict[str, int]]:
+    """Без режиссёра узнаём только явный перезапуск на соседних репликах VAD."""
+    phrases = [[w for w in words if start <= w.mid < end] for start, end in speech]
+    requests = []
+    for first, second in zip(phrases, phrases[1:]):
+        if not first or not second or second[0].start - first[-1].end > 2.5:
+            continue
+        a = [_norm(w.text) for w in first]
+        b = [_norm(w.text) for w in second]
+        # Незаконченная условная конструкция: «если вам… если X вам …».
+        restart = (
+            len(a) == 2 and len(b) >= 4 and a[0] == b[0] == "если"
+            and a[1] in {"я", "мы", "вы", "ты", "вам", "нам", "мне", "тебе"}
+            and a[1] in b[1:3] and not SENTENCE_END.search(first[-1].text)
+        )
+        # Полный повтор с теми же словами. Допускается перестановка
+        # нейтральной частицы, но не отрицания, числа или имени.
+        if len(a) == len(b) and 5 <= len(a) <= STUMBLE_MAX_WORDS and a[:2] == b[:2]:
+            restart = a == b or (
+                a.count("просто") == b.count("просто") == 1
+                and [w for w in a if w != "просто"] == [w for w in b if w != "просто"]
+            )
+        if restart:
+            requests.append({"from": first[0].idx, "to": first[-1].idx})
+    return requests
+
+
 def assign_framing(cuts: Sequence[Cut]) -> None:
     """Проставляет крупность оставленным кускам. На месте, по готовым резам.
 
@@ -247,153 +257,145 @@ def assign_framing(cuts: Sequence[Cut]) -> None:
 LAST_WORD_SHOW = 0.6
 
 
+def _pauses_in_gap(
+    start: float, end: float, speech: Sequence[tuple[float, float]]
+) -> Iterable[Cut]:
+    """Из зазора между словами берём только достаточно длинные тихие участки."""
+    cursor = start
+    for voiced_in, voiced_out in speech:
+        if voiced_out <= cursor:
+            continue
+        if voiced_in >= end:
+            break
+        if voiced_in - cursor >= MIN_PAUSE_REMOVAL:
+            yield Cut(src_in=cursor, src_out=voiced_in, reason="drop_silence")
+        cursor = voiced_out
+    if end - cursor >= MIN_PAUSE_REMOVAL:
+        yield Cut(src_in=cursor, src_out=end, reason="drop_silence")
+
+
 def build_cuts(
     words: Sequence[Word],
     source_duration: float,
     *,
     drop: Iterable[int] = (),
     hook_end_word: int | None = None,
+    speech_spans: Sequence[Sequence[float]] | None = None,
     cfg: Settings | None = None,
 ) -> list[Cut]:
-    """Слова + индексы на выброс → непересекающийся отсортированный список cuts.
+    """Планируем вырезы, затем оставляем всё, что лежит между ними.
 
-    Инвариант, на который опирается валидатор: середина КАЖДОГО оставленного
-    слова лежит внутри kept-куска, а середина каждого выброшенного — снаружи.
+    Паузы не задевают слова или голос по VAD. Заминка вырезается целиком
+    либо остаётся целиком, если её тайминг пересекается с соседней речью.
     """
     cfg = cfg or default_settings
+    whole = [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
     drop_set = set(drop)
-    kept = [w for w in words if w.idx not in drop_set]
-    if not kept:
-        return [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
+    if not words or all(w.idx in drop_set for w in words):
+        return whole
 
-    dropped = [w for w in words if w.idx in drop_set]
+    # Времена Silero уже включают 100 мс запаса с каждой стороны.
+    speech = sorted((a - SPEECH_GUARD, b + SPEECH_GUARD) for a, b in speech_spans or () if a < b)
+    candidates: list[Cut] = []
+    left = 0.0
+    previous: Word | None = None
+    pending: list[Word] = []
 
-    # 1. Стартовые окна вокруг каждого оставленного слова.
-    #    Вместе с окном запоминаем «ядро» — от начала первого слова до конца
-    #    последнего. Ядро трогать нельзя, паддинг вокруг него — можно.
-    spans: list[Span] = []
-    cores: list[tuple[float, float]] = []
-    for i, w in enumerate(kept):
-        s = w.start - cfg.cut_pad_before
-        e = w.end + cfg.cut_pad_after
-        if i == len(kept) - 1:
-            # Короткое последнее слово («да?», 0.2 с) иначе гаснет вместе с
-            # роликом, не успев проявиться.
-            e = max(e, w.start + LAST_WORD_SHOW)
-        merge = False
-        if spans:
-            prev = kept[i - 1]
-            gap = w.start - prev.end
-            # Не склеиваем через выброшенное слово и через длинную паузу.
-            between_dropped = any(prev.end <= d.mid <= w.start for d in dropped)
-            merge = gap <= cfg.cut_max_gap and not between_dropped
-        if merge:
-            spans[-1].end = e
-            cores[-1] = (cores[-1][0], w.end)
-        else:
-            spans.append(Span(start=s, end=e))
-            cores.append((w.start, w.end))
+    def add_gap(following: Word | None) -> None:
+        right = following.start if following is not None else source_duration
+        start = left + cfg.cut_pad_after if previous is not None else 0.0
+        end = right - cfg.cut_pad_before if following is not None else right
+        if following is None and previous is not None:
+            start = max(start, previous.start + LAST_WORD_SHOW)
 
-    # 2. Паддинг не должен проглатывать выброшенные слова и заезжать на соседей.
-    #    Сравниваем с ЯДРОМ, а не с текущей границей: граница ещё поедет.
-    for i, sp in enumerate(spans):
-        core_start, core_end = cores[i]
-        left_limit = 0.0 if i == 0 else cores[i - 1][1]
-        right_limit = source_duration if i == len(spans) - 1 else cores[i + 1][0]
-        for d in dropped:
-            if d.mid < core_start:
-                left_limit = max(left_limit, d.mid + DROP_MARGIN)
-            elif d.mid > core_end:
-                right_limit = min(right_limit, d.mid - DROP_MARGIN)
-        sp.start = min(max(sp.start, left_limit, 0.0), core_start)
-        sp.end = max(min(sp.end, right_limit, source_duration), core_end)
+        if pending:
+            first = pending[0].start
+            last = max(w.end for w in pending)
+            if left <= first < last <= right:
+                # Несколько предложенных на выброс слов могут обрамлять
+                # реплику, которую ASR не распознал. Не удаляем такой кусок.
+                for p, q in zip(pending, pending[1:]):
+                    if any(
+                        min(q.start - FILLER_VAD_MARGIN, b) > max(p.end + FILLER_VAD_MARGIN, a)
+                        for a, b in speech
+                    ):
+                        return
+                # Паддинг не оставляет слышимый хвост заминки. Голос далеко
+                # за границами заминки — не она: не захватываем его с паузой.
+                a, b = min(start, first), max(end, last)
+                # VAD расширяет и саму заминку; не считаем её короткий запас
+                # самостоятельной речью. Тем не менее целиком берём только
+                # интервал, который не пересекается с соседними словами.
+                for voiced_in, voiced_out in speech:
+                    # Весь голосовой отрезок — отклонённый дубль. Конец VAD
+                    # включает затухание слога и запас, а не начало новой речи.
+                    if (first - FILLER_VAD_MARGIN <= voiced_in <= first
+                            and last <= voiced_out <= last + FILLER_VAD_MARGIN + SPEECH_GUARD + 0.1
+                            and left <= voiced_in and voiced_out <= right):
+                        continue
+                    if voiced_in < first - FILLER_VAD_MARGIN and voiced_out > a:
+                        a = min(first, voiced_out)
+                    if voiced_out > last + FILLER_VAD_MARGIN and voiced_in < b:
+                        b = max(last, voiced_in)
+                candidates.append(Cut(src_in=a, src_out=b, reason="drop_filler"))
+            return
 
-    # 2b. После клипа соседи могут пересечься паддингом — разводим по середине.
-    for i in range(len(spans) - 1):
-        if spans[i].end > spans[i + 1].start:
-            mid = (cores[i][1] + cores[i + 1][0]) / 2.0
-            spans[i].end = min(spans[i].end, max(cores[i][1], mid))
-            spans[i + 1].start = max(spans[i + 1].start, min(cores[i + 1][0], mid))
+        if previous is not None and following is not None and right - left <= cfg.cut_max_gap:
+            return
+        candidates.extend(_pauses_in_gap(start, end, speech))
 
-    # 3. Схлопнувшиеся окна расширяем ровно до нужного минимума, но не за границы
-    #    соседей — терять слово нельзя, оно уже в субтитрах.
-    for i, sp in enumerate(spans):
-        if sp.duration >= cfg.cut_min_segment:
+    for w in words:
+        if w.idx in drop_set:
+            pending.append(w)
             continue
-        need = cfg.cut_min_segment - sp.duration
-        core_start, core_end = cores[i]
-        low = 0.0 if i == 0 else spans[i - 1].end
-        high = source_duration if i == len(spans) - 1 else spans[i + 1].start
-        for d in dropped:
-            if d.mid < core_start:
-                low = max(low, d.mid + DROP_MARGIN)
-            elif d.mid > core_end:
-                high = min(high, d.mid - DROP_MARGIN)
-        grow_left = min(need / 2, max(0.0, sp.start - low))
-        sp.start -= grow_left
-        sp.end += min(need - grow_left, max(0.0, high - sp.end))
+        add_gap(w)
+        # Если вырез заминки отклонён, её целиком защищает тот же предел.
+        left = max(left, w.end, max((p.end for p in pending), default=0.0))
+        previous = w
+        pending.clear()
+    add_gap(None)
 
-    spans = [sp for sp in spans if sp.duration > EPS]
-    if not spans:
-        return [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
+    # Два реза не должны образовывать вспышку короткого кадра. При конфликте
+    # удаление явной заминки важнее тишины, а из равных берём более длинный рез.
+    removals: list[Cut] = []
+    for cut in candidates:
+        cut.src_in = round(max(0.0, cut.src_in), 3)
+        cut.src_out = min(source_duration, round(cut.src_out, 3))
+        if cut.duration <= EPS:
+            continue
+        before, after = cut.src_in, source_duration - cut.src_out
+        if 0 < before < cfg.cut_min_segment or 0 < after < cfg.cut_min_segment:
+            continue
+        if removals and cut.src_in - removals[-1].src_out < cfg.cut_min_segment:
+            prev = removals[-1]
+            priority = (cut.reason == "drop_filler", cut.duration)
+            if priority <= (prev.reason == "drop_filler", prev.duration):
+                continue
+            removals.pop()
+        removals.append(cut)
 
-    # 4. Речи слишком мало — не режем вообще (§ MIN_SPEECH_RATIO).
-    speech = sum(sp.duration for sp in spans)
-    if source_duration > 0 and speech / source_duration < cfg.min_speech_ratio:
-        log.info("речи %.0f%% от длительности — нарезку не применяем", 100 * speech / source_duration)
-        return [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
+    remaining = source_duration - sum(c.duration for c in removals)
+    if not removals or remaining <= EPS or remaining < source_duration * cfg.min_speech_ratio:
+        return whole
 
-    # 5. Помечаем хук.
-    if hook_end_word is not None:
-        hook_word = next((w for w in kept if w.idx == hook_end_word), None)
-        if hook_word is not None:
-            for sp in spans:
-                if sp.start <= hook_word.mid <= sp.end:
-                    sp.hook = True
-                    break
-            else:
-                spans[0].hook = True
-        else:
-            spans[0].hook = True
-
-    # 6. Собираем полное покрытие: kept-куски + дырки между ними.
+    hook_word = next((w for w in words if w.idx == hook_end_word), None)
     cuts: list[Cut] = []
     cursor = 0.0
-    for sp in spans:
-        if sp.start - cursor > EPS:
-            has_dropped = any(cursor <= d.mid <= sp.start for d in dropped)
-            cuts.append(
-                Cut(
-                    src_in=round(cursor, 3),
-                    src_out=round(sp.start, 3),
-                    reason="drop_filler" if has_dropped else "drop_silence",
-                )
-            )
-        cuts.append(
-            Cut(
-                src_in=round(sp.start, 3),
-                src_out=round(sp.end, 3),
-                reason="hook" if sp.hook else "keep",
-            )
-        )
-        cursor = sp.end
-    if source_duration - cursor > EPS:
-        has_dropped = any(cursor <= d.mid <= source_duration for d in dropped)
-        cuts.append(
-            Cut(
-                src_in=round(cursor, 3),
-                src_out=round(source_duration, 3),
-                reason="drop_filler" if has_dropped else "drop_silence",
-            )
-        )
-    # Крупность — по готовым резам (Ф6). Вырожденные выходы выше отдают один
-    # kept-кусок без хука, и `wide` по умолчанию для них уже верно.
+    for removal in removals:
+        if removal.src_in > cursor:
+            cuts.append(Cut(src_in=cursor, src_out=removal.src_in, reason="keep"))
+        cuts.append(removal)
+        cursor = removal.src_out
+    if cursor < source_duration:
+        cuts.append(Cut(src_in=cursor, src_out=source_duration, reason="keep"))
+    if hook_word is not None:
+        kept = [c for c in cuts if c.kept]
+        hook = next((c for c in kept if c.src_in <= hook_word.mid <= c.src_out), kept[0])
+        hook.reason = "hook"
     assign_framing(cuts)
     return cuts
 
 
-# Речь, которую распознавание не поняло (`asr.find_unheard_speech`): слов в ней
-# нет, и `build_cuts` видит на её месте тишину. Ролик владельца 07.12.2026 —
 # 46 с узбекской речи перед русской — выходил без первых 38.6 с. Такой кусок
 # возвращается в монтаж целиком, без субтитров: вырезать человека на полуслове
 # хуже, чем показать его без подписи.
@@ -598,6 +600,8 @@ def deterministic_edl(
     *,
     preset: str | None = None,
     cut_pauses: bool = True,
+    stumbles: bool = True,
+    speech_spans: Sequence[Sequence[float]] | None = None,
     cfg: Settings | None = None,
 ) -> EDL:
     """Фолбэк-режиссёр: без b-roll и без разбора смысла, но ролик собирается всегда (§3).
@@ -613,8 +617,10 @@ def deterministic_edl(
     """
     cfg = cfg or default_settings
     drop = hesitation_indices(words, cfg) if cut_pauses else set()
+    if cut_pauses and stumbles and speech_spans and cfg.cut_stumbles:
+        drop.update(stumble_indices(words, _retakes(words, speech_spans), source_duration, cfg=cfg))
     cuts = (
-        build_cuts(words, source_duration, drop=drop, cfg=cfg)
+        build_cuts(words, source_duration, drop=drop, speech_spans=speech_spans, cfg=cfg)
         if cut_pauses
         else [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
     )
@@ -762,6 +768,8 @@ def edl_from_plan(
     plan: dict[str, Any],
     *,
     preset: str | None = None,
+    cut_pauses: bool = True,
+    speech_spans: Sequence[Sequence[float]] | None = None,
     cfg: Settings | None = None,
 ) -> EDL:
     """Собирает EDL из ответа LLM. Всё, что связано со временем, считаем тут."""
@@ -776,11 +784,10 @@ def edl_from_plan(
     # заминки, а список модели сужается до них же.
     drop = hesitation_indices(words, cfg)
     asked = {int(i) for i in plan.get("drop_words") or [] if int(i) in known}
-    ignored = asked - drop
-    if ignored:
+    if asked - drop:
         log.info(
             "режиссёр: %d слов на выброс не приняты — режем только затяжные заминки",
-            len(ignored),
+            len(asked - drop),
         )
 
     hook_end = plan.get("hook_end_word")
@@ -796,14 +803,19 @@ def edl_from_plan(
         for w in words
         if item["from"] <= w.idx <= item["to"]
     }
-    stumbles = stumble_indices(
-        words, plan.get("stumbles"), source_duration,
-        protect=() if hook_end is None else (hook_end,), cfg=cfg,
+    stumbles = (
+        stumble_indices(words, plan.get("stumbles"), source_duration,
+                        protect=() if hook_end is None else (hook_end,), cfg=cfg)
+        if cut_pauses else set()
     )
-    drop = drop | stumbles
-    ignored = (ignored | named) - drop
-
-    cuts = build_cuts(words, source_duration, drop=drop, hook_end_word=hook_end, cfg=cfg)
+    proposed = drop | stumbles
+    cuts = (
+        build_cuts(words, source_duration, drop=proposed, hook_end_word=hook_end,
+                   speech_spans=speech_spans, cfg=cfg)
+        if cut_pauses else [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
+    )
+    drop = {i for i in proposed if not _is_kept(by_idx[i], cuts)}
+    ignored = (asked | named | proposed) - drop
 
     captions: list[CaptionBlock] = []
     for raw in plan.get("blocks") or []:
@@ -1427,6 +1439,8 @@ async def direct(
     report: dict[str, Any] | None = None,
     wish: str = "",
     stumbles: bool = True,
+    cut_pauses: bool = True,
+    speech_spans: Sequence[Sequence[float]] | None = None,
 ) -> EDL:
     """Главный вход M2: транскрипт → EDL.
 
@@ -1448,12 +1462,19 @@ async def direct(
     if report is not None:
         report["from_llm"] = False
 
-    if llm is None or not llm.ready:
-        log.info("режиссёр: LLM недоступна, детерминированный монтаж")
-        edl = steady_captions(deterministic_edl(words, source_duration, preset=preset, cfg=cfg), cfg=cfg)
+    def fallback() -> EDL:
+        edl = steady_captions(deterministic_edl(
+            words, source_duration, preset=preset, cfg=cfg, cut_pauses=cut_pauses,
+            speech_spans=speech_spans, stumbles=stumbles,
+        ), cfg=cfg)
         _assert_or_die(edl)
         return edl
 
+    if llm is None or not llm.ready:
+        log.info("режиссёр: LLM недоступна, детерминированный монтаж")
+        return fallback()
+
+    stumbles = stumbles and cut_pauses
     variables = {
         "language": language or cfg.whisper_language or "auto",
         "duration": f"{source_duration:.1f}",
@@ -1498,8 +1519,9 @@ async def direct(
             correction = str(e)
             continue
 
-        plan = result.data if stumbles else {**result.data, "stumbles": []}
-        edl = edl_from_plan(words, source_duration, plan, preset=preset, cfg=cfg)
+        plan = {**result.data, "stumbles": []} if cut_pauses and not stumbles else result.data
+        edl = edl_from_plan(words, source_duration, plan, preset=preset, cfg=cfg,
+                            cut_pauses=cut_pauses, speech_spans=speech_spans)
         errors = validate_edl(edl)
         if not errors:
             log.info(
@@ -1522,9 +1544,7 @@ async def direct(
         correction = "\n".join(f"- {e}" for e in errors[:10])
 
     log.info("режиссёр: фолбэк на детерминированный EDL")
-    edl = steady_captions(deterministic_edl(words, source_duration, preset=preset, cfg=cfg), cfg=cfg)
-    _assert_or_die(edl)
-    return edl
+    return fallback()
 
 
 def _assert_or_die(edl: EDL) -> None:

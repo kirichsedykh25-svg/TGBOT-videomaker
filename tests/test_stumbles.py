@@ -48,6 +48,23 @@ def test_a_refused_stumble_keeps_its_words_and_their_captions():
     assert {cw.word_idx for b in edl.captions for cw in b.words} == set(range(40))
 
 
+def test_fallback_discards_a_retake_but_not_a_changed_meaning():
+    first = "вы можете просто загрузить своё видео".split()
+    second = "вы можете загрузить просто своё видео".split()
+    phrases = [first, second, "вы можете не загрузить своё видео".split(), first]
+    words = [
+        Word(idx=6 * i + j, text=t, start=i * 3 + j * 0.3, end=i * 3 + j * 0.3 + 0.28)
+        for i, phrase in enumerate(phrases) for j, t in enumerate(phrase)
+    ]
+    # Пауза между дублями короткая; третья фраза отличается отрицанием.
+    speech = [(0, 1.9), (2.9, 4.9), (5.9, 7.9), (8.9, 10.9)]
+    edl = director.deterministic_edl(words, 11, speech_spans=speech, cfg=cfg())
+    assert validate_edl(edl) == []
+    assert [w.idx for w in words if edl.timeline().keeps(w.mid)] == list(range(6, 24))
+    uncut = director.deterministic_edl(words, 11, speech_spans=speech, stumbles=False, cfg=cfg())
+    assert all(uncut.timeline().keeps(w.mid) for w in words)
+
+
 def test_the_measure_of_stumbles():
     words = talk(120)  # 60 с речи
     take = lambda raw, **kw: stumble_indices(words, raw, 60.0, cfg=cfg(), **kw)  # noqa: E731

@@ -10,12 +10,23 @@
 
 from __future__ import annotations
 
+import re
+
 # Что срезаем по краям слова. Вопросительный и восклицательный знаки оставлены
 # намеренно: они несут интонацию, ради которой слово и выделено.
 EDGE_PUNCTUATION = ".,…:;—–‑-«»\"“”„'`()[]{}/\\|*_"
 
 # Что никогда не трогаем внутри слова.
 KEEP_INSIDE = "-‑'’"
+
+_HESITATION = re.compile(r"(?:э+м*|а{2,}|и{2,}|ы{2,}|м{2,}|мгм|ааэ|uh+|um+|erm+|hm{2,}|m{3,})")
+_HESITATION_DASHES = str.maketrans("", "", "-‐‑–—")
+
+
+def is_hesitation(text: str) -> bool:
+    """Вокализованная заминка, а не слово-паразит или одиночный союз «а»/«и»."""
+    token = text.strip().strip(EDGE_PUNCTUATION + "!?…’").casefold()
+    return _HESITATION.fullmatch(token.translate(_HESITATION_DASHES)) is not None
 
 
 def strip_punctuation(text: str) -> str:

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Any, Iterable, Literal, Sequence
+from typing import Annotated, Any, Iterable, Literal, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -114,6 +114,10 @@ class Word(BaseModel):
         return (self.start + self.end) / 2.0
 
 
+MAX_JOIN_SHIFT = 0.025
+JoinShift = Annotated[float, Field(ge=-MAX_JOIN_SHIFT, le=MAX_JOIN_SHIFT)]
+
+
 class Cut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -124,6 +128,11 @@ class Cut(BaseModel):
     # зумом внутри куска: оно мотивировано монтажом, не спорит с субтитрами и не
     # требует физики по номеру кадра. Ставит Python по готовым резам, не LLM.
     framing: Literal["wide", "tight"] = "wide"
+    # На вырезе картинка может смениться чуть раньше звука (L-склейка).
+    # Таймлайн, слова и субтитры по-прежнему идут по звуку.
+    picture_lead: float = Field(default=0.0, ge=0, le=0.3, exclude_if=lambda v: v == 0)
+    # Небольшой сдвиг окна по обе стороны склейки, в долях ширины и высоты.
+    match_offset: tuple[JoinShift, JoinShift] | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @property
     def kept(self) -> bool:

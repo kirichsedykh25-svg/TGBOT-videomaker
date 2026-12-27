@@ -44,6 +44,7 @@ import numpy as np
 
 from src.core.config import settings
 from src.core.edl import Word
+from src.core.text import is_hesitation
 from src.pipeline.audio import ASR_SAMPLE_RATE, extract_wav
 
 log = logging.getLogger(__name__)
@@ -559,15 +560,13 @@ def repair_squeezed_words(words: list[Word]) -> int:
 # хвоста, и монтаж вырезал первые 38.6 с как «тишину». Тишина там, где не
 # говорят, а не там, где распознавание не поняло: детектор голоса (Silero из
 # faster-whisper, локальный и бесплатный) языка не знает и слышит речь любую.
-# Куски речи без единого слова уходят режиссёру как неприкосновенные
-# (`director.keep_unheard_speech`).
-UNHEARD_MIN = 2.0  # короче — мычание, смех, вдох: их резать можно, как раньше
+# Режиссёр получает все интервалы VAD для защиты голоса при нарезке пауз.
+UNHEARD_MIN = 2.0  # порог отчёта о длинных нераспознанных репликах
 # Кусок без слов, который уже стоит показать модели текста. Короче, чем
 # `UNHEARD_MIN`: владелец 09.12.2026 — «когда говорят на одном языке и на
 # русском, то русский не показывает субтитры». Короткую русскую реплику (1-2 с)
 # между фразами на другом языке первый проход пропускает, а порог в 2 с
-# оставлял её без субтитра. Не вырезается такой кусок по-прежнему только от
-# 2 с: секундный смех или вздох монтаж режет, как раньше.
+# оставлял её без субтитра.
 FILL_MIN = 1.0
 UNHEARD_WORD_PAD = 0.25  # край слова неточен — речь у самого слова «услышана»
 _UNHEARD_JOIN_MS = 500  # пауза короче — та же реплика
@@ -614,18 +613,45 @@ def unheard_speech(
     return out
 
 
-def find_unheard_speech(
-    words: Sequence[Word], wav: Path, min_len: float = UNHEARD_MIN
-) -> list[tuple[float, float]]:
-    """То же по файлу. Любой сбой детектора — пустой список: монтаж как раньше."""
+def _detect_speech(wav: Path) -> list[tuple[float, float]] | None:
+    """Отличает пустой результат VAD от его отключения или сбоя."""
     if os.environ.get("KEEP_UNHEARD_SPEECH", "1") == "0":
-        return []
+        return None
     try:
-        return unheard_speech(words, _speech_spans(wav), min_len)
+        return _speech_spans(wav)
     except Exception as e:  # noqa: BLE001 — защита не должна ронять распознавание
         log.warning("детектор голоса не справился (%s: %s) — неуслышанная речь не ищется",
                     type(e).__name__, e)
+        return None
+
+
+def find_unheard_speech(
+    words: Sequence[Word], wav: Path, min_len: float = UNHEARD_MIN
+) -> list[tuple[float, float]]:
+    """То же по файлу. При сбое детектора возвращает пустой список."""
+    return unheard_speech(words, _detect_speech(wav) or (), min_len)
+
+
+def speech_edges(wav: Path, spans: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Границы звука у пауз без запаса VAD. На шумной записи не уточняем."""
+    env = _envelope(wav)
+    if env is None:
         return []
+    db, hop = env
+    floor, voice = np.percentile(db, [_TRIM_FLOOR_Q, _TRIM_SPEECH_Q])
+    if voice - floor < _TRIM_MIN_RANGE_DB:
+        return []
+    # Бережём тихие согласные и послезвучие; одиночный всплеск тоже оставляем.
+    threshold = min(_TRIM_MAX_DB, voice - 25, max(floor + 12, voice - 32))
+    edges = []
+    for start, end in spans:
+        first = max(0, int(start / hop))
+        loud = np.flatnonzero(db[first:math.ceil(end / hop)] > threshold)
+        if loud.size:
+            onset = (first + int(loud[0])) * hop
+            tail = min(end, (first + int(loud[-1])) * hop + _ENV_WIN)
+            edges.append((round(onset, 3), round(tail, 3)))
+    return edges
 
 
 # ------------------------------------------------------------------ слова на речь без слов
@@ -1108,6 +1134,43 @@ def _local_model(model_name: str) -> Any:
         )
         _MODEL_CACHE[key] = model
     return model
+
+
+@_one_at_a_time
+def _check_pause_words(
+    result: ASRResult, wav: Path, suspects: list[int], edges: list[tuple[float, float]]
+) -> None:
+    """Whisper иногда приклеивает короткое начало новой фразы к концу прошлой.
+
+    Переслушиваем только подозрительные паузы той же локальной моделью.
+    Метку переносим, только если отдельно услышали слово и двух его соседей.
+    """
+    from faster_whisper.audio import decode_audio
+
+    words = result.words
+    audio = None
+    for i in suspects[:4]:
+        w, following = words[i:i + 2]
+        span = next(((a, b) for a, b in edges if w.end + 0.5 < a <= following.start + 0.1), None)
+        if not span or following.start - w.end < 0.7 or words[i + 2].end > span[1] + 0.2:
+            continue
+        if audio is None:
+            audio = decode_audio(str(wav), sampling_rate=ASR_SAMPLE_RATE)
+        start, end = max(0, span[0] - 0.25), min(span[1] + 0.25, span[0] + 5)
+        sample = audio[round(start * ASR_SAMPLE_RATE):round(end * ASR_SAMPLE_RATE)]
+        segments, _ = _local_model(result.model).transcribe(
+            sample, language=result.language, word_timestamps=True, beam_size=3,
+            condition_on_previous_text=False,
+        )
+        heard = [word for segment in segments for word in segment.words or ()]
+        if [_key(h.word) for h in heard[:3]] != [_key(t.text) for t in words[i:i + 3]]:
+            continue
+        boundary = round(start + float(heard[0].end), 3)
+        if span[0] + 0.04 <= boundary <= following.end - 0.06:
+            if i and w.start - words[i - 1].end < 0.1:
+                words[i - 1].end = w.end
+            w.start, w.end = span[0], boundary
+            following.start = boundary
 
 
 @_one_at_a_time
@@ -1913,7 +1976,9 @@ def lay_text(
             spread_with_room(gs, ws[0].start, ws[-1].end, prob)
             stats["replaced"] += len(gs)
         elif ws:
-            if len(ws) >= _SKIP_KEEP:
+            # Чистовой текст часто опускает «э-э». Оставляем его тайминг для
+            # монтажа, иначе это будет голос без слов и VAD его защитит.
+            if len(ws) >= _SKIP_KEEP or all(is_hesitation(w.text) for w in ws):
                 out.extend([w.text, w.start, w.end, w.prob] for w in ws)
                 stats["kept"] += len(ws)
             else:
@@ -2231,6 +2296,13 @@ def transcribe(
         result.meta["aligned_words"] = aligned
         if aligned:
             log.info("слова выровнены по звуку: сдвинуто %d из %d", aligned, len(result.words))
+        suspects = []
+        if chosen == "faster_whisper" and not aligned:
+            suspects = [
+                w.idx for w in result.words[:-2]
+                if w.end - w.start > 0.8 and len(_key(w.text)) <= 4
+                and not is_hesitation(w.text)
+            ]
         if settings.asr_trim_word_silence and not aligned:
             trimmed = trim_word_silence(result.words, wav)
             result.meta["trimmed_words"] = trimmed
@@ -2259,7 +2331,17 @@ def transcribe(
         if fixed:
             log.info("таджикская речь латиницей переписана кириллицей: %d слов из %d",
                      fixed, len(result.words))
-        unheard = find_unheard_speech(result.words, wav)
+        speech_spans = _detect_speech(wav)
+        if speech_spans is not None:
+            result.meta["speech_spans"] = [list(span) for span in speech_spans]
+            if speech_spans:
+                result.meta["speech_edges"] = speech_edges(wav, speech_spans)
+                if suspects:
+                    try:
+                        _check_pause_words(result, wav, suspects, result.meta["speech_edges"])
+                    except Exception as exc:
+                        log.warning("повторная проверка границ фраз пропущена: %s", exc)
+        unheard = unheard_speech(result.words, speech_spans or ())
         result.meta["unheard_speech"] = [list(span) for span in unheard]
         if unheard:
             log.info("речь без слов (другой язык или неразборчиво): %d кусков, %.1f с — монтаж их не режет",

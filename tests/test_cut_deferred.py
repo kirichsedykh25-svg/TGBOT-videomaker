@@ -10,13 +10,14 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from array import array
 from pathlib import Path
 
 import pytest
 
 from src.core.edl import EDL, Cut
 from src.pipeline.crop import Detection, Segment, autocrop, build_crop_filter
-from src.pipeline.cut import DeferredCut, apply_cuts, deferred_path, load_deferred
+from src.pipeline.cut import DeferredCut, apply_cuts, build_filter, deferred_path, load_deferred
 from src.pipeline.probe import probe
 
 
@@ -50,6 +51,22 @@ def clip(tmp_path: Path, *, size: str = "320x180", rate: int = 30, seconds: int 
 
 def edl_of(*cuts: tuple[float, float]) -> EDL:
     return EDL.model_construct(cuts=[Cut(src_in=a, src_out=b, reason="keep") for a, b in cuts])
+
+
+def test_audio_join_removes_the_discontinuity_without_changing_duration():
+    graph, (_, audio) = build_filter(edl_of((0, 1), (2, 3)).cuts, has_audio=True, fps=25)
+    graph = graph.replace("[0:a]", "[1:a]") + ";[vc]nullsink"
+    rate = 48000
+    pcm = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=32x32:r=25:d=3",
+        "-f", "lavfi", "-i", rf"aevalsrc=if(lt(t\,1.5)\,0.5\,-0.5):s={rate}:d=3",
+        "-filter_complex", graph, "-map", audio, "-f", "f32le", "pipe:1",
+    ])
+    samples = array("f", pcm)
+    assert len(samples) == rate * 2
+    assert samples[rate - 500] == pytest.approx(0.5)
+    assert samples[rate + 500] == pytest.approx(-0.5)
+    assert abs(samples[rate] - samples[rate - 1]) < 0.005
 
 
 def frames_of(path: Path) -> int:
@@ -103,6 +120,57 @@ def test_an_ordinary_cut_drops_a_stale_note(tmp_path):
     assert deferred_path(cut).is_file()
     apply_cuts(edl_of(*CUTS), src, cut)
     assert load_deferred(cut) is None and (probe(cut).width, probe(cut).height) == (320, 180)
+
+
+def test_early_picture_cut_keeps_the_same_sound_and_frame_count(tmp_path):
+    src = clip(tmp_path)
+    edl = edl_of((0.0, 1.5), (2.5, 4.0))
+    plain = apply_cuts(edl, src, tmp_path / "plain.mp4", normalize_audio=False)
+    edl.cuts.insert(1, Cut(src_in=1.5, src_out=2.5, reason="drop_silence", picture_lead=0.2))
+    early = apply_cuts(edl, src, tmp_path / "early.mp4", normalize_audio=False)
+    deferred = apply_cuts(edl, src, tmp_path / "deferred.mp4", normalize_audio=False, defer_video=True)
+    note = load_deferred(deferred)
+    assert note.picture == [[0.0, 1.3], [2.3, 4.0]]
+    assert "trim=start_frame=0:end_frame=39" in note.graph()
+    assert frames_of(early) == note.frames == frames_of(plain) == 90
+    assert audio_md5(early) == audio_md5(deferred) == audio_md5(plain)
+
+
+def test_match_cut_uses_moving_frames_and_survives_deferred_render(tmp_path):
+    src = clip(tmp_path)
+    edl = edl_of((0, 1.5), (2.5, 4))
+    gap = Cut(src_in=1.5, src_out=2.5, reason="drop_silence",
+              picture_lead=0.2, match_offset=(0.02, -0.01))
+    edl.cuts.insert(1, gap)
+    plain = apply_cuts(edl, src, tmp_path / "matched.mp4", normalize_audio=False)
+    assert not list(tmp_path.glob("*.joins.mkv"))
+    proxy = apply_cuts(edl, src, tmp_path / "тест 'стык'" / "proxy.mp4",
+                       normalize_audio=False, defer_video=True)
+    note = load_deferred(proxy)
+    assert note.join_layer and Path(note.join_layer).is_file()
+    assert "perspective=" not in note.graph()
+    rendered = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(src), "-filter_complex", note.graph(),
+        "-map", "[vcut]", "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1",
+    ])
+    assert len(rendered) == 90 * 320 * 180
+    assert frames_of(plain) == note.frames == 90
+    assert audio_md5(plain) == audio_md5(proxy)
+    # В старом графе последние кадры перед L-склейкой были стоп-кадром.
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(plain),
+        "-vf", "trim=start_frame=35:end_frame=40,setpts=PTS-STARTPTS",
+        "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1",
+    ])
+    pixels = 320 * 180
+    assert len(raw) == 5 * pixels
+    for i in range(1, 5):
+        a, b = raw[(i-1)*pixels:i*pixels], raw[i*pixels:(i+1)*pixels]
+        assert sum(abs(x - y) for x, y in zip(a, b)) / pixels > 0.6
+    edl.camera = False
+    fixed = apply_cuts(edl, src, tmp_path / "fixed.mp4", normalize_audio=False, defer_video=True)
+    assert load_deferred(fixed).join_layer is None
+    assert audio_md5(fixed) == audio_md5(plain)
 
 
 def test_a_note_without_its_files_is_an_error_not_a_silent_fallback(tmp_path):

@@ -27,7 +27,7 @@ import logging
 from typing import Any, Sequence
 
 from src.core.edl import EDL, Timeline
-from src.core.framing import SPAN_DRIFT_TOLERANCE
+from src.core.framing import SPAN_DRIFT_TOLERANCE, picture_advances
 from src.core.overlay_models import (
     MIN_ANIM_FRAMES,
     SHOUT_PUNCH_GAP,
@@ -66,9 +66,10 @@ def cut_times(edl: EDL, *, apply_cuts: bool, duration: float) -> list[float]:
         k = 1.0
     out: list[float] = []
     acc = 0.0
-    for cut in kept[:-1]:
+    advances = picture_advances(edl)
+    for cut, following in zip(kept, kept[1:]):
         acc += cut.duration
-        out.append(acc * k)
+        out.append((acc - advances.get(following.src_in, 0.0)) * k)
     return out
 
 

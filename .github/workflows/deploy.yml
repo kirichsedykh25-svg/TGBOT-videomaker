@@ -128,6 +128,11 @@ jobs:
             tests/test_wata.py \
             tests/test_wata_orders.py \
             tests/test_join.py \
+            tests/test_asr.py \
+            tests/test_director.py \
+            tests/test_gaze.py \
+            tests/test_seams.py \
+            tests/test_cut_deferred.py \
             tests/test_stuck_jobs.py \
             tests/test_retention.py \
             tests/test_worker_settings.py \

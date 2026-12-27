@@ -9,11 +9,27 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Sequence
+from collections.abc import Sequence
+from itertools import pairwise
+from typing import Any
 
 from src.core.edl import EDL
 
 Span = tuple[float, float, str]
+
+
+def picture_advances(edl: EDL) -> dict[float, float]:
+    """Начало следующего куска → опережение. После ручной правки стыка оно снимается."""
+    leads = {(c.src_in, c.src_out): c.picture_lead for c in edl.cuts if not c.kept and c.picture_lead}
+    if not leads:
+        return {}
+    kept = sorted(edl.kept_cuts, key=lambda c: c.src_in)
+    out = {}
+    for previous, following in pairwise(kept):
+        lead = leads.get((previous.src_out, following.src_in), 0.0)
+        if 0 < lead < min(previous.duration, following.src_in - previous.src_out):
+            out[following.src_in] = lead
+    return out
 
 
 def no_punch() -> bool:
@@ -68,10 +84,13 @@ def framing_spans(edl: EDL, *, applied_cuts: bool = True) -> list[Span]:
     if not applied_cuts:
         return [(0.0, edl.source_duration, "wide")]
     spans: list[Span] = []
+    advances = picture_advances(edl)
     acc = 0.0
-    for c in kept:
-        spans.append((acc, acc + c.duration, c.framing))
+    for i, c in enumerate(kept):
+        start = acc - advances.get(c.src_in, 0.0)
         acc += c.duration
+        end = acc - advances.get(kept[i + 1].src_in, 0.0) if i + 1 < len(kept) else acc
+        spans.append((start, end, c.framing))
     return _merge_spans(spans)
 
 

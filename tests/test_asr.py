@@ -112,6 +112,30 @@ def _wav(path, spans, *, duration=2.0, sr=16000):
     return path
 
 
+def test_a_squeezed_connector_moves_only_after_confirmation(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from src.pipeline import asr
+
+    wav = _wav(tmp_path / "a.wav", [(0, 0.55), (1.35, 2)])
+    edges = asr.speech_edges(wav, [(0, 0.7), (1.25, 2)])
+    assert edges[0][1] == pytest.approx(0.55, abs=0.02)
+    words = asr._finalize([
+        ("смотрим", 0, 0.45, 1), ("и", 0.45, 0.55, 1),
+        ("идём", 1.35, 1.73, 1), ("дальше", 1.73, 2, 1),
+    ], duration=2)
+    result = asr.ASRResult(words, "ru", "faster_whisper", "small")
+    heard = [SimpleNamespace(word=t, end=0.36) for t in ("а", "идём", "дальше")]
+    model = SimpleNamespace(transcribe=lambda *a, **kw: ([SimpleNamespace(words=heard)], None))
+    monkeypatch.setattr(asr, "_local_model", lambda _: model)
+    asr._check_pause_words(result, wav, [1], edges)
+    assert words[1].start == 0.45
+    heard[0].word = "И"
+    asr._check_pause_words(result, wav, [1], edges)
+    assert words[0].end == 0.55
+    assert words[1].start == edges[1][0]
+    assert words[1].end == words[2].start
+
+
 def test_trim_cuts_silence_swallowed_by_the_word(tmp_path):
     """Слово, растянутое на паузу, возвращается к концу речи."""
     from src.core.edl import Word
@@ -1049,6 +1073,16 @@ def test_a_passage_the_text_model_skipped_stays_as_whisper_heard_it():
 
     raw, stats = lay_text(words[:4], "Раз, два, четыре.")
     assert [r[0] for r in raw] == ["Раз,", "два,", "четыре."] and stats["dropped"] == 1
+
+
+def test_the_text_model_does_not_erase_a_measured_hesitation():
+    from src.pipeline.asr import lay_text
+
+    words = [_w("начало", 0.1, 0.5), _w("э-э-э", 0.55, 1.05), _w("конец", 1.1, 1.5)]
+    raw, _ = lay_text(words, "Начало, конец.")
+    assert [r[:3] for r in raw] == [
+        ("Начало,", 0.1, 0.5), ("э-э-э", 0.55, 1.05), ("конец.", 1.1, 1.5),
+    ]
 
 
 def test_unrelated_text_is_not_laid_over_the_timings():

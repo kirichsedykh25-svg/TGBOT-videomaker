@@ -138,6 +138,56 @@ def test_only_long_hesitations_are_cut():
     assert hesitation_indices(ws, cfg()) == {1}
 
 
+def test_a_split_hesitation_is_removed_in_full_with_one_cut():
+    ws = mk([("готово", 0.3, 0.75), ("«э-э-э-э»,", 0.82, 1.02),
+             ("эмм", 1.07, 1.27), ("и", 1.34, 1.7), ("работает", 1.75, 2.2)])
+    assert hesitation_indices(ws, cfg()) == {1, 2}
+    edl = deterministic_edl(ws, 3.0, cfg=cfg(), speech_spans=[(0.2, 2.3)])
+    fillers = [c for c in edl.cuts if c.reason == "drop_filler"]
+    assert len(fillers) == 1
+    assert ws[0].end <= fillers[0].src_in <= ws[1].start
+    assert ws[2].end <= fillers[0].src_out <= ws[3].start
+    assert validate_edl(edl) == []
+
+
+def test_a_filler_with_overlapping_timing_is_not_cut():
+    ws = mk([("начало", 0.1, 0.7), ("ээээ", 0.66, 1.25), ("конец", 1.32, 1.8)])
+    cuts = build_cuts(ws, 2.5, drop=[1], cfg=cfg())
+    assert not any(c.reason == "drop_filler" for c in cuts)
+
+
+def test_an_unsafe_filler_cut_keeps_its_audio_and_caption():
+    ws = mk([("да", 0.0, 0.16), ("ээээ", 0.18, 0.64), ("конец", 0.66, 1.4)])
+    plan = {"drop_words": [1], "blocks": [{"words": [0, 2]}]}
+    edl = edl_from_plan(ws, 2.5, plan, cfg=cfg())
+    assert not any(c.reason == "drop_filler" for c in edl.cuts)
+    assert [cw.word_idx for b in edl.captions for cw in b.words] == [0, 1, 2]
+    assert validate_edl(edl) == []
+
+
+def test_pause_cut_respects_unrecognised_voice_and_word_edges():
+    ws = mk([("начало", 0.3, 0.8), ("конец", 4.4, 4.9)])
+    speech = [(0.2, 1.3), (2.7, 3.3), (4.1, 5.0)]
+    edl = deterministic_edl(ws, 5.6, cfg=cfg(), speech_spans=speech)
+    internal = [c for c in edl.cuts if not c.kept and c.src_in > 0 and c.src_out < 5.6]
+    assert [(c.src_in, c.src_out) for c in internal] == [(1.35, 2.65), (3.35, 4.05)]
+    assert validate_edl(edl) == []
+
+
+def test_two_fillers_do_not_erase_unrecognised_speech_between_them():
+    ws = mk([("начало", 0.3, 0.8), ("эээ", 1.0, 1.5),
+             ("эээ", 3.0, 3.5), ("конец", 3.7, 4.2)])
+    edl = deterministic_edl(ws, 5.0, cfg=cfg(), speech_spans=[(1.9, 2.6)])
+    assert any(c.kept and c.src_in <= 1.9 and c.src_out >= 2.6 for c in edl.cuts)
+    assert validate_edl(edl) == []
+
+
+def test_a_tiny_quiet_window_inside_a_long_apparent_pause_is_not_cut():
+    ws = mk([("начало", 0.3, 0.8), ("конец", 2.0, 2.6)])
+    edl = deterministic_edl(ws, 3.0, cfg=cfg(), speech_spans=[(0.2, 1.3), (1.55, 2.7)])
+    assert len(edl.cuts) == 1 and edl.cuts[0].kept
+
+
 # ------------------------------------------------------------------ блоки
 
 

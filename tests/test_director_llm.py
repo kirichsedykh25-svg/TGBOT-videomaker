@@ -386,6 +386,22 @@ async def test_a_long_filler_is_still_cut():
     assert any(c.reason == "drop_filler" for c in edl.cuts)
 
 
+@pytest.mark.parametrize("use_llm", [False, True])
+async def test_disabling_cuts_keeps_the_filler_in_the_video_and_captions(use_llm):
+    ws = words(9)
+    ws[4] = Word(idx=4, text="эээ", start=1.6, end=1.98)
+    plan = good_plan()
+    plan["drop_words"] = [4]
+    plan["blocks"][1]["words"] = [3, 5]
+    llm = client_with(plan) if use_llm else None
+    report = {}
+    edl = await direct(ws, 4.5, llm=llm, cut_pauses=False, cfg=cfg(), report=report)
+    assert report["from_llm"] is use_llm
+    assert [(c.src_in, c.src_out) for c in edl.cuts if c.kept] == [(0.0, 4.5)]
+    assert [cw.word_idx for b in edl.captions for cw in b.words] == list(range(9))
+    assert validate_edl(edl) == []
+
+
 async def test_words_table_is_sent_not_raw_text():
     """Модель обязана видеть индексы, иначе ей нечем ссылаться (§0.1)."""
     ws = words(4)

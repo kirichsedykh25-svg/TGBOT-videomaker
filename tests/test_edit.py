@@ -173,6 +173,36 @@ def test_an_own_picture_is_attached_to_the_scene_and_replaces_the_old_one():
     assert gone.broll == []
 
 
+def test_a_photo_series_is_one_insert_even_on_a_single_word_and_can_be_edited_again():
+    from src.core.edl import EDL
+    from src.core.render_plan import RenderPlan, build_plan
+
+    edl = edl9(groups=[[0, 1, 2], [3, 4, 5, 6, 7], [8]])
+    keys = ["c.jpg", "a.jpg", "b.jpg"]
+    edits = {"scenes": {"2": {"media": {"op": "set", "keys": keys}}}}
+    new, _ = apply_edits(edl, edits, apply_cuts=True)
+    new = EDL.model_validate_json(new.model_dump_json())
+    assert len(new.broll) == 1 and not edl.broll
+    assert scenes_of(new, apply_cuts=True)[2]["photo_keys"] == keys
+    plan = build_plan(new, "v.mp4", fps=30, apply_cuts=True)
+    pics = RenderPlan.from_dict(plan.to_dict()).broll
+    assert len(pics) == 3
+    assert all(p.series == (pics[0].start, plan.duration) for p in pics)
+    assert pics[0].end == pics[1].start < pics[1].end == pics[2].start
+    assert pics[2].end == plan.duration
+    edits["scenes"]["2"]["media"]["keys"] = ["b.jpg", "c.jpg"]
+    edited, _ = apply_edits(new, edits, apply_cuts=True)
+    assert edited.broll[0].photo_keys == ["b.jpg", "c.jpg"]
+    removed, _ = apply_edits(edited, {"scenes": {"2": {"media": {"op": "remove"}}}}, apply_cuts=True)
+    assert not removed.broll
+
+
+@pytest.mark.parametrize("keys", [None, "a", [], [""], ["a", " "], ["a", 1], ["a", {}], ["a"] * 100])
+def test_invalid_photo_series_is_rejected(keys):
+    with pytest.raises(EditError, match="список фото"):
+        apply_edits(edl9(), {"scenes": {"0": {"media": {"op": "set", "keys": keys}}}}, apply_cuts=True)
+
+
 def test_pictures_too_close_are_refused_with_a_clear_code():
     edits = {"scenes": {"0": {"media": {"op": "set", "key": "k1"}}, "1": {"media": {"op": "set", "key": "k2"}}}}
     with pytest.raises(EditError) as err:
