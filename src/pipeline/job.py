@@ -37,6 +37,7 @@ from src.llm.client import LLMClient
 from src.pipeline import broll as broll_mod
 from src.pipeline.visuals import plan_visuals, transitions_only, visuals_llm
 from src.pipeline.asr import (
+    UNREADABLE_MAX,
     ASRResult,
     heard_languages,
     transcribe,
@@ -89,12 +90,6 @@ def render_share(done: float) -> float:
 # ключ, чтобы показать стадию на языке пользователя.
 STAGE_KEYS_BY_TITLE = {title: key for key, title, _ in STAGES}
 STAGE_SHARE = {key: share for key, _, share in STAGES}
-
-
-# Выше этой доли «чужих» букв в расшифровке ролик считается роликом на языке,
-# который субтитры нарисовать не могут. Не ноль: имя или бренд иероглифами
-# посреди русской речи — не повод отказывать.
-UNREADABLE_MAX = 0.3
 
 
 class JobError(RuntimeError):

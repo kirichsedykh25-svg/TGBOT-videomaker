@@ -1976,3 +1976,29 @@ def test_alignment_cannot_hide_a_missing_phrase_across_a_pause(monkeypatch, tmp_
     asr._restore_word_edges(words, [4.9, 9.65], wav)
     assert words[0].end == 4.9 and words[1].end == 9.8
     assert (7.5, 8.85) in asr.find_unheard_speech(words, wav, 1.0)
+
+
+@pytest.mark.parametrize("tajik", [True, False])
+def test_pashto_label_is_rechecked_without_forcing_tajik(monkeypatch, tmp_path, tajik):
+    asr, wav, _ = _fill_setup(monkeypatch, tmp_path)
+    ps = _api_payload("pashto", [_api_seg("سلام دوستان", 0, 2)],
+                      [("سلام", 0, .8), ("دوستان", .9, 1.9)], duration=20)
+    monkeypatch.setattr(asr, "_openai_request", lambda *args, **kwargs: ps)
+    calls = []
+
+    def hear(audio, mime, *, language, client, prompt=None):
+        calls.append((language, prompt))
+        if tajik:
+            return {"text": "Салом дӯстони тоҷик.", "languages": [{"code": "fa"}]}
+        return {"text": "سلام دوستان", "languages": [{"code": "ps"}]}
+
+    monkeypatch.setattr(asr, "_text_request", hear)
+    result = asr._transcribe_openai(wav, language="ru", model_name="small")
+    assert calls and all(call == (None, None) for call in calls)
+    if tajik:
+        assert result.language == "tg"
+        assert "дӯстони" in _texts(result.words)
+        assert asr.unreadable_share(result.words) == 0
+    else:
+        assert result.language == "ps"
+        assert asr.unreadable_share(result.words) > asr.UNREADABLE_MAX

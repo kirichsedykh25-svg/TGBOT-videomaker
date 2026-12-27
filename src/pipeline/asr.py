@@ -972,6 +972,10 @@ def choose_language(
     return configured
 
 
+# Имя или бренд другим письмом посреди речи — не повод отказывать.
+UNREADABLE_MAX = 0.3
+
+
 def unreadable_share(words: list[Word]) -> float:
     """Доля букв, которые субтитры нарисовать не могут: не кириллица и не латиница.
 
@@ -1717,7 +1721,7 @@ _API_UNSUPPORTED_LANGUAGES = frozenset({"tg"})
 # каждый кусок на своём языке, как уже было с таджикским. Ничего не дала —
 # остаётся ответ whisper-1.
 _MIXED_WITH_RU = frozenset({"uz", "tg", "fa", "ky", "kk", "tk", "az", "tt", "ba"})
-_REGIONAL_ASR = _MIXED_WITH_RU | {"ru", "uk", "be", "ro"}
+_REGIONAL_ASR = _MIXED_WITH_RU | {"ru", "uk", "be", "ro", "ps"}
 
 
 def _mixed_with_configured(configured: str | None, heard: str) -> bool:
@@ -1743,8 +1747,14 @@ def _transcribe_openai_impl(
                 # В уточнении текстовая модель слышит язык сама. Повтор с
                 # жёсткой подсказкой здесь мог превратить украинский в русский.
                 retry = None
-            if retry not in _API_UNSUPPORTED_LANGUAGES and _mixed_with_configured(
-                language, result.language
+            # На живой таджикской записи Whisper вернул ps и арабское письмо,
+            # а модель текста без подсказки расслышала таджикский кириллицей.
+            # ps здесь повод перепроверить, а не переименовать настоящий пушту.
+            check_script = (
+                result.language == "ps" and unreadable_share(result.words) > UNREADABLE_MAX
+            )
+            if retry not in _API_UNSUPPORTED_LANGUAGES and (
+                check_script or _mixed_with_configured(language, result.language)
             ):
                 heard = result.language
                 by_text = ASRResult(
@@ -1752,9 +1762,17 @@ def _transcribe_openai_impl(
                     model=settings.openai_asr_text_model, duration=result.duration,
                     meta={"cost_usd": result.meta["cost_usd"], "heard_language": heard},
                 )
-                if fill_unheard(by_text, wav):
+                filled = fill_unheard(by_text, wav)
+                if filled and check_script:
+                    if is_tajik(
+                        [word.text for word in by_text.words], heard=heard_languages(by_text),
+                    ):
+                        by_text.language = "tg"
+                    else:
+                        filled = 0
+                if filled:
                     log.info("API услышал %s, а ждали %s — запись распознана моделью текста "
-                             "по кускам (речь смешанная)", heard, language)
+                             "по кускам (итоговый язык %s)", heard, language, by_text.language)
                     return by_text
                 result.meta["cost_usd"] = by_text.meta["cost_usd"]
                 result.meta["fill_tried"] = bool(by_text.meta.get("fill_tried"))
