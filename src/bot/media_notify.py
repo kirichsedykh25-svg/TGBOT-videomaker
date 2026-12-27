@@ -24,16 +24,13 @@ from src.worker.tasks import part_key
 
 log = logging.getLogger(__name__)
 POLL_SECONDS = 2
-MAX_AUTO_DELETE_SECONDS = 7 * 24 * 60 * 60
 
 
 async def chat_allows_media(bot: Bot, chat_id: int) -> bool:
     chat = await bot(GetChat(chat_id=chat_id), request_timeout=8)
-    ttl = chat.message_auto_delete_time
     return (
         chat.id == chat_id and chat.type in {ChatType.GROUP, ChatType.SUPERGROUP}
         and not chat.username and not chat.active_usernames
-        and ttl is not None and 0 < ttl <= MAX_AUTO_DELETE_SECONDS
     )
 
 

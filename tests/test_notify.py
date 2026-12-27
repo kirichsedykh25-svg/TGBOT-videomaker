@@ -199,10 +199,10 @@ async def test_admin_media_publishes_new_source_then_result_to_private_group(db,
     class BotApi:
         chat = SimpleNamespace(
             id=-100123,
-            type=ChatType.SUPERGROUP,
+            type=ChatType.GROUP,
             username=None,
             active_usernames=None,
-            message_auto_delete_time=7 * 86400,
+            message_auto_delete_time=None,
         )
         throttle = True
         posted = []
@@ -229,9 +229,9 @@ async def test_admin_media_publishes_new_source_then_result_to_private_group(db,
     bot.chat.username = "public_chat"
     assert await media_notify.poll(bot) == 0 and not assets
     bot.chat.username = None
-    bot.chat.message_auto_delete_time = None
+    bot.chat.active_usernames = ["public_alias"]
     assert await media_notify.poll(bot) == 0 and not assets
-    bot.chat.message_auto_delete_time = 86400
+    bot.chat.active_usernames = None
 
     with pytest.raises(TelegramRetryAfter):
         await media_notify.poll(bot)
