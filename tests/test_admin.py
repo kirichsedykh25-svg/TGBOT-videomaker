@@ -1,6 +1,7 @@
 """Real Telegram routing with a fake API, and transactional admin actions on Postgres."""
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
 import pytest
@@ -10,8 +11,9 @@ from aiogram.methods import AnswerPreCheckoutQuery, EditMessageText, SendMessage
 from aiogram.types import Message, Update
 
 from src.bot.handlers import admin as panel, payments
-from src.db import admin, repo
-from src.db.models import AdminAction, Job, JobStatus
+from src.bot.middlewares.audit import OperationalAudit
+from src.db import admin, audit, repo
+from src.db.models import AdminAction, Job, JobStatus, Payment, User
 
 pytestmark = pytest.mark.anyio
 
@@ -76,8 +78,14 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
     await repo.upsert_user(9, is_admin=True)
     await repo.upsert_user(42, first_name="<Clip>", username="clip")
     async with repo.session() as session:
+        owner = await session.get(User, 42)
+        owner.created_at = datetime.now(timezone.utc) - timedelta(days=10)
         session.add(Job(user_id=42, kind="cover", status=JobStatus.RUNNING, stage="<stage>", progress=0.5))
         session.add(Job(user_id=42, status=JobStatus.FAILED, error_code="worker_lost", error="private raw error"))
+        session.add(Job(user_id=42, kind="cover", status=JobStatus.DONE))
+        session.add(Job(user_id=42, status=JobStatus.DONE, version=2, result_duration=21,
+                        result_key="private/storage/key"))
+        session.add(Payment(user_id=42, telegram_charge_id="test", stars=0, tokens=23, rub=199, payload="test"))
     actor = {"id": 9, "first_name": "Owner", "is_bot": False}
     bot_user = {"id": 123456, "first_name": "Test bot", "is_bot": True}
     private = {"id": actor["id"], "type": "private"}
@@ -95,6 +103,7 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
     async with Bot("123456:TEST") as bot:
         monkeypatch.setattr(bot.session, "make_request", telegram)
         dp = Dispatcher()
+        dp.callback_query.outer_middleware(OperationalAudit())
         dp.include_router(panel.router)
         dp.include_router(payments.router)
         seq = 0
@@ -130,8 +139,23 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         await send("/admin")
         assert "Админка ClipLy" in requests[-1].text
         assert [button.text for row in requests[-1].reply_markup.inline_keyboard for button in row] == [
-            "Пользователи", "Очередь · 1", "Отчёты",
+            "Пользователи", "Ролики", "Очередь · 1", "Воронка", "Отчёты",
         ]
+        await click(control("Ролики"))
+        assert "0:21 · v2" in requests[-1].text and "№2" not in str(requests[-1].reply_markup)
+        await click(control("№1 · <Clip>"))
+        assert "Ролик · версия 2" in requests[-1].text and "private/storage/key" not in requests[-1].text
+        await click(control("‹ Ролики"))
+        await click(control("‹ Главная"))
+        await click(control("Воронка"))
+        assert "Воронка за 30 дней" in requests[-1].text
+        assert "Зарегистрировались: <b>2</b>" in requests[-1].text
+        assert "Сгенерировали первый ролик: <b>1</b> · 50,0%" in requests[-1].text
+        assert "Оплатили: <b>1</b> · 50,0%" in requests[-1].text
+        await click(control("7 дней"))
+        assert "Зарегистрировались: <b>1</b>" in requests[-1].text
+        assert "Оплатили: <b>0</b>" in requests[-1].text
+        await click(control("‹ Главная"))
         await click(control("Очередь · 1"))
         assert "Обложка · 50% · &lt;stage&gt;" in requests[-1].text
         await click(control("№1 · <Clip>"))
@@ -196,8 +220,7 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         await click(control("Расходы ИИ"))
         assert "Расходы ИИ за 7 дней" in requests[-1].text
         await click(control("‹ Другие отчёты"))
-        await click(control("Воронка"))
-        assert "Воронка за 30 дней" in requests[-1].text
+        assert "Другие отчёты" in requests[-1].text
         await click("adm:unblock:42")
         await click(control("Разблокировать"))
         await click("adm:block:9")
@@ -218,6 +241,31 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         assert "Журнал админов" in requests[-1].text
         assert "Личное сообщение: отправлено" in requests[-1].text
         assert "Привет" not in requests[-1].text
+
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        async def slow_home():
+            entered.set()
+            await release.wait()
+            return "устаревший экран", panel.views.keyboard([panel.views.home_button()])
+
+        monkeypatch.setattr(panel.views, "home", slow_home)
+        record = AsyncMock()
+        monkeypatch.setattr(audit, "record", record)
+        first = asyncio.create_task(click("adm:home:0"))
+        await entered.wait()
+        start = len(requests)
+        burst = [asyncio.create_task(click("adm:queue:1")) for _ in range(6)]
+        burst.append(asyncio.create_task(click("adm:reels:0")))
+        async with asyncio.timeout(2):
+            while len(requests) < start + len(burst):
+                await asyncio.sleep(0)
+        release.set()
+        await asyncio.gather(first, *burst)
+        edits = [method.text for method in requests[start:] if isinstance(method, EditMessageText)]
+        assert len(edits) == 1 and "Готовые ролики" in edits[0]
+        record.assert_not_awaited()
 
 
 @pytest.mark.parametrize("error_cls, outcome", [(TelegramForbiddenError, "rejected"), (TelegramNetworkError, "unconfirmed")])

@@ -4,6 +4,7 @@ from __future__ import annotations
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message
 
+from src.core.config import settings
 from src.db import audit
 
 _COMMANDS = {"start", "help", "language", "preset", "stats", "balance", "videos", "referral", "support"}
@@ -53,6 +54,13 @@ class OperationalAudit(BaseMiddleware):
         message = event.message if isinstance(event, CallbackQuery) else event
         user = getattr(event, "from_user", None)
         if user is None or user.is_bot or getattr(getattr(message, "chat", None), "type", None) != "private":
+            return await handler(event, data)
+        if (
+            isinstance(event, CallbackQuery) and user.id in settings.admin_ids
+            and (event.data or "").partition(":")[0] in {"adm", "au"}
+        ):
+            # Admin writes already have transactional audit records. Screen clicks
+            # only delay the callback and flood the activity chat with attempts.
             return await handler(event, data)
         action, metadata = _action(event)
         # Telegram message/callback IDs are used for deduplication only, never in group messages.

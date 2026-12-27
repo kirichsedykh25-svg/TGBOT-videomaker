@@ -1,7 +1,8 @@
 """Message and keyboard layouts for the private Telegram admin panel."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html import escape
+from uuid import UUID
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -64,8 +65,9 @@ async def home() -> Screen:
         f"Регистрации: {stats.num(totals.regs.total)} · Ролики: {stats.num(totals.videos.done)}\n"
         f"Оплаты: {paid}",
         keyboard(
-            [button("Пользователи", "users")],
-            [button(f"Очередь{active}", "queue", 1 if running else 0), button("Отчёты", "stats")],
+            [button("Пользователи", "users"), button("Ролики", "reels")],
+            [button(f"Очередь{active}", "queue", 1 if running else 0), button("Воронка", "funnel")],
+            [button("Отчёты", "stats")],
         ),
     )
 
@@ -266,10 +268,82 @@ async def queue(index: int) -> Screen:
     )
 
 
+def _reel_duration(seconds: float | None) -> str:
+    if seconds is None:
+        return "—"
+    minutes, rest = divmod(max(0, int(seconds)), 60)
+    return f"{minutes}:{rest:02d}"
+
+
+async def reels(cursor: UUID | None = None, *, newer: bool = False) -> Screen:
+    page = await admin.recent_reels(cursor, newer=newer)
+    if cursor and not page.jobs:
+        page = await admin.recent_reels()
+    lines = ["<b>Готовые ролики · МСК</b>"]
+    if not page.jobs:
+        lines.append("Готовых роликов пока нет.")
+    rows = []
+    for number, job in enumerate(page.jobs, start=1):
+        name = label(job.user) if job.user else str(job.user_id)
+        version = f" · v{job.version}" if job.version > 1 else ""
+        stamp = date(job.finished_at or job.created_at)
+        lines.append(f"{number}. {stamp} · {escape(name[:32])} · {_reel_duration(job.result_duration)}{version}")
+        rows.append(button(f"№{number} · {name[:18]}", "reel", job.id.int))
+    paging = []
+    if page.has_newer:
+        paging.append(button("‹ Новее", "reels_new", page.jobs[0].id.int))
+    if page.has_older:
+        paging.append(button("Старее ›", "reels_old", page.jobs[-1].id.int))
+    return "\n".join(lines), keyboard(
+        *[rows[offset:offset + 2] for offset in range(0, len(rows), 2)], paging, [home_button()],
+    )
+
+
+async def reel(job_id: UUID) -> Screen:
+    job = await admin.get_reel(job_id)
+    back = button("‹ Ролики", "reels")
+    if job is None:
+        return "<b>Ролик не найден</b>", keyboard([back])
+    name = escape(label(job.user)) if job.user else str(job.user_id)
+    purged = "\nФайлы удалены по сроку хранения." if job.files_purged_at else ""
+    return (
+        f"<b>Ролик · версия {job.version}</b>\n"
+        f"{name} · {date(job.finished_at or job.created_at)} МСК\n"
+        f"Исходник: {_reel_duration(job.source_duration)} · Результат: {_reel_duration(job.result_duration)}\n"
+        f"Стиль: {escape(job.preset)}{purged}\n"
+        f"ID: <code>{job.id}</code>",
+        keyboard([button("Пользователь", "user", job.user_id)], [back]),
+    )
+
+
+async def funnel(days: int) -> Screen:
+    report = await admin.activation_funnel(datetime.now(timezone.utc) - timedelta(days=days), settings.admin_ids)
+    registered = report.registered
+
+    def metric(count: int) -> str:
+        suffix = f" · {count / registered:.1%}".replace(".", ",") if registered else ""
+        return f"<b>{stats.num(count)}</b>{suffix}"
+
+    return (
+        f"<b>Воронка за {days} дней</b>\nНовые пользователи, без админов. Доли от регистраций.\n\n"
+        f"Зарегистрировались: <b>{stats.num(registered)}</b>\n"
+        f"Создали заказ: {metric(report.ordered)}\n"
+        f"Сгенерировали первый ролик: {metric(report.generated)}\n"
+        f"Сгенерировали второй: {metric(report.returned)}\n\n"
+        f"Оплатили: {metric(report.paid)}\n"
+        f"Оплатили повторно: {metric(report.paid_again)}",
+        keyboard(
+            [button(("↻ " if period == days else "") + f"{period} дней", "funnel", period)
+             for period in (7, 30)],
+            [home_button()],
+        ),
+    )
+
+
 def extra_reports() -> Screen:
     return "<b>Другие отчёты</b>", keyboard(
-        [button("Регистрации", "regs"), button("Ролики", "videos")],
-        [button("Воронка", "funnel"), button("Расходы ИИ", "costs")],
+        [button("Регистрации", "regs"), button("Статистика роликов", "videos")],
+        [button("Расходы ИИ", "costs")],
         [button("‹ Отчёты", "stats")],
     )
 
@@ -297,9 +371,6 @@ async def analytics(section: str) -> Screen:
         if not rows:
             details.append("За этот период вызовов нет.")
         text = "\n".join(["<b>Расходы ИИ за 7 дней</b>", f"Всего: ${total:.3f}", "", *details])
-    elif section == "funnel":
-        lines = await stats.funnel_lines("ru")
-        text = "\n".join(lines).lstrip() if lines else "Не удалось загрузить воронку. Попробуйте ещё раз."
     else:
         text = await stats.report(section, with_commands=False)
     back = button("‹ Отчёты", "stats") if section == "pays" else button("‹ Другие отчёты", "reports_more")

@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
+from dataclasses import dataclass, field
 from datetime import datetime
 from html import escape
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType, ParseMode
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import (
+    TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter,
+)
 from aiogram.filters import Command, CommandObject, Filter, StateFilter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.methods import EditMessageText
 from aiogram.types import CallbackQuery, ForceReply, InlineKeyboardButton, Message
 
 from src.bot import admin_views as views, stats
@@ -60,7 +65,8 @@ class AdminInput(StatesGroup):
     erase = State()
 
 
-_ANALYTICS = {"stats", "regs", "pays", "videos", "funnel", "costs"}
+_ANALYTICS = {"stats", "regs", "pays", "videos", "costs"}
+_REEL_ACTIONS = {"reel", "reels_old", "reels_new"}
 _USER_ACTIONS = {"user", "history", "access", "grant", "message", "block", "unblock", "erase"}
 
 
@@ -97,22 +103,64 @@ async def open_admin(message: Message, command: CommandObject, state: FSMContext
     await _show(message, screen)
 
 
+@dataclass
+class _Navigation:
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    revision: int = 0
+    waiting: int = 0
+
+
+_navigation: dict[tuple[int, int], _Navigation] = {}
+
+
+async def _acknowledge(callback: CallbackQuery) -> None:
+    try:
+        await callback.bot(callback.answer(), request_timeout=5)
+    except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+        # A late or throttled acknowledgement must not prevent the screen changing.
+        pass
+
+
 @router.callback_query(UserNav.filter())
 @router.callback_query(AdminNav.filter())
 async def navigate(callback: CallbackQuery, callback_data: AdminNav, state: FSMContext) -> None:
     action, value = callback_data.action, callback_data.value
-    origin = callback_data if isinstance(callback_data, UserNav) else None
     if (
         not isinstance(callback.message, Message)
         or (action in _USER_ACTIONS | {"older", "newer"} and not 0 < value < 2**63)
+        or (action in _REEL_ACTIONS and not 0 < value < 2**128)
         or (action == "queue" and value not in range(3))
-        or action not in _USER_ACTIONS | _ANALYTICS | {"home", "search", "users", "older", "newer", "queue", "audit", "reports_more"}
+        or (action == "funnel" and value not in (0, 7, 30))
+        or action not in _USER_ACTIONS | _ANALYTICS | _REEL_ACTIONS | {
+            "home", "search", "users", "older", "newer", "queue", "audit", "reports_more", "reels", "funnel",
+        }
     ):
         await callback.answer("Кнопка устарела. Откройте /admin.", show_alert=True)
         return
 
+    key = callback.bot.id, callback.from_user.id
+    nav = _navigation.setdefault(key, _Navigation())
+    nav.revision += 1
+    nav.waiting += 1
+    revision = nav.revision
+    try:
+        await _acknowledge(callback)
+        async with nav.lock:
+            if revision != nav.revision:
+                return
+            await _navigate(callback, callback_data, state, nav, revision)
+    finally:
+        nav.waiting -= 1
+        if not nav.waiting:
+            del _navigation[key]
+
+
+async def _navigate(
+    callback: CallbackQuery, route: AdminNav, state: FSMContext, nav: _Navigation, revision: int,
+) -> None:
+    action, value = route.action, route.value
+    origin = route if isinstance(route, UserNav) else None
     message = callback.message
-    await callback.answer()
     await state.clear()
     try:
         if action == "home":
@@ -133,15 +181,34 @@ async def navigate(callback: CallbackQuery, callback_data: AdminNav, state: FSMC
             screen = await views.queue(value)
         elif action == "reports_more":
             screen = views.extra_reports()
+        elif action == "funnel":
+            screen = await views.funnel(value or 30)
+        elif action == "reels":
+            screen = await views.reels()
+        elif action in {"reels_old", "reels_new"}:
+            screen = await views.reels(uuid.UUID(int=value), newer=action == "reels_new")
+        elif action == "reel":
+            screen = await views.reel(uuid.UUID(int=value))
         elif action in _ANALYTICS:
             screen = await views.analytics(action)
         else:
             screen = await _user_action(message, state, callback.from_user.id, action, value, origin)
     except Exception:
         log.exception("Failed to load Telegram admin screen: %s", action)
-        screen = _unavailable(callback_data)
-    if screen is not None:
+        screen = _unavailable(route)
+    if screen is None or revision != nav.revision:
+        return
+    try:
         await _show(message, screen, edit=True)
+    except TelegramRetryAfter as error:
+        await asyncio.sleep(error.retry_after)
+        if revision == nav.revision:
+            try:
+                await _show(message, screen, edit=True)
+            except (TelegramRetryAfter, TelegramNetworkError):
+                return
+    except TelegramNetworkError:
+        log.warning("Telegram timed out editing admin screen: %s", action)
 
 
 def _unavailable(route: AdminNav) -> views.Screen:
@@ -157,9 +224,9 @@ async def _show(
     if panel_id is not None or edit:
         target = panel_id if panel_id is not None else message.message_id
         try:
-            await message.bot.edit_message_text(
-                text, chat_id=message.chat.id, message_id=target, reply_markup=markup, parse_mode=ParseMode.HTML,
-            )
+            await message.bot(EditMessageText(
+                text=text, chat_id=message.chat.id, message_id=target, reply_markup=markup, parse_mode=ParseMode.HTML,
+            ), request_timeout=10)
             return target
         except TelegramBadRequest as error:
             reason = str(error).lower()

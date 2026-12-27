@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
+from uuid import UUID
 
 from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
@@ -140,6 +141,89 @@ async def queue_jobs(status: JobStatus, now: datetime) -> list[Job]:
         query = query.order_by(Job.created_at, Job.id)
     async with repo.session() as session:
         return list(await session.scalars(query.limit(6)))
+
+
+@dataclass(frozen=True)
+class ReelPage:
+    jobs: list[Job]
+    has_newer: bool
+    has_older: bool
+
+
+_REEL_STAMP = func.coalesce(Job.finished_at, Job.created_at)
+_REEL_FILTER = (Job.kind == "video", Job.status == JobStatus.DONE)
+_REEL_FIELDS = load_only(
+    Job.id, Job.user_id, Job.version, Job.preset, Job.result_duration, Job.source_duration,
+    Job.created_at, Job.finished_at, Job.files_purged_at, raiseload=True,
+)
+_REEL_USER = joinedload(Job.user).load_only(User.id, User.first_name, User.username, raiseload=True)
+
+
+async def recent_reels(cursor: UUID | None = None, *, newer: bool = False) -> ReelPage:
+    query = select(Job).options(_REEL_FIELDS, _REEL_USER).where(*_REEL_FILTER)
+    async with repo.session() as session:
+        if cursor is not None:
+            stamp = await session.scalar(select(_REEL_STAMP).where(Job.id == cursor, *_REEL_FILTER))
+            if stamp is None:
+                cursor, newer = None, False
+            else:
+                key = tuple_(_REEL_STAMP, Job.id)
+                point = (stamp, cursor)
+                query = query.where(key > point if newer else key < point)
+        order = (_REEL_STAMP.asc(), Job.id.asc()) if newer else (_REEL_STAMP.desc(), Job.id.desc())
+        rows = list(await session.scalars(query.order_by(*order).limit(PAGE_SIZE + 1)))
+    page = rows[:PAGE_SIZE]
+    extra = len(rows) > PAGE_SIZE
+    if newer:
+        return ReelPage(list(reversed(page)), has_newer=extra, has_older=cursor is not None)
+    return ReelPage(page, has_newer=cursor is not None, has_older=extra)
+
+
+async def get_reel(job_id: UUID) -> Job | None:
+    async with repo.session() as session:
+        return await session.scalar(
+            select(Job).options(_REEL_FIELDS, _REEL_USER).where(Job.id == job_id, *_REEL_FILTER)
+        )
+
+
+@dataclass(frozen=True)
+class ActivationFunnel:
+    registered: int
+    ordered: int
+    generated: int
+    returned: int
+    paid: int
+    paid_again: int
+
+
+async def activation_funnel(since: datetime, admins: list[int]) -> ActivationFunnel:
+    cohort = select(User.id).where(User.created_at >= since)
+    if admins:
+        cohort = cohort.where(User.id.not_in(admins))
+    cohort = cohort.cte()
+    edits = (
+        select(Job.user_id, func.count().filter(Job.status == JobStatus.DONE).label("completed"))
+        .join(cohort, cohort.c.id == Job.user_id)
+        .where(Job.kind == "video", Job.root_id.is_(None))
+        .group_by(Job.user_id).subquery()
+    )
+    payments = (
+        select(Payment.user_id, func.count().label("total"))
+        .join(cohort, cohort.c.id == Payment.user_id)
+        .group_by(Payment.user_id).subquery()
+    )
+    report = select(
+        func.count(),
+        func.count().filter(edits.c.user_id.is_not(None)),
+        func.count().filter(edits.c.completed >= 1),
+        func.count().filter(edits.c.completed >= 2),
+        func.count().filter(payments.c.total >= 1),
+        func.count().filter(payments.c.total >= 2),
+    ).select_from(
+        cohort.outerjoin(edits, edits.c.user_id == cohort.c.id).outerjoin(payments, payments.c.user_id == cohort.c.id),
+    )
+    async with repo.session() as session:
+        return ActivationFunnel(*(await session.execute(report)).one())
 
 
 async def counters() -> tuple[int, int]:
