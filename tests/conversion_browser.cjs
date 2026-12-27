@@ -21,6 +21,11 @@ function status() {
   await page.exposeFunction("fixtureOpen",u=>{opened.push(u)});
   await page.addInitScript(()=>{
     const no=()=>{};
+    if (location.hash.includes("tgWebAppData=") || location.search.includes("outside")) return;
+    if (location.hash.includes("tgWebAppPlatform=tdesktop")) {
+      window.Telegram={WebApp:{platform:"tdesktop",initData:"",ready:no,expand:no,sendData:data=>{window.sent=data}}};
+      return;
+    }
     window.Telegram={WebApp:{initData:"synthetic",initDataUnsafe:{user:{language_code:"ru"}},
       ready:no,expand:no,disableVerticalSwipes:no,enableClosingConfirmation:no,disableClosingConfirmation:no,
       setHeaderColor:no,setBackgroundColor:no,setBottomBarColor:no,onEvent:no,BackButton:{onClick:no,show:no,hide:no},
@@ -37,6 +42,7 @@ function status() {
       const contentType=f.endsWith(".js")?"text/javascript":f.endsWith(".css")?"text/css":f.endsWith(".svg")?"image/svg+xml":undefined;
       return r.fulfill({path:f,...(contentType?{contentType}:{})});
     }
+    if(p==="/api/bootstrap" && r.request().headers().authorization === "tma invalid") return json({error:"unauthorized"},401);
     if(p==="/api/bootstrap")return json({...boot,user:{...boot.user,id:owner,balance:23,videos_done:0,lang:"ru",clean_export_unlocked:mode==="paid"&&owner===42}});
     if(p==="/api/jobs")return json({jobs:[],balance:23,clean_export_unlocked:mode==="paid"&&owner===42});
     if(p==="/api/wata/orders"&&m==="POST"){
@@ -51,12 +57,36 @@ function status() {
     if(p.startsWith("/api/"))return json({});
     return r.fulfill({status:404,body:""});
   });
+  // Reply keyboards do not receive initData; never treat them as signed launches.
+  const requests=[];
+  page.on("request", r=>{
+    if(new URL(r.url()).pathname==="/api/bootstrap") requests.push(r.headers().authorization);
+  });
+  await page.goto("https://fixture.invalid/?outside");
+  assert(await page.locator("#blocker").isVisible());
+  assert(await page.locator("#blocker button").isHidden());
+  await page.goto("https://fixture.invalid/#tgWebAppPlatform=tdesktop");
+  assert(await page.locator("#blocker button").isVisible());
+  assert.equal(await page.evaluate(()=>window.sent), undefined);
+  await page.locator("#blocker button").click();
+  assert.equal(await page.evaluate(()=>window.sent), "cliply:edit");
+  assert.deepEqual(requests, []);
+  // If the SDK is unavailable, preserve the exact signed query, decoded once.
+  const raw="user=%7B%22first_name%22%3A%22A%2BB%22%7D&hash=test";
+  await page.goto("https://fixture.invalid/?screen=edit#tgWebAppData="+encodeURIComponent(raw));
+  await page.locator("#dropzone:visible").waitFor();
+  assert.deepEqual(requests, ["tma "+raw]);
+  await page.goto("https://fixture.invalid/?screen=edit&expired=1#tgWebAppData=invalid");
+  await page.locator("#blocker:visible").waitFor();
+  assert(await page.locator("#dropzone").isHidden());
+  assert.deepEqual(requests, ["tma "+raw, "tma invalid"]);
   await page.goto("https://fixture.invalid/?screen=edit");
   await page.locator('[data-screen="edit"]:not([hidden]) #dropzone').waitFor();
   await page.locator("#file-input").setInputFiles(process.env.CLIPLY_CONVERSION_VIDEO);
   await page.locator("#next:not(.is-idle)").waitFor();
   await page.locator("#next").click();
   await page.locator('[data-step="2"]:not([hidden])').waitFor();
+  assert.equal(await page.locator(".design__foot button").count(),1);
   assert.match(await page.locator("#trial-edit-notice").textContent(), /199|136/);
   // The grid must work at phone widths, without dragging the page or losing
   // the selected cell when the colour drawer is opened far down the list.

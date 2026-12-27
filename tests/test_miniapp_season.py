@@ -71,7 +71,7 @@ def test_the_choice_is_remembered_on_the_device():
     assert "localStorage.getItem(SEASON_KEY)" in body_of("initSeason")
     # Включается до проверки Telegram: шапка и фон крашены с первого кадра.
     main = body_of("main")
-    assert main.index("initSeason()") < main.index("tg.initData")
+    assert main.index("initSeason()") < main.index("if (!initData)")
 
 
 # ------------------------------------------------------------------ переключатели

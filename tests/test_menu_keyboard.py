@@ -56,21 +56,40 @@ def test_labels_do_not_collide_between_languages():
             seen[key] = (lang, action)
 
 
-def test_the_tunnel_address_is_not_baked_into_the_button(monkeypatch):
-    """С туннелем адрес новый на каждом запуске, а клавиатуру Telegram хранит у
-    пользователя. Вшитый туда адрес назавтра ведёт в никуда, и кнопка молча
-    перестаёт открывать приложение — поэтому при туннеле она обычная."""
+@pytest.mark.parametrize("url", ["", "https://reels.example"])
+def test_reply_keyboard_uses_text_even_with_permanent_url(monkeypatch, url):
+    """Telegram не даёт initData при прямом старте с reply-клавиатуры."""
     from src.bot import keyboards
 
-    monkeypatch.setattr(keyboards.settings, "webapp_url", "", raising=False)
-    assert main_keyboard("ru").keyboard[0][0].web_app is None
+    monkeypatch.setattr(keyboards.settings, "webapp_url", url)
+    for lang in LANGS:
+        button = main_keyboard(lang).keyboard[0][0]
+        assert button.web_app is None
+        assert menu.action_for(button.text) == "start"
+        direct = keyboards.welcome_inline_keyboard(lang).inline_keyboard[0][0]
+        assert direct.web_app.url == "https://example.trycloudflare.com/?screen=edit"
 
-    monkeypatch.setattr(keyboards.settings, "webapp_url", "https://reels.example", raising=False)
-    button = main_keyboard("ru").keyboard[0][0]
-    assert button.web_app is not None
-    assert button.web_app.url == "https://example.trycloudflare.com", (
-        "адрес берётся тот, что поднят сейчас, а не переписанный из настройки"
-    )
+
+async def test_legacy_web_app_button_returns_signed_launch_via_inline_button(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from aiogram.types import Message, WebAppData
+
+    user = _User({"kb5": 1})
+    user.videos_done = 1
+    monkeypatch.setattr(menu, "_db_user", AsyncMock(return_value=user))
+    answer = AsyncMock()
+    monkeypatch.setattr(Message, "answer", answer)
+    msg = _message().model_copy(update={
+        "web_app_data": WebAppData(data="cliply:edit", button_text="Начать монтаж"),
+    })
+    await menu.router.message.trigger(msg, bot=None)
+    answer.assert_awaited_once()
+    button = answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.web_app.url == "https://example.trycloudflare.com/?screen=edit"
+    msg = msg.model_copy(update={"web_app_data": WebAppData(data="other", button_text="Начать монтаж")})
+    await menu.router.message.trigger(msg, bot=None)
+    answer.assert_awaited_once()
 
 
 def test_the_old_keyboard_handler_keeps_its_hands_off_the_new_buttons():
@@ -116,7 +135,7 @@ async def test_the_keyboard_reaches_an_old_chat_exactly_once(monkeypatch):
 
     shown: list[int] = []
     saved: list[dict] = []
-    stored = {"settings": {}}
+    stored = {"settings": {"kb5": 1}}
 
     async def get_user(_uid):
         return _User(stored["settings"])

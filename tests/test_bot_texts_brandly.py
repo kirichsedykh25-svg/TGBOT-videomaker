@@ -191,7 +191,7 @@ async def test_every_inline_button_answers(monkeypatch, action):
         (text, markup), = msg.sent
         assert t("start.trial", "ru") in text
         assert _rows(markup) == [[("Выбрать видео", "success")]]
-        assert markup.inline_keyboard[0][0].web_app.url == "https://example.trycloudflare.com"
+        assert markup.inline_keyboard[0][0].web_app.url == "https://example.trycloudflare.com/?screen=edit"
 
 
 async def test_become_partner_in_the_chat_switches_the_message_in_place(monkeypatch):

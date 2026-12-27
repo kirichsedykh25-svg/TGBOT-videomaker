@@ -107,6 +107,16 @@ async def on_button(message: Message, bot: Bot) -> None:
     await run_action(action, message, db_user, bot)
 
 
+@router.message(F.chat.type == "private", F.web_app_data.data == "cliply:edit")
+async def on_legacy_web_app(message: Message, bot: Bot) -> None:
+    """Старая reply-клавиатура: sendData только запрашивает новую кнопку.
+
+    Личность даёт Telegram в сообщении, не содержимое web_app_data.
+    """
+    if message.from_user is not None:
+        await run_action("start", message, await _db_user(message.from_user), bot)
+
+
 # Инлайн-кнопки под сообщениями меню: `menu:<действие>`.
 INLINE_ACTIONS = ("start", "referral", "faq", "operator", "partner", "ref_terms")
 
@@ -148,7 +158,7 @@ async def run_action(action: str | None, message: Message, db_user, bot: Bot, us
         if can_try_first_reel(db_user):
             text += f"\n\n{t('start.trial', lang)}"
         await message.answer(
-            text, reply_markup=app_keyboard(None, lang, "btn.begin", "start", style="success"),
+            text, reply_markup=app_keyboard("edit", lang, "btn.begin", "start", style="success"),
         )
     elif action == "balance":
         enough = db_user.balance // max(1, settings.tokens_per_video)
@@ -305,10 +315,9 @@ async def show_keyboard(message: Message, lang: str) -> None:
 
 
 # Отметка в `users.settings`: клавиатуру этому человеку уже присылали.
-# «kb5» — клавиатура в три ряда с «Моими роликами», как у Brandly (27.11.2026).
-# У кого отметка «kb» … «kb4» (прежние клавиатуры), тот получит новую один раз
-# на следующем сообщении.
-SEEN_FLAG = "kb5"
+# Заменяем сохранённую клавиатуру с прямым запуском без initData один раз,
+# при следующем сообщении пользователя (включая web_app_data старой кнопки).
+SEEN_FLAG = "kb6"
 
 
 class KeyboardOnce(BaseMiddleware):

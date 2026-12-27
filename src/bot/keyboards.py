@@ -142,12 +142,14 @@ def welcome_inline_keyboard(lang: str | None = None, *, trial: bool = False) -> 
     Канал — только при заданном `CHANNEL_URL`: кнопка в никуда хуже, чем её нет.
     """
     kb = InlineKeyboardBuilder()
-    direct = _app_url("edit") if trial else None
-    if direct:
-        kb.button(text=t("btn.try_free", lang), web_app=WebAppInfo(url=direct), style="success")
-    else:
-        kb.button(text=t("btn.try_free" if trial else "kb.start", lang), callback_data="menu:start",
-                  icon_custom_emoji_id=None if trial else icons.icon("start"), style="success")
+    direct = _app_url("edit")
+    kb.button(
+        text=t("btn.try_free" if trial else "kb.start", lang),
+        web_app=WebAppInfo(url=direct) if direct else None,
+        callback_data=None if direct else "menu:start",
+        icon_custom_emoji_id=None if trial else icons.icon("start"),
+        style="success",
+    )
     url = settings.channel_url.strip()
     if url:
         kb.button(text=t("btn.channel", lang), url=url, icon_custom_emoji_id=icons.icon("channel"))
@@ -199,20 +201,14 @@ MAIN_BUTTONS: tuple[tuple[str, ...], ...] = (
 def main_keyboard(lang: str | None = None) -> ReplyKeyboardMarkup:
     """Постоянная клавиатура под полем ввода: пять кнопок в три ряда.
 
-    Первая кнопка открывает Mini App НАПРЯМУЮ только при постоянном адресе
-    (`WEBAPP_URL`). С туннелем адрес новый на каждом запуске, а эту клавиатуру
-    Telegram хранит у пользователя, пока её не заменят, — вшитый адрес туннеля
-    назавтра вёл бы в никуда и кнопка молча не открывала бы ничего. Поэтому с
-    туннелем кнопка обычная: бот отвечает на неё инлайн-кнопкой со СВЕЖИМ
-    адресом, и это один лишний тап против неработающей кнопки.
+    Telegram не передаёт initData при запуске из KeyboardButton.web_app.
+    Поэтому «Начать монтаж» отправляет текст, а бот отвечает inline-кнопкой
+    с текущим адресом и поддержкой подписанного входа.
     """
-    url = _webapp_url
-    direct = url and settings.webapp_url.strip()
     rows = [
         [
             KeyboardButton(
                 text=t(f"kb.{name}", lang),
-                web_app=WebAppInfo(url=url) if name == "start" and direct else None,
                 icon_custom_emoji_id=icons.icon(name),
                 style=icons.STYLES.get(name),
             )

@@ -1,7 +1,11 @@
 /* Mini App. Без сборки и фреймворка: семь экранов, история переходов, API на том же хосте. */
 "use strict";
 
-const tg = window.Telegram && window.Telegram.WebApp;
+const tg = window.Telegram?.WebApp;
+// При недоступном SDK Telegram всё равно может передать подписанную строку
+// во фрагменте. Декодируем только внешний параметр; подпись проверяет сервер.
+const launchParams = new URLSearchParams(location.hash.slice(1));
+const initData = tg?.initData || launchParams.get("tgWebAppData");
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -101,8 +105,6 @@ const I18N = {
     "cta.free": "бесплатно для владельца", "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "К списанию: {c}",
     "cta.uploading": "Загрузка {p}%", "cta.checking": "Проверяю видео…", "cta.keep_open": "не закрывайте приложение до 100%",
     "up.progress": "загружено {p}%", "up.done": "загружено ✓", "up.retry": "загрузка прервалась, повторим",
-    "chat.go": "Через чат с ботом (можно свернуть)", "chat.title": "Отправьте видео в чат",
-    "chat.text": "Настройки сохранены. Пришлите видео боту — монтаж начнётся сам, даже если свернуть приложение.",
     "chat.no_music": "Музыка по ссылке добавляется только при загрузке в приложении",
     "upload.lost": "Связь оборвалась во время загрузки. Попробуйте ещё раз.",
     "toast.queued": "Ролик в очереди. Результат придёт в чат.",
@@ -244,6 +246,10 @@ const I18N = {
     "profile.hint_admin": "Вы в списке владельцев: монтаж без списаний. Чтобы проверить оплату как обычный пользователь, уберите свой id из ADMIN_IDS.",
     "blocker.title": "Откройте из Telegram", "blocker.text": "Нажмите «Открыть» в чате с ботом.",
     "blocker.failed": "Не получилось открыть",
+    "blocker.legacy": "Кнопка устарела",
+    "blocker.reopen": "Бот пришлёт в чат новую кнопку «Выбрать видео».",
+    "blocker.request": "Получить кнопку в чате",
+    "blocker.manual": "Закройте это окно и отправьте /start в чат с ботом.",
   },
   en: {
     theme: "Toggle theme", back: "Back", forward: "Forward", close: "Close",
@@ -339,8 +345,6 @@ const I18N = {
     "cta.free": "free for the owner", "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "Cost: {c}",
     "cta.uploading": "Uploading {p}%", "cta.checking": "Checking the video…", "cta.keep_open": "don't close the app until 100%",
     "up.progress": "uploaded {p}%", "up.done": "uploaded ✓", "up.retry": "upload interrupted; we'll retry",
-    "chat.go": "Via the bot chat (you can minimise)", "chat.title": "Send the video to the chat",
-    "chat.text": "Settings saved. Send the video to the bot. Editing starts even if you close the mini app.",
     "chat.no_music": "Music from a link is added only when uploading in the app",
     "upload.lost": "The connection dropped during upload. Please try again.",
     "toast.queued": "Reel queued. It will arrive in chat.",
@@ -482,6 +486,10 @@ const I18N = {
     "profile.hint_admin": "You're on the owners list: editing is free. To test payments as a regular user, remove your id from ADMIN_IDS.",
     "blocker.title": "Open from Telegram", "blocker.text": "Tap Open in the bot chat.",
     "blocker.failed": "Couldn't open the app",
+    "blocker.legacy": "This button is out of date",
+    "blocker.reopen": "The bot will send a new “Choose video” button in the chat.",
+    "blocker.request": "Get button in chat",
+    "blocker.manual": "Close this window and send /start in the bot chat.",
   },
 };
 
@@ -533,7 +541,6 @@ const state = {
   // Своя музыка хранится отдельно от авто-подбора. seq отбрасывает устаревшие ответы.
   music: { own: false, status: "empty", id: null, duration: null, error: null, seq: 0, url: "", preview: null },
   busy: false,
-  sendingSettings: false,
   jobs: [],
   jobsLoaded: false,
   jobsFilter: "all",
@@ -552,7 +559,7 @@ const state = {
 // ------------------------------------------------------------------ сеть
 
 async function api(path, { method = "GET", body, raw } = {}) {
-  const headers = { Authorization: `tma ${tg ? tg.initData : ""}` };
+  const headers = { Authorization: `tma ${initData || ""}` };
   let payload = body;
   if (body !== undefined && !raw) {
     headers["Content-Type"] = "application/json";
@@ -1783,7 +1790,6 @@ function initEdit() {
     openSheet(tr("req.title"), el("ul", { class: "requirements-list" },
       requirements.map((text) => el("li", { text }))));
   });
-  $("#via-chat").addEventListener("click", sendViaChat);
   $("#send-in-chat").addEventListener("click", () => {
     haptic();
     openTelegram(`https://t.me/${state.boot.bot_username}`);
@@ -2058,8 +2064,6 @@ function renderCta(progressText, share) {
   // Пока идёт загрузка или проверка, кнопку ведёт только она: опрос баланса
   // (loadJobs → renderBalance) сбрасывал «Загрузка N%» в обычный вид.
   if (!progressText && state.busy) return;
-  $("#via-chat").hidden = Boolean(progressText) || !chatTakes();
-  $("#via-chat").disabled = wish.busy || state.sendingSettings;
   if (progressText) {
     title.textContent = progressText;
     sub.textContent = tr("cta.keep_open");
@@ -2139,36 +2143,6 @@ async function onCta() {
   }
 }
 
-// «Через чат»: выбранное на шаге оформления запоминается на сервере, а видео
-// человек присылает боту. Чат Telegram заливает сам и свёрнутым — WebView на
-// iOS при сворачивании замирает, и загрузка из приложения встаёт.
-// Через чат уходит одно видео и не больше лимита облачного Bot API: файл
-// крупнее бот из чата не получит, и человек зря прождал бы загрузку в Telegram.
-function chatTakes() {
-  if (state.layout === "split" || state.clips.length > 1 || initialMusicMode() === "own") return false;
-  const mb = state.boot && state.boot.limits && state.boot.limits.chat_mb;
-  return !mb || !state.file || state.file.size <= mb * 1024 * 1024;
-}
-
-async function sendViaChat() {
-  if (state.busy || initialMusicMode() === "own") return;
-  haptic();
-  const btn = $("#via-chat");
-  state.sendingSettings = true;
-  btn.disabled = true;
-  try {
-    await api("/api/settings", { method: "POST", body: { preset: state.preset, options: { ...state.options, accent: state.accent } } });
-  } catch (e) {
-    // Старый сервер без этой ручки: ролик из чата возьмёт прошлые настройки — в чат всё равно ведём.
-    if (e.status !== 404) { popup(tr("err.title"), e.message); return; }
-  } finally {
-    state.sendingSettings = false;
-    btn.disabled = wish.busy;
-  }
-  popup(tr("chat.title"), tr("chat.text"));
-  openTelegram(`https://t.me/${state.boot.bot_username}`);
-}
-
 // Один файл кусками; `onBytes(сколько принято)` — для общей полосы прогресса.
 // Ждать, пока страница снова станет видимой (приложение развернули).
 function untilVisible() {
@@ -2205,7 +2179,7 @@ function putChunk(path, blob, onSent, job) {
       x.onloadend = () => job.xhrs.delete(x);
     }
     x.open("PUT", path);
-    x.setRequestHeader("Authorization", `tma ${tg ? tg.initData : ""}`);
+    x.setRequestHeader("Authorization", `tma ${initData || ""}`);
     x.upload.onprogress = (ev) => onSent(ev.loaded);
     x.onload = () => {
       let data = {};
@@ -5255,23 +5229,45 @@ async function main() {
   initTheme();
   initSeason();
   applyStaticTexts();
-  if (!tg || !tg.initData) {
+  tg?.ready?.();
+  tg?.expand?.();
+  if (!initData) {
     $("#blocker").hidden = false;
+    // Сохранённая reply-клавиатура запускает Mini App без авторизации.
+    // По нажатию sendData закрывает окно и просит бота прислать inline-кнопку.
+    const platform = tg?.platform || launchParams.get("tgWebAppPlatform");
+    if (platform && platform !== "unknown") {
+      $("#blocker h2").textContent = tr("blocker.legacy");
+      if (!tg?.sendData) {
+        $("#blocker p").textContent = tr("blocker.manual");
+        return;
+      }
+      $("#blocker p").textContent = tr("blocker.reopen");
+      const request = $("#request-launch");
+      request.hidden = false;
+      request.onclick = () => {
+        request.disabled = true;
+        const fallback = () => {
+          request.hidden = true;
+          $("#blocker p").textContent = tr("blocker.manual");
+        };
+        try {
+          tg.sendData("cliply:edit");
+          setTimeout(fallback, 2000);
+        } catch (_) { fallback(); }
+      };
+    }
     return;
   }
-  tg.ready();
-  tg.expand();
-  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (_) { /* старый клиент */ }
-  if (tg.BackButton) tg.BackButton.onClick(goBack);
+  try { tg?.disableVerticalSwipes?.(); } catch (_) { /* старый клиент */ }
+  tg?.BackButton?.onClick(goBack);
 
   try {
     state.boot = await api("/api/bootstrap");
   } catch (e) {
     $("#blocker").hidden = false;
     $("#blocker h2").textContent = tr("blocker.failed");
-    // 401 — подпись Telegram не прошла: причина с сервера на русском и пользователю
-    // ничего не скажет, а «откройте из бота» — единственное, что он может сделать.
-    $("#blocker p").textContent = e.status === 401 ? tr("blocker.text") : e.message;
+    $("#blocker p").textContent = e.status === 401 ? tr("blocker.manual") : e.message;
     return;
   }
   const b = state.boot;
