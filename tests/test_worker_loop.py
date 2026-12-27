@@ -174,7 +174,7 @@ async def test_the_rerender_leaves_the_loop_alone_too(tmp_path, monkeypatch):
         return fn
 
     async def fake_get_job(job_id):
-        return SimpleNamespace(id="job-1", edl=edl.model_dump(), options={"cut": True})
+        return SimpleNamespace(id="job-1", user_id=7, edl=edl.model_dump(), options={"cut": True})
 
     async def fake_fetch(job, dst):
         Path(dst).write_bytes(b"\0" * 1024)
@@ -423,7 +423,7 @@ async def test_rerender_of_a_split_job_reuses_the_saved_switch(tmp_path, monkeyp
     got: dict = {}
 
     async def fake_get_job(job_id):
-        return SimpleNamespace(id="job-1", edl=edl.model_dump(), options={"cut": True},
+        return SimpleNamespace(id="job-1", user_id=7, edl=edl.model_dump(), options={"cut": True},
                                top_source_key="sources/job-1/top.mp4")
 
     async def fake_fetch(job, dst):
@@ -770,7 +770,7 @@ def _rerender_harness(tmp_path, monkeypatch, *, music_key=None, mix_fails=False)
     got: dict = {"mix": []}
 
     async def fake_get_job(job_id):
-        return SimpleNamespace(id="job-1", edl=edl_of().model_dump(),
+        return SimpleNamespace(id="job-1", user_id=7, edl=edl_of().model_dump(),
                                options={"cut": False, "sfx": False},
                                top_source_key=None, music_key=music_key)
 
@@ -939,7 +939,7 @@ async def test_the_rerender_repeats_the_switches_of_the_job(tmp_path, monkeypatc
 
     async def fake_get_job(job_id):
         return SimpleNamespace(
-            id="job-1", edl=edl_of().model_dump(), top_source_key=None, music_key=None,
+            id="job-1", user_id=7, edl=edl_of().model_dump(), top_source_key=None, music_key=None,
             # Без нарезки — как в обвязке: настоящий ffmpeg тесту не нужен.
             options={"cut": False, "studio": False, "tracking": False, "grade": False,
                      "smooth": False},
