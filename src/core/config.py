@@ -177,6 +177,7 @@ class Settings(BaseSettings):
     admin_ids: list[int] = Field(default_factory=list)
     additional_admin_ids: list[int] = Field(default_factory=list, repr=False)
     admin_erasure_enabled: bool = False  # enable only after all workers run the erasure guard
+    notify_admin_media: bool = False  # protected attachments to the configured private work chat
     # Both this master gate and explicit administrator scenario enablement
     # are required. Each recipient must explicitly opt in separately.
     marketing_dispatch_allowed: bool = False

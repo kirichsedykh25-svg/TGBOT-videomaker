@@ -442,7 +442,9 @@ async def test_starting_polling_keeps_pending_telegram_updates(monkeypatch):
         session=SimpleNamespace(close=AsyncMock()),
     )
     dispatcher = Mock(start_polling=AsyncMock())
-    monkeypatch.setattr(bot_main, "settings", SimpleNamespace(bot_token="synthetic", log_level="INFO"))
+    monkeypatch.setattr(bot_main, "settings", SimpleNamespace(
+        bot_token="synthetic", log_level="INFO", notify_admin_media=False,
+    ))
     monkeypatch.setattr(bot_main, "setup_logging", Mock())
     monkeypatch.setattr(bot_main, "make_bot", lambda: bot)
     monkeypatch.setattr(bot_main, "Dispatcher", lambda: dispatcher)

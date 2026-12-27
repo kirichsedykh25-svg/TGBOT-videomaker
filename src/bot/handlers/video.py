@@ -260,7 +260,10 @@ async def on_video(message: Message, bot: Bot) -> None:
 
     # Сбой у Telegram с уведомлением не отменяет уже поставленную задачу.
     try:
-        status = await message.answer(t("video.accepted", lang))
+        status_text = t("video.accepted", lang)
+        if settings.notify_admin_media:
+            status_text += f"\n\n{t('video.admin_media_notice', lang)}"
+        status = await message.answer(status_text)
         await repo.update_job(job.id, status_message_id=status.message_id)
         watch_job(bot, message.chat.id, status.message_id, str(job.id), preset)
         if understood is not None:

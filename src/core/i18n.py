@@ -608,6 +608,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Not enough tokens for a reel ({cost}). Use the button below to top up in the app.",
     },
     "video.accepted": {"ru": "Ролик в очереди. Можно прислать следующий.", "en": "Video queued. You can send another one."},
+    "video.admin_media_notice": {
+        "ru": "Команда ClipLy может видеть исходник и готовый ролик в закрытом рабочем чате для проверки качества и разбора сбоев. <a href='https://cliply.studychinese.app/legal/privacy'>Политика конфиденциальности</a>.",
+        "en": "The ClipLy team may see your source video and finished reel in a private workspace chat to check quality and investigate failures. <a href='https://cliply.studychinese.app/legal/privacy'>Privacy policy</a>.",
+    },
     "video.accepted_app": {"ru": "Ролик из приложения в очереди.", "en": "Your video from the app is queued."},
     "video.too_big": {
         "ru": "Файл больше {mb} МБ. Telegram не отдаёт боту такие большие файлы. Загрузите видео через приложение (кнопка ниже) или пришлите его как обычное видео, со сжатием.",

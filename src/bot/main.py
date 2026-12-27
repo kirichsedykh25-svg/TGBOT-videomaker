@@ -17,7 +17,7 @@ from aiogram.client.telegram import TelegramAPIServer
 from aiogram.enums import ParseMode
 from aiogram.methods import GetUpdates
 
-from src.bot import marketing, notify
+from src.bot import marketing, media_notify, notify
 from src.bot.handlers import admin, common, fallback, marketing as marketing_handlers, menu, payments, video
 from src.bot.keyboards import set_webapp_url
 from src.bot.middlewares.audit import OperationalAudit
@@ -252,21 +252,25 @@ async def main() -> None:
         log.warning("уведомления: не удалось подготовить состояние (%s)", type(exc).__name__)
     runner, tunnel = await start_webapp(bot)
     marketing_task = None
+    media_task = None
     try:
         # Пока бот перезапускается, Telegram копит в том числе successful_payment.
         await bot.delete_webhook(drop_pending_updates=False)
         # Задачи, шедшие во время рестарта, иначе доделались бы в тишину.
         await video.resume_watchers(bot)
         _keep(asyncio.create_task(notify.run(bot)))
+        if settings.notify_admin_media:
+            media_task = asyncio.create_task(media_notify.run(bot))
         # The task also prunes old delivery metadata, even when all optional
         # outgoing messages are disabled.
         marketing_task = asyncio.create_task(marketing.run(bot, settings))
         _keep(marketing_task)
         await dp.start_polling(bot)
     finally:
-        if marketing_task is not None:
-            marketing_task.cancel()
-            await asyncio.gather(marketing_task, return_exceptions=True)
+        for task in (marketing_task, media_task):
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
         if tunnel is not None:
             await tunnel.stop()
         if runner is not None:

@@ -81,6 +81,7 @@ services:
     environment:
       <<: *app-env
       NOTIFY_STATE_FILE: /data/work/notify.json
+      NOTIFY_ADMIN_MEDIA: "${REELBOT_NOTIFY_ADMIN_MEDIA:-1}"
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}

@@ -157,3 +157,110 @@ def test_failure_text_names_the_person_the_stage_and_the_cause():
     assert "<b>x" not in notify.failure_text(
         Job(id=uuid.UUID(int=2), user_id=6, kind="video", version=2, error="<b>x"), None, 1
     )
+
+
+async def test_admin_media_publishes_new_source_then_result_to_private_group(db, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from aiogram.exceptions import TelegramRetryAfter
+    from aiogram.methods import SendDocument
+    from aiogram.enums import ChatType
+
+    from src.bot import media_notify
+    from src.db import repo
+
+    now = datetime.now(timezone.utc)
+    state_path = tmp_path / "notify.json"
+    notify.save_state(notify.State(-100123, now, now, activity_since=now), state_path)
+    monkeypatch.setattr(media_notify.settings, "notify_admin_media", True)
+    monkeypatch.setattr(notify, "PAUSE_S", 0)
+    notify.prepare_activity_state(state_path, now=now)
+    read_state = notify.load_state
+    monkeypatch.setattr(notify, "load_state", lambda: read_state(state_path))
+    assert notify.load_state().media_since == now
+
+    await repo.upsert_user(42)
+    old = await repo.create_job(42, source_file_id=None, source_key=None, source_size=5, preset="pulse")
+    await repo.update_job(old.id, created_at=now - timedelta(days=1), source_key="old.mp4")
+    await repo.mark_done(old.id, result_key="old-result.mp4")
+    job = await repo.create_job(42, source_file_id=None, source_key=None, source_size=5, preset="pulse")
+    await repo.update_job(job.id, source_key="upload.mp4")
+
+    assets = []
+
+    async def download(key, dst):
+        assets.append(key)
+        dst.write_bytes(key.encode())
+        return dst
+
+    async def exists(_key):
+        return False
+
+    class BotApi:
+        chat = SimpleNamespace(
+            id=-100123,
+            type=ChatType.SUPERGROUP,
+            username=None,
+            active_usernames=None,
+            message_auto_delete_time=7 * 86400,
+        )
+        throttle = True
+        posted = []
+
+        async def __call__(self, method, **kwargs):
+            assert method.chat_id == -100123
+            return self.chat
+
+        async def send_document(self, chat, document, **kwargs):
+            if self.throttle:
+                self.throttle = False
+                raise TelegramRetryAfter(method=SendDocument(chat_id=chat, document="test"),
+                                         message="throttled", retry_after=1)
+            assert document.path.read_bytes() == b"upload.mp4"
+            self.posted.append((chat, "source", kwargs))
+
+        async def send_video(self, chat, video, **kwargs):
+            assert video.path.read_bytes() == b"output.mp4"
+            self.posted.append((chat, "result", kwargs))
+
+    monkeypatch.setattr(media_notify.storage, "download", download)
+    monkeypatch.setattr(media_notify.storage, "exists", exists)
+    bot = BotApi()
+    bot.chat.username = "public_chat"
+    assert await media_notify.poll(bot) == 0 and not assets
+    bot.chat.username = None
+    bot.chat.message_auto_delete_time = None
+    assert await media_notify.poll(bot) == 0 and not assets
+    bot.chat.message_auto_delete_time = 86400
+
+    with pytest.raises(TelegramRetryAfter):
+        await media_notify.poll(bot)
+    assert await media_notify.poll(bot) == 1
+    assert await media_notify.poll(bot) == 0
+    assert [stage for _, stage, _ in bot.posted] == ["source"]
+
+    await repo.mark_done(job.id, result_key="output.mp4")
+    assert await media_notify.poll(bot) == 1
+    assert await media_notify.poll(bot) == 0
+    assert assets == ["upload.mp4", "upload.mp4", "output.mp4"]
+    assert [stage for _, stage, _ in bot.posted] == ["source", "result"]
+    assert all(chat == -100123 and params["protect_content"] and str(job.id) in params["caption"]
+               for chat, _, params in bot.posted)
+
+
+async def test_admin_media_does_not_copy_an_order_from_before_policy_change(db, monkeypatch):
+    from src.db import audit, repo
+
+    now = datetime.now(timezone.utc) - timedelta(seconds=1)
+    await repo.upsert_user(42)
+    monkeypatch.setattr(repo.default_settings, "notify_admin_media", False)
+    old = await repo.create_job(42, source_file_id=None, source_key=None, source_size=5, preset="pulse")
+    await repo.update_job(old.id, source_key="before.mp4")
+    await repo.mark_done(old.id, result_key="before-result.mp4")
+
+    monkeypatch.setattr(repo.default_settings, "notify_admin_media", True)
+    revision = await repo.create_job(42, source_file_id=None, source_key=None, source_size=5, preset="pulse",
+                                     root_id=old.id, version=2)
+    await repo.mark_done(revision.id, result_key="new-version.mp4")
+
+    assert await audit.pending_admin_media(since=now) == []

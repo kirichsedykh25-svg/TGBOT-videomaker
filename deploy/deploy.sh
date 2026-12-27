@@ -120,6 +120,10 @@ PYTHON
 fi
 trap - ERR
 
+# Media eligibility is checked by the bot; an unavailable operations chat
+# should not roll back rendering, delivery or payment functionality.
+compose logs --no-color --tail=80 bot | sed -n 's/.*Admin video notifications: /Admin video notifications: /p' || true
+
 if [[ -n "$previous" && "$previous" != "$release" ]]; then
     ln -sfn "$previous" "$root/previous"
 fi

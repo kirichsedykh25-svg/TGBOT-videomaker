@@ -71,6 +71,7 @@ class State:
     # None — файл записан до уведомлений о сбоях: отсчёт с первого опроса.
     failures_since: datetime | None = None
     activity_since: datetime | None = None
+    media_since: datetime | None = None
 
 
 def load_state(path: Path = STATE_FILE) -> State | None:
@@ -78,12 +79,14 @@ def load_state(path: Path = STATE_FILE) -> State | None:
         raw = json.loads(path.read_text(encoding="utf-8"))
         failures = raw.get("failures_since")
         activity = raw.get("activity_since")
+        media = raw.get("media_since")
         return State(
             int(raw["chat_id"]),
             datetime.fromisoformat(raw["users_since"]),
             datetime.fromisoformat(raw["payments_since"]),
             datetime.fromisoformat(failures) if failures else None,
             datetime.fromisoformat(activity) if activity else None,
+            datetime.fromisoformat(media) if media else None,
         )
     except FileNotFoundError:
         return None
@@ -102,6 +105,7 @@ def save_state(state: State, path: Path = STATE_FILE) -> None:
             "payments_since": state.payments_since.isoformat(),
             **({"failures_since": state.failures_since.isoformat()} if state.failures_since else {}),
             **({"activity_since": state.activity_since.isoformat()} if state.activity_since else {}),
+            **({"media_since": state.media_since.isoformat()} if state.media_since else {}),
         }),
         encoding="utf-8",
     )
@@ -490,8 +494,13 @@ def prepare_activity_state(path: Path = STATE_FILE, now: datetime | None = None)
     """Initialize the legacy file before accepting new chat/Mini App actions."""
     ensure_state(path=path, now=now)
     state = load_state(path)
-    if state is not None and state.activity_since is None:
-        state.activity_since = now or datetime.now(timezone.utc)
+    if state is None:
+        return
+    now = now or datetime.now(timezone.utc)
+    if state.activity_since is None or (settings.notify_admin_media and state.media_since is None):
+        state.activity_since = state.activity_since or now
+        if settings.notify_admin_media:
+            state.media_since = state.media_since or now
         save_state(state, path)
 
 
@@ -667,11 +676,20 @@ async def on_notify(message: Message) -> None:
     if state is None or state.chat_id != message.chat.id:
         now = datetime.now(timezone.utc)
         # Отсчёт с этой минуты: прошлые регистрации в группу не вываливаем.
-        save_state(State(message.chat.id, users_since=now, payments_since=now, activity_since=now))
+        save_state(State(
+            message.chat.id, users_since=now, payments_since=now, activity_since=now,
+            media_since=now if settings.notify_admin_media else None,
+        ))
         log.info("уведомления: группа %s, подключил %s", message.chat.id, user.id)
     await show_menu(message.bot, message.chat.id)
+    media_note = (
+        "Исходные и готовые видео новых заказов поступают только в закрытую группу "
+        "с автоудалением не позже чем через 7 дней.\n"
+        if settings.notify_admin_media else ""
+    )
     await message.answer(
-        "✅ Буду писать сюда о регистрациях, оплатах и технических действиях (без файлов и текста).\n"
+        "✅ Буду писать сюда о регистрациях, оплатах и технических действиях.\n"
+        f"{media_note}"
         "Группа должна быть закрытой для посторонних; включите автоудаление сообщений через 7 дней.\n"
         "Цифры по запросу: /stats · /regs · /pays · /videos"
     )

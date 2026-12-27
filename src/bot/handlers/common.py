@@ -79,7 +79,11 @@ def can_try_first_reel(db_user: DbUser) -> bool:
 
 def welcome_text(lang: str, *, trial: bool = False) -> str:
     text = t("start.welcome", lang, brand=settings.brand_name)
-    return f"{text}\n\n{t('start.trial', lang)}" if trial else text
+    if trial:
+        text += f"\n\n{t('start.trial', lang)}"
+    if settings.notify_admin_media:
+        text += f"\n\n{t('video.admin_media_notice', lang)}"
+    return text
 
 
 async def apply_menu_button(bot: Bot, chat_id: int, lang: str) -> None:

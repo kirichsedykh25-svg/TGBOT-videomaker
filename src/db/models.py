@@ -187,6 +187,8 @@ class Job(Base):
     # Ролик отдан пользователю. Без этой отметки задача, доделавшаяся пока бот
     # лежал, никем не подхватывается: наблюдатель живёт в памяти процесса.
     delivered: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Only orders admitted under the new policy may produce admin attachments.
+    notify_admin_media: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # Когда исходник и готовый ролик удалены по сроку хранения. Строка задачи и
     # монтажный лист остаются — для статистики и истории, — а ключи файлов
     # обнуляются, чтобы никто не пытался скачать то, чего уже нет.
@@ -325,6 +327,7 @@ class ActivityEvent(Base):
     error_code: Mapped[str | None] = mapped_column(String(48))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    admin_media_state: Mapped[str | None] = mapped_column(String(16))
 
     __table_args__ = (
         Index("ix_activity_events_created", "created_at"),

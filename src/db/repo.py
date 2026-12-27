@@ -301,6 +301,7 @@ async def create_job(
             edl=edl,
             source_duration=source_duration,
             music_key=music_key,
+            notify_admin_media=default_settings.notify_admin_media,
         )
         s.add(job)
         await s.flush()

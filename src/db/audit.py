@@ -13,11 +13,12 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased, load_only
 
-from src.db.models import ActivityEvent, Job
+from src.db.models import ActivityEvent, Job, JobStatus
 
 log = logging.getLogger(__name__)
 RETENTION = timedelta(days=7)
@@ -133,6 +134,59 @@ async def published(ids: list[UUID]) -> None:
         await session.execute(update(ActivityEvent).where(
             ActivityEvent.id.in_(ids), ActivityEvent.published_at.is_(None)
         ).values(published_at=datetime.now(timezone.utc)))
+
+
+async def pending_admin_media(*, since: datetime) -> list[tuple[ActivityEvent, Job]]:
+    from src.db import repo
+
+    origin = aliased(Job)
+    fresh_origin = select(origin.id).where(
+        origin.id == Job.root_id, origin.user_id == Job.user_id, origin.created_at >= since,
+        origin.notify_admin_media.is_(True),
+    ).exists()
+    query = (
+        select(ActivityEvent, Job)
+        .join(Job, and_(Job.id == ActivityEvent.reference_id, Job.user_id == ActivityEvent.user_id))
+        .options(load_only(
+            Job.id, Job.user_id, Job.source_key, Job.source_parts, Job.top_source_key, Job.result_key,
+            raiseload=True,
+        ))
+        .where(
+            ActivityEvent.source == "job", ActivityEvent.kind == "video",
+            ActivityEvent.created_at >= max(since, datetime.now(timezone.utc) - RETENTION),
+            ActivityEvent.admin_media_state.is_(None),
+            Job.kind == "video", Job.created_at >= since, Job.notify_admin_media.is_(True),
+            or_(Job.root_id.is_(None), fresh_origin),
+            or_(
+                and_(ActivityEvent.action == "source_stored", Job.root_id.is_(None),
+                     Job.source_key.is_not(None),
+                     or_(Job.source_parts.is_(None), Job.source_parts == 0,
+                         Job.status.in_([JobStatus.FAILED, JobStatus.CANCELLED]))),
+                and_(ActivityEvent.action == "job_done", Job.status == JobStatus.DONE, Job.result_key.is_not(None)),
+            ),
+        )
+        .order_by(ActivityEvent.created_at, ActivityEvent.id).limit(5)
+    )
+    async with repo.session() as session:
+        return [(event, job) for event, job in (await session.execute(query)).all()]
+
+
+async def claim_admin_media(event_id: UUID) -> bool:
+    from src.db import repo
+
+    async with repo.session() as session:
+        return await session.scalar(update(ActivityEvent).where(
+            ActivityEvent.id == event_id, ActivityEvent.admin_media_state.is_(None),
+        ).values(admin_media_state="claimed").returning(ActivityEvent.id)) is not None
+
+
+async def finish_admin_media(event_id: UUID, state: str | None) -> None:
+    from src.db import repo
+
+    async with repo.session() as session:
+        await session.execute(update(ActivityEvent).where(
+            ActivityEvent.id == event_id, ActivityEvent.admin_media_state == "claimed",
+        ).values(admin_media_state=state))
 
 
 async def purge() -> None:

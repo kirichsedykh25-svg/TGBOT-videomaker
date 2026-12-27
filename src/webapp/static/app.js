@@ -173,6 +173,7 @@ const I18N = {
     "trial.pay_now": "Открыть за {price}",
     "trial.preupload": "Бесплатное превью с водяным знаком. Оригинал без знака открывается после первой оплаты.",
     "trial.preupload_starter": "Бесплатное превью с водяным знаком. Первый платёж {price} откроет оригинал и даст {n} токенов на следующий ролик.",
+    "edit.admin_media_notice": "Для проверки качества команда ClipLy может видеть исходник и готовый ролик в закрытом чате.",
     "edit.speech_hint": "Говорите на камеру. Поддерживаем субтитры на кириллице и латинице (например русский и английский); без разборчивой речи результат не получится. Обычно монтаж занимает 6–10 минут, готовый ролик пришлём в чат.",
     "trial.badge": "Пробная версия",
     "trial.title": "Забери видео без водяного знака",
@@ -422,6 +423,7 @@ const I18N = {
     "trial.pay_now": "Unlock for {price}",
     "trial.preupload": "Free watermarked preview. Your clean original unlocks with the first payment.",
     "trial.preupload_starter": "Free watermarked preview. Your first payment of {price} unlocks the original and gives you {n} tokens for your next reel.",
+    "edit.admin_media_notice": "The ClipLy team may see your source and finished reel in a private chat to check quality.",
     "edit.speech_hint": "Speak clearly to the camera. Captions support Cyrillic and Latin scripts (such as Russian and English); editing requires intelligible speech. Editing usually takes around 6–10 minutes and the result arrives in chat.",
     "trial.badge": "Trial preview",
     "trial.title": "Get your video without the watermark",
@@ -1596,6 +1598,7 @@ function renderLimits() {
   const l = state.boot.limits;
   // Под «Выбрать видео» — что видео можно несколько; сами пределы длины и
   // размера живут в «Требованиях к видео». Сервер склейку не умеет — пределы.
+  $("#admin-media-notice").hidden = !state.boot.admin_media_notice;
   const notice = $("#trial-upload-notice");
   notice.hidden = !!state.boot.user.clean_export_unlocked;
   const starter = cheapestTrialPackage();

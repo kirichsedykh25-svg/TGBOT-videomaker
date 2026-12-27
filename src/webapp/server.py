@@ -827,6 +827,7 @@ async def bootstrap(request: web.Request) -> web.Response:
             "switches": available_switches(cfg),
             "music_upload": cfg.audio_post_enabled,
             "retention_days": cfg.storage_retention_days,
+            "admin_media_notice": cfg.notify_admin_media,
             # Экран «Обложка»: стили, цена, предел длины надписи.
             "cover": _cover_view(cfg, is_admin=user.is_admin, lang=lang),
             # Цена версии ролика из редактора сцен (ноль — бесплатно).
