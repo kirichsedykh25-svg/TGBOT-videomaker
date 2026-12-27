@@ -230,8 +230,8 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # ------------------------------------------------------------ старт и помощь
     "start.welcome": {
-        "ru": "Загрузите видео с речью. {brand} сделает ролик 9:16 с субтитрами и без длинных пауз.",
-        "en": "Upload a video with speech. {brand} turns it into a 9:16 reel with captions and pauses trimmed.",
+        "ru": "Загрузите видео с речью. {brand} сделает ролик 9:16 с субтитрами. Длинные паузы можно вырезать по желанию.",
+        "en": "Upload a video with speech. {brand} turns it into a 9:16 reel with captions. You can choose to trim long pauses.",
     },
     "start.trial": {
         "ru": "🎁 Первый ролик: бесплатное превью с водяным знаком.\n"

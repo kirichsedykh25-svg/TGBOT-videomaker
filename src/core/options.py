@@ -194,7 +194,7 @@ class JobOptions(BaseModel):
 
     accent: str = "theme"
     font: str = "theme"
-    cut: bool = Field(default=True, description="резать затяжные паузы и заминки")
+    cut: bool = Field(default=False, description="резать затяжные паузы и заминки")
     sfx: bool = Field(default=True, description="звуковые акценты: щелчок на субтитре, картинки, укрупнения")
     broll: bool = Field(default=True, description="медиа-карточки по смыслу")
     camera: bool = Field(default=True, description="смена крупности на резах")
@@ -209,10 +209,8 @@ class JobOptions(BaseModel):
     progress: bool = Field(default=True, description="полоса прогресса сверху")
     grade: bool = Field(default=True, description="цветокоррекция темы")
     smooth: bool = Field(default=True, description="ролик в 60 кадров в секунду")
-    # Фоновая музыка по смыслу ролика (`pipeline/music.py`). Единственный
-    # переключатель с умолчанием «выключено»: музыка меняет ролик сильнее всех
-    # остальных, и появляться в нём без спроса не должна. Свой трек по ссылке
-    # главнее подобранного.
+    # Фоновая музыка по смыслу ролика (`pipeline/music.py`) включается по
+    # запросу. Свой трек по ссылке главнее подобранного.
     music: bool = Field(default=False, description="фоновая музыка, подобранная под смысл ролика")
     # None keeps older jobs at their original nominal mix. New sliders send 0..100.
     music_volume: int | None = Field(default=None, strict=True, ge=0, le=100)
@@ -270,13 +268,14 @@ class JobOptions(BaseModel):
 
     @classmethod
     def from_stored(cls, raw: dict[str, Any] | None) -> "JobOptions":
-        """Опции из БД. Старые задачи опций не несут — это поведение по умолчанию.
+        """Опции из БД. В старых задачах без поля cut паузы вырезались.
 
         Переходы до 27.11.2026 своей галочки не имели и выключались вместе с
         «Движением камеры». У задачи тех времён поля `transitions` нет, и
         читается оно как тогдашняя камера: перерендер обязан дать тот же ролик.
         """
         raw = dict(raw or {})
+        raw.setdefault("cut", True)
         raw.setdefault("transitions", raw.get("camera", True))
         return cls.model_validate(raw)
 
@@ -289,8 +288,7 @@ class JobOptions(BaseModel):
 
 
 # Что из галочек помнится между роликами — рядом с цветом выделения. Нарезки
-# здесь нет намеренно: «без нарезки» выбирают под конкретное видео на первом
-# шаге, и запомненный отказ молча оставлял бы паузы в роликах, присланных в чат.
+# здесь нет намеренно: её включают только для конкретного ролика.
 REMEMBERED: tuple[str, ...] = (
     "sfx", "broll", "camera",
     "studio", "tracking", "transitions", "visuals", "title", "progress", "grade", "smooth",

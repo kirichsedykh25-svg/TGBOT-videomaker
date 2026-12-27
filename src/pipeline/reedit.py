@@ -139,7 +139,8 @@ async def render_edit(
         options.grade,
     )
 
-    await say("Режу паузы", 0.20, "cut")
+    if cut_pauses:
+        await say("Режу паузы", 0.20, "cut")
     # Тяжёлый исходник (4K) — через лёгкую рабочую копию (`pipeline/light.py`):
     # один проход по нему вместо четырёх.
     t = time.perf_counter()

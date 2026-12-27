@@ -35,7 +35,14 @@ def test_the_new_switches_are_on_for_a_job_that_never_heard_of_them():
     assert all(getattr(JobOptions.for_new_job({}), name) is True for name in NEW_SWITCHES)
 
 
-def test_background_music_is_the_only_switch_that_starts_off():
+def test_new_reels_keep_pauses_unless_cutting_is_requested():
+    assert JobOptions().cut is False
+    assert JobOptions.for_new_job({}).cut is False
+    assert JobOptions.for_new_job({"cut": True}).cut is True
+    assert JobOptions.from_stored({"accent": "gold"}).cut is True
+
+
+def test_background_music_starts_off():
     """Музыка меняет ролик сильнее остальных переключателей и без спроса в нём не
     появляется: ни в новом ролике, ни в задаче, сохранённой до её появления."""
     assert JobOptions.from_stored(None).music is False
@@ -146,16 +153,14 @@ def test_the_grade_switch_turns_the_colour_correction_off():
 
 
 def test_what_is_remembered_between_reels():
-    """Запоминаются переключатели второго шага, нарезка — нет: «без нарезки»
-    выбирают под конкретное видео, и запомненный отказ молча оставлял бы паузы
-    в роликах, присланных в чат."""
-    kept = JobOptions(studio=False, cut=False).remembered()
+    """Нарезку включают только для текущего ролика, в отличие от эффектов."""
+    kept = JobOptions(studio=False, cut=True).remembered()
     assert set(kept) == set(REMEMBERED) and "cut" not in kept
     assert kept["studio"] is False and kept["sfx"] is True
     assert set(NEW_SWITCHES) <= set(REMEMBERED)
     # Запомненное действует на следующий ролик — и из приложения, и из чата.
     again = JobOptions.for_new_job({"accent": "red", **kept})
-    assert again.studio is False and again.cut is True
+    assert again.studio is False and again.cut is False
 
 
 def test_every_switch_has_a_toggle_and_texts_in_the_app():
@@ -177,7 +182,7 @@ def test_every_switch_has_a_toggle_and_texts_in_the_app():
     for name in toggles:
         assert f'data-help="{name}"' in html, name
         for key in (f'"opt.{name}"', f'"help.{name}"'):
-            assert app.count(key) == 2, f"{key}: нужен в обоих языках"
+            assert app.count(f"{key}:") == 2, f"{key}: нужен в обоих языках"
 
 
 def test_an_unknown_accent_falls_back_to_the_theme():

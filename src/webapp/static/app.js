@@ -18,7 +18,7 @@ const I18N = {
     "title.invite": "Приглашайте друзей", "step": "Шаг {n} из 2",
     "home.new": "Новый ролик",
     "hero.title": "Готовый ролик", "hero.title2": "для Reels",
-    "hero.sub": "Субтитры, кадр 9:16 и монтаж без длинных пауз.",
+    "hero.sub": "Субтитры, кадр 9:16 и нарезка пауз по желанию.",
     "hero.cta": "Загрузить видео",
     "home.recent": "Последнее", "home.all": "Все", "home.invite": "Пригласить друзей",
     "home.invite_sub": "Бонус с каждой покупки", "home.invite_bonus": "+{p}% токенов",
@@ -69,7 +69,7 @@ const I18N = {
     "opt.captions": "Субтитры",
     "help.captions": ["Субтитры", "Текст вашей речи поверх видео в выбранном стиле. Если выключить субтитры, нарезка, звук, картинки и графика останутся."],
     "help.music": ["Фоновая музыка", "Выберите трек из библиотеки с помощью ИИ или загрузите своё аудио. Громкость можно настроить."],
-    "help.cut": ["Нарезка", "Вырезаем затяжные паузы дольше 1.2 секунды и долгие «эээ». Обычные вдохи и слова-паразиты остаются, чтобы речь звучала естественно."],
+    "help.cut": ["Нарезка", "По умолчанию все паузы остаются. Если выбрать «Вырезать паузы», уберём паузы дольше 1,2 секунды и затяжные «эээ». Обычные вдохи и слова-паразиты оставим."],
     "help.sfx": ["Звуковые эффекты", "«Whoosh» на появлении медиа-карточки, при смене крупности и на въезде кадра сбоку. Громкость голоса выравнивается в любом случае."],
     "help.studio": ["Студийный звук", "Убираем гул и шипение, приглушаем свистящие, добавляем голосу разборчивости и плотности. Выключите, если хотите сохранить исходное звучание. Тогда выровняем только громкость."],
     "help.tracking": ["Слежение за головой", "Кадр плавно едет за вами, когда вы двигаетесь, и лицо остаётся в центре. Выключите, если снимаете со штатива и хотите неподвижный кадр: он встанет по вашему обычному положению."],
@@ -88,6 +88,7 @@ const I18N = {
     "req.speaker": "Разборчивая речь. Субтитры — на кириллице или латинице.",
     "req.orientation": "Видео может быть вертикальным или горизонтальным.",
     "req.clips": "До {n} видео. Длительность считается суммарно.",
+    "req.split": "Снизу — видео с речью от {min} с до {max} мин. Сверху — второе видео, звук из него не используется.",
     "clips.title": "Ваши видео · {n}", "clips.total": "всего {t}", "clips.add": "Добавить ещё видео",
     "clips.max": "В один ролик можно добавить не больше {n} видео.",
     "file.too_long": "Сервер не примет видео длиннее {max} мин.",
@@ -96,11 +97,15 @@ const I18N = {
     "req.long_video": "Длиннее {min} мин.: до {mb} МиБ суммарно, 1080p и 30 к/с. Экспорт — до 720p и 30 к/с.",
     "size.mb": "МБ", "size.gb": "ГБ", "dur.s": "с",
     "cta.edit": "Смонтировать", "cta.choose": "Выбрать видео",
-    "layout.single": "Одно видео", "layout.split": "Два видео",
-    "split.top_title": "Сверху: что показываете", "split.top_sub": "без звука",
-    "split.bottom_title": "Снизу: вы в кадре", "split.bottom_sub": "звук и субтитры отсюда",
-    "split.need_both": "добавьте оба видео", "split.top_role": "Сверху", "split.bottom_role": "Снизу",
-    "cta.topup": "Пополнить баланс", "cta.missing": "на ролик не хватает {n}", "clips.stashed": "Ещё {n} видео сохранено в режиме «Одно видео».", "cta.one_in_flight": "Следующий монтаж — после текущего. Загрузка продолжится.",
+    "layout.title": "Расположение видео",
+    "layout.single": "На весь экран", "layout.single_sub": "Клипы по очереди",
+    "layout.split": "Два видео", "layout.split_sub": "Одно над другим",
+    "split.hint": "Видео идут одновременно. Если верхнее короче, нижнее продолжится на весь экран.",
+    "split.top_title": "Сверху: что показываете", "split.top_sub": "Без звука",
+    "split.bottom_title": "Снизу: вы в кадре", "split.bottom_sub": "Отсюда звук и субтитры",
+    "split.need_both": "Добавьте оба видео", "split.need_top": "Добавьте верхнее видео", "split.need_bottom": "Добавьте нижнее видео",
+    "split.top_role": "Сверху · без звука", "split.bottom_role": "Снизу · со звуком",
+    "cta.topup": "Пополнить баланс", "cta.missing": "на ролик не хватает {n}", "clips.stashed": "Ещё {n} видео в режиме «На весь экран».", "cta.one_in_flight": "Следующий монтаж — после текущего. Загрузка продолжится.",
     "file.too_big": "Файл больше {mb} МБ. Выберите видео поменьше", "cover.missing": "на обложку не хватает {n}",
     "cta.free": "бесплатно для владельца", "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "К списанию: {c}",
     "cta.uploading": "Загрузка {p}%", "cta.checking": "Проверяю видео…", "cta.keep_open": "не закрывайте приложение до 100%",
@@ -258,7 +263,7 @@ const I18N = {
     "title.invite": "Invite friends", "step": "Step {n} of 2",
     "home.new": "New reel",
     "hero.title": "Your video,", "hero.title2": "ready for Reels",
-    "hero.sub": "Captions, 9:16 framing and pauses trimmed.",
+    "hero.sub": "Captions, 9:16 framing and optional pause trimming.",
     "hero.cta": "Upload video",
     "home.recent": "Recent", "home.all": "All", "home.invite": "Invite friends",
     "home.invite_sub": "Earn on each purchase", "home.invite_bonus": "+{p}% tokens",
@@ -309,7 +314,7 @@ const I18N = {
     "opt.captions": "Captions",
     "help.captions": ["Captions", "Your speech as text over the video, in the chosen style. Turn it off and the reel is made without captions: cuts, sound, images and graphics stay."],
     "help.music": ["Background music", "Let AI pick a track from the library or upload your own audio. Adjust its volume."],
-    "help.cut": ["Cutting", "We remove pauses longer than 1.2 seconds and long “umm”s. Normal breaths and filler words stay, so the speech sounds natural."],
+    "help.cut": ["Cutting", "All pauses stay by default. Choose “Cut pauses” to remove pauses longer than 1.2 seconds and drawn-out “umms”. Normal breaths and filler words stay."],
     "help.sfx": ["Sound effects", "A “whoosh” when a media card appears, when the shot size changes and when the frame slides in. Voice loudness is levelled either way."],
     "help.studio": ["Studio sound", "We remove hum and hiss, soften harsh “s” sounds and make the voice clearer and fuller. If you turn it off, we'll only level the loudness and leave the rest of the sound as recorded."],
     "help.tracking": ["Head tracking", "The frame follows you smoothly as you move, keeping your face centred. Turn it off if you shoot on a tripod and want a still frame: it settles on your usual position."],
@@ -328,6 +333,7 @@ const I18N = {
     "req.speaker": "Clear speech. Captions support Cyrillic and Latin scripts.",
     "req.orientation": "Both portrait and landscape video work.",
     "req.clips": "Up to {n} videos per reel. The duration limit is for all clips combined.",
+    "req.split": "Bottom: a video with speech, {min} s to {max} min long. Top: a second video that will play muted.",
     "clips.title": "Your videos · {n}", "clips.total": "{t} total", "clips.add": "Add another video",
     "clips.max": "One reel takes up to {n} videos.",
     "file.too_long": "The server won't accept videos longer than {max} min.",
@@ -336,11 +342,15 @@ const I18N = {
     "req.long_video": "Over {min} min: up to {mb} MiB total, 1080p and 30 fps. Export up to 720p/30 fps.",
     "size.mb": "MB", "size.gb": "GB", "dur.s": "s",
     "cta.edit": "Create reel", "cta.choose": "Choose a video",
-    "layout.single": "One video", "layout.split": "Two videos",
-    "split.top_title": "Top: what you show", "split.top_sub": "muted",
-    "split.bottom_title": "Bottom: you on camera", "split.bottom_sub": "sound and captions come from here",
-    "split.need_both": "add both videos", "split.top_role": "Top", "split.bottom_role": "Bottom",
-    "cta.topup": "Top up balance", "cta.missing": "{n} short of a reel", "clips.stashed": "{n} more videos are saved in One video mode.", "cta.one_in_flight": "Start another edit when this one is done. Uploading will continue.",
+    "layout.title": "Video layout",
+    "layout.single": "Full screen", "layout.single_sub": "Clips in sequence",
+    "layout.split": "Two videos", "layout.split_sub": "Top and bottom",
+    "split.hint": "Both videos play together. If the top video ends first, the bottom one fills the screen.",
+    "split.top_title": "Top: what you show", "split.top_sub": "Muted",
+    "split.bottom_title": "Bottom: you on camera", "split.bottom_sub": "Audio and captions come from here",
+    "split.need_both": "Add both videos", "split.need_top": "Add the top video", "split.need_bottom": "Add the bottom video",
+    "split.top_role": "Top · muted", "split.bottom_role": "Bottom · with sound",
+    "cta.topup": "Top up balance", "cta.missing": "{n} short of a reel", "clips.stashed": "{n} more videos are saved in Full screen mode.", "cta.one_in_flight": "Start another edit when this one is done. Uploading will continue.",
     "file.too_big": "The file is over {mb} MB. Pick a smaller video", "cover.missing": "{n} short of a cover",
     "cta.free": "free for the owner", "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "Cost: {c}",
     "cta.uploading": "Uploading {p}%", "cta.checking": "Checking the video…", "cta.keep_open": "don't close the app until 100%",
@@ -1440,18 +1450,9 @@ function loadLayout() {
 
 function renderLayout() {
   const split = state.layout === "split";
-  $("#layout-seg").replaceChildren(...[["single", "layout.single"], ["split", "layout.split"]].map(([value, key]) =>
-    el("button", {
-      type: "button", role: "radio", class: value === state.layout ? "is-active" : "",
-      "aria-checked": value === state.layout ? "true" : "false", text: tr(key),
-      onclick: () => {
-        if (state.busy || state.layout === value) return;
-        state.layout = value;
-        try { localStorage.setItem(LAYOUT_KEY, value); } catch (_) { /* не критично */ }
-        haptic();
-        renderLayout();
-      },
-    })));
+  for (const input of $$("#layout-seg input")) input.checked = input.value === state.layout;
+  $("#file-input").multiple = !split;
+  $("#split-hint").hidden = !split;
   $("#split-frame").classList.toggle("is-split", split);
   $("#top-dropzone").hidden = !split;
   $("#drop-empty-title").textContent = tr(split ? "split.bottom_title" : "cta.choose");
@@ -1462,7 +1463,7 @@ function renderLayout() {
   $("#send-in-chat").hidden = split;
   renderSwitches();
   // В «Двух видео» снизу одно видео: остальные куски откладываются (а не
-  // теряются молча) и возвращаются в список, когда режим снова «Одно видео».
+  // теряются молча) и возвращаются в список, когда режим снова «На весь экран».
   if (split && state.clips.length > 1) {
     state.stashedClips = state.clips.slice(1);
     state.clips.length = 1;
@@ -1495,7 +1496,7 @@ function missingInput() {
 function renderCut() {
   const box = $("#cut-seg");
   const on = !!state.options.cut;
-  box.replaceChildren(...[[true, "cut.on"], [false, "cut.off"]].map(([value, key]) =>
+  box.replaceChildren(...[[false, "cut.off"], [true, "cut.on"]].map(([value, key]) =>
     el("button", {
       type: "button", role: "radio", class: value === on ? "is-active" : "",
       "aria-checked": value === on ? "true" : "false", text: tr(key),
@@ -1702,9 +1703,11 @@ function setFile(file, which = "bottom") {
 function renderNext() {
   const btn = $("#next");
   btn.classList.toggle("is-idle", !ready());
-  $("#next-sub").textContent = ready() ? "" : tr(
-    state.layout === "split" && (state.file || state.topFile) ? "split.need_both" : "edit.next_idle",
-  );
+  let hint = "edit.next_idle";
+  if (state.layout === "split") {
+    hint = state.file ? "split.need_top" : state.topFile ? "split.need_bottom" : "split.need_both";
+  }
+  $("#next-sub").textContent = ready() ? "" : tr(hint);
 }
 
 function setStep(step) {
@@ -1763,6 +1766,13 @@ function syncViewHeight() {
 }
 
 function initEdit() {
+  $("#layout-seg").addEventListener("change", (event) => {
+    if (state.busy) { renderLayout(); return; }
+    state.layout = event.target.value;
+    try { localStorage.setItem(LAYOUT_KEY, state.layout); } catch (_) { /* не критично */ }
+    haptic();
+    renderLayout();
+  });
   $("#preview-play").addEventListener("click", () => { preview.toggle(); haptic(); });
   $("#preview-expand").addEventListener("click", () => expandPreview(!$(".design").classList.contains("is-expanded")));
   $("#palette-toggle").addEventListener("click", () => showPalette($("#accent-chips").hidden));
@@ -1778,14 +1788,15 @@ function initEdit() {
   });
   $("#requirements").addEventListener("click", () => {
     const l = state.boot.limits;
+    const split = state.layout === "split";
     const requirements = [
       tr("req.speaker"),
-      tr("req.duration", { min: l.min_seconds, max: l.max_minutes }),
+      tr(split ? "req.split" : "req.duration", { min: l.min_seconds, max: l.max_minutes }),
       tr("req.size", { mb: l.max_upload_mb }),
       l.long_video_seconds && l.max_minutes * 60 > l.long_video_seconds
         ? tr("req.long_video", { min: l.long_video_seconds / 60, mb: l.long_video_max_mb }) : "",
       tr("req.orientation"),
-      maxClips() > 1 ? tr("req.clips", { n: maxClips() }) : "",
+      !split && maxClips() > 1 ? tr("req.clips", { n: maxClips() }) : "",
     ].filter(Boolean);
     openSheet(tr("req.title"), el("ul", { class: "requirements-list" },
       requirements.map((text) => el("li", { text }))));
@@ -2120,6 +2131,8 @@ async function onCta() {
     setFile(null);
     setFile(null, "top");
     clearMusic();
+    state.options.cut = state.boot.defaults.cut;
+    renderCut();
     setStep(1);
     state.jobs = [job, ...state.jobs.filter((j) => j.id !== job.id)];
     state.jobsLoaded = true;

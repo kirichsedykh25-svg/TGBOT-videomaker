@@ -252,7 +252,7 @@ async def process_video(
     включено, цвет выделения — как в теме. Нарезка по-прежнему управляется
     `cut_pauses`; вызывающий сводит одно с другим сам.
     """
-    options = options or JobOptions()
+    options = options or JobOptions(cut=cut_pauses)
     # Дальше `cfg` — настройки ЭТОГО ролика: то, что человек выключил галочкой
     # (студийный звук, слежение за головой, переходы, графика, полоса, 60 к/с),
     # выключено и в них. Этапы про галочки не знают — они читают настройки.
@@ -490,7 +490,8 @@ async def process_video(
         dressing = asyncio.create_task(dress())
 
         # ---------------------------------------------------------- монтаж
-        await _notify(progress, "cut")
+        if cut_pauses:
+            await _notify(progress, "cut")
         t = time.perf_counter()
         cut_path = work / "cut.mp4"
         # Картинку дальше читают с рабочей копии, если она есть и собралась.

@@ -78,7 +78,10 @@ def test_garbage_from_the_model_changes_nothing(raw):
 
 
 def test_the_summary_names_every_change_in_the_persons_language():
-    got = settled(answer(switches={"music": "on", "cut": "off"}, preset="glass", accent="amber", note="Начни с цены"))
+    got = settled(
+        answer(switches={"music": "on", "cut": "off"}, preset="glass", accent="amber", note="Начни с цены"),
+        current=JobOptions(cut=True),
+    )
     assert summary(got, "ru") == [
         "стиль субтитров: «Крупные субтитры»", "цвет выделения: Янтарь",
         "паузы не вырезаю", "фоновая музыка", "режиссёру: Начни с цены",
