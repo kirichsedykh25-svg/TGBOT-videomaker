@@ -180,10 +180,13 @@ def _windows(ranges: list[tuple[int, int]], active: Sequence[bool], fps: int) ->
 
 def make_join_layer(
     src: Path, path: Path, segments: list[tuple[float, float]], active: Sequence[bool],
-    fps: int, width: int, height: int,
+    fps: int, width: int, height: int, *, required: set[int] | None = None,
 ) -> bool:
     """Один проход ffmpeg по исходнику, в памяти только один стык."""
-    windows = list(_windows(frame_ranges(segments, fps), active, fps))
+    ranges = frame_ranges(segments, fps)
+    windows = list(_windows(ranges, active, fps))
+    # Если хотя бы один край вставки не сошёлся, нужен обычный рез.
+    pending = {ranges[i][1] for i in required or ()}
     if not windows or min(width, height) < 64 or width % 2 or height % 2:
         return False
     select = "+".join(f"between(n,{stop-r},{stop-1})+between(n,{resume},{resume+r-1})"
@@ -225,12 +228,13 @@ def make_join_layer(
             with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc, deadline(proc, 600):
                 assert proc.stdout is not None
                 try:
-                    for at, _, _, radius in windows:
+                    for at, stop, _, radius in windows:
                         raw = proc.stdout.read(3 * radius * width * height)
                         frames = np.frombuffer(raw, np.uint8).reshape(2 * radius, height * 3 // 2, width)
                         field = _motion(frames[radius - 1, :height], frames[radius, :height])
                         if field is None:
                             continue
+                        pending.discard(stop)
                         for i, frame in enumerate(frames):
                             j = i - radius
                             step = j if j >= 0 else -j - 1
@@ -251,4 +255,4 @@ def make_join_layer(
         log.warning("компенсация движения пропущена: %s", exc)
         return False
     log.info("локальное выравнивание: %d из %d стыков", written, len(windows))
-    return written > 0
+    return written > 0 and not pending

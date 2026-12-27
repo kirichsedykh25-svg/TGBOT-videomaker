@@ -281,6 +281,7 @@ def build_cuts(
     drop: Iterable[int] = (),
     hook_end_word: int | None = None,
     speech_spans: Sequence[Sequence[float]] | None = None,
+    verified_fillers: Sequence[tuple[float, float]] = (),
     cfg: Settings | None = None,
 ) -> list[Cut]:
     """Планируем вырезы, затем оставляем всё, что лежит между ними.
@@ -340,6 +341,12 @@ def build_cuts(
                 candidates.append(Cut(src_in=a, src_out=b, reason="drop_filler"))
             return
 
+        # Только между сохранёнными словами. Метка VAD на самой заминке
+        # закономерна: это голос. Границы уже проверены на пробном звуке.
+        confirmed = [(a, b) for a, b in verified_fillers if left <= a < b <= right]
+        if confirmed:
+            candidates.extend(Cut(src_in=a, src_out=b, reason="drop_filler") for a, b in confirmed)
+            return
         if previous is not None and following is not None and right - left <= cfg.cut_max_gap:
             return
         candidates.extend(_pauses_in_gap(start, end, speech))
@@ -602,6 +609,7 @@ def deterministic_edl(
     cut_pauses: bool = True,
     stumbles: bool = True,
     speech_spans: Sequence[Sequence[float]] | None = None,
+    verified_fillers: Sequence[tuple[float, float]] = (),
     cfg: Settings | None = None,
 ) -> EDL:
     """Фолбэк-режиссёр: без b-roll и без разбора смысла, но ролик собирается всегда (§3).
@@ -620,7 +628,8 @@ def deterministic_edl(
     if cut_pauses and stumbles and speech_spans and cfg.cut_stumbles:
         drop.update(stumble_indices(words, _retakes(words, speech_spans), source_duration, cfg=cfg))
     cuts = (
-        build_cuts(words, source_duration, drop=drop, speech_spans=speech_spans, cfg=cfg)
+        build_cuts(words, source_duration, drop=drop, speech_spans=speech_spans,
+                   verified_fillers=verified_fillers, cfg=cfg)
         if cut_pauses
         else [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
     )
@@ -770,6 +779,7 @@ def edl_from_plan(
     preset: str | None = None,
     cut_pauses: bool = True,
     speech_spans: Sequence[Sequence[float]] | None = None,
+    verified_fillers: Sequence[tuple[float, float]] = (),
     cfg: Settings | None = None,
 ) -> EDL:
     """Собирает EDL из ответа LLM. Всё, что связано со временем, считаем тут."""
@@ -811,7 +821,7 @@ def edl_from_plan(
     proposed = drop | stumbles
     cuts = (
         build_cuts(words, source_duration, drop=proposed, hook_end_word=hook_end,
-                   speech_spans=speech_spans, cfg=cfg)
+                   speech_spans=speech_spans, verified_fillers=verified_fillers, cfg=cfg)
         if cut_pauses else [Cut(src_in=0.0, src_out=source_duration, reason="keep")]
     )
     drop = {i for i in proposed if not _is_kept(by_idx[i], cuts)}
@@ -1441,6 +1451,7 @@ async def direct(
     stumbles: bool = True,
     cut_pauses: bool = True,
     speech_spans: Sequence[Sequence[float]] | None = None,
+    verified_fillers: Sequence[tuple[float, float]] = (),
 ) -> EDL:
     """Главный вход M2: транскрипт → EDL.
 
@@ -1465,7 +1476,7 @@ async def direct(
     def fallback() -> EDL:
         edl = steady_captions(deterministic_edl(
             words, source_duration, preset=preset, cfg=cfg, cut_pauses=cut_pauses,
-            speech_spans=speech_spans, stumbles=stumbles,
+            speech_spans=speech_spans, verified_fillers=verified_fillers, stumbles=stumbles,
         ), cfg=cfg)
         _assert_or_die(edl)
         return edl
@@ -1521,7 +1532,8 @@ async def direct(
 
         plan = {**result.data, "stumbles": []} if cut_pauses and not stumbles else result.data
         edl = edl_from_plan(words, source_duration, plan, preset=preset, cfg=cfg,
-                            cut_pauses=cut_pauses, speech_spans=speech_spans)
+                            cut_pauses=cut_pauses, speech_spans=speech_spans,
+                            verified_fillers=verified_fillers)
         errors = validate_edl(edl)
         if not errors:
             log.info(

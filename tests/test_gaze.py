@@ -71,3 +71,21 @@ def test_match_prefers_similar_expression_and_stays_in_the_quiet_window():
     assert chosen == 3.91
     assert offset == pytest.approx((0.025, -0.0048))
     assert gaze._match(poses, 2, 3.5, 3.75, 3.7) == (3.7, None)
+
+
+def test_filler_uses_continuous_head_turn_without_changing_audio_boundaries():
+    from src.core.edl import Cut
+
+    def pose(time, x):
+        return gaze._Pose(time, np.array([x, .4]), np.array([.23, .12]), np.zeros((60, 64), np.uint8))
+
+    gap = Cut(src_in=2, src_out=4, reason="drop_filler")
+    edges = [pose(1.66, .32), pose(1.96, .32), pose(4, .68)]
+    turn = [pose(3 + i / 30, .32 + .045 * i) for i in range(9)]
+    gaze._match_filler(gap, [*edges[:2], *turn, edges[-1]], .04)
+    assert gap.bridge_start is None
+    gaze._match_filler(gap, [*edges[:2], *turn[:3], *turn[6:], edges[-1]], .3)
+    assert gap.bridge_start is None
+    gaze._match_filler(gap, [*edges[:2], *turn, edges[-1]], .3)
+    assert (gap.src_in, gap.src_out) == (2, 4)
+    assert gap.bridge_start == 3 and gap.picture_lead == .3

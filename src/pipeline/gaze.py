@@ -12,7 +12,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.core.edl import EDL, MAX_JOIN_SHIFT
+from src.core.edl import EDL, MAX_JOIN_SHIFT, Cut
 from src.pipeline.cover import _Face, _face_finder
 
 log = logging.getLogger(__name__)
@@ -98,7 +98,9 @@ def _offset(before: _Pose, after: _Pose) -> tuple[float, float]:
     return round(float(dx), 6), round(float(dy), 6)
 
 
-def _scan(src: Path, gaps: list[tuple[float, float]]) -> tuple[dict[float, float], list[_Pose]]:
+def _scan(
+    src: Path, gaps: list[tuple[float, float]], fillers: set[float] | None = None,
+) -> tuple[dict[float, float], list[_Pose]]:
     """Один проход: движение глаз перед паузой и возможные пары кадров на стыке."""
     finder = _face_finder()
     if finder.name != "yunet":
@@ -118,7 +120,9 @@ def _scan(src: Path, gaps: list[tuple[float, float]]) -> tuple[dict[float, float
                 break
             edge, resume = gaps[index]
             outgoing = edge - LOOKBACK <= t < edge and edge not in departures
-            if not outgoing and t < resume - MAX_LEAD:
+            # Только на подтверждённых заминках просматриваем и середину паузы.
+            inside = fillers and edge in fillers and edge - LOOKBACK <= t <= resume
+            if not inside and not outgoing and t < resume - MAX_LEAD:
                 continue
             ok, frame = cap.retrieve()
             if not ok:
@@ -181,6 +185,53 @@ def _match(
     return chosen.time, _offset(before, chosen)
 
 
+def _pose_distance(a: _Pose, b: _Pose) -> float:
+    diff = cv2.absdiff(a.patch, b.patch)
+    return float(
+        0.6 * diff.mean() + 0.4 * diff[5:21].mean()
+        + 120 * np.linalg.norm(a.center - b.center)
+        + 45 * abs(math.log(a.scale[0] / b.scale[0]))
+    )
+
+
+def _match_filler(gap: Cut, poses: list[_Pose], room: float) -> None:
+    """Звук уже проверен на второй расшифровке. Меняем только картинку."""
+    near = [p for p in poses if gap.src_in - LOOKBACK <= p.time <= gap.src_out + 0.08]
+    before = [p for p in near if p.time < gap.src_in - 0.015]
+    after = next((p for p in near if p.time >= gap.src_out - 0.015), None)
+    if not before or not after or gap.src_in - before[-1].time > 0.08:
+        return
+    left = before[-1]
+    direct = _pose_distance(left, after)
+    if direct < 38:
+        gap.match_offset = _offset(left, after)
+        return
+    # Поворот из удалённой паузы имеет смысл только при заметной смене позы.
+    # Не залезаем в предыдущее слово больше чем на пару кадров.
+    lead = min(MAX_LEAD, room + 0.10)
+    if lead < 0.26 or np.linalg.norm(left.center - after.center) < 0.08:
+        return
+    exit_pose = next((p for p in reversed(before) if p.time < gap.src_in - lead - 0.015), None)
+    if exit_pose is None or gap.src_in - lead - exit_pose.time > 0.08:
+        return
+    middle = [p for p in near if gap.src_in + 0.12 < p.time < gap.src_out - 0.12]
+    best = min(44.0, direct * 0.8)
+    for i, first in enumerate(middle):
+        # Проверяем непрерывность трека: не подставляем смену сцены или лица.
+        window = [p for p in middle[i:] if p.time < first.time + lead - 0.005]
+        if not window or window[-1].time - first.time < lead - 0.065:
+            continue
+        if any(b.time - a.time > 0.07 or _pose_distance(a, b) > 38
+               for a, b in zip(window, window[1:])):
+            continue
+        a, b = _pose_distance(exit_pose, first), _pose_distance(window[-1], after)
+        score = max(a, b) + 0.4 * min(a, b)
+        if score < best:
+            best = score
+            gap.picture_lead = round(lead, 3)
+            gap.bridge_start = first.time
+
+
 def refine_gaze_cuts(
     edl: EDL, src: Path, speech_edges: Sequence[tuple[float, float]], min_segment: float
 ) -> None:
@@ -193,7 +244,11 @@ def refine_gaze_cuts(
     if not edges:
         return
     try:
-        departures, poses = _scan(src, edges)
+        fillers = {
+            c.src_in for c in edl.cuts if c.reason == "drop_filler"
+            and not any(c.src_in <= w.mid < c.src_out for w in edl.words)
+        }
+        departures, poses = _scan(src, edges, fillers) if fillers else _scan(src, edges)
     except Exception as exc:  # noqa: BLE001 — монтаж по звуку уже собран
         log.warning("анализ взгляда пропущен: %s", exc)
         return
@@ -203,6 +258,11 @@ def refine_gaze_cuts(
             continue
         previous = edl.cuts[i - 1]
         if not previous.kept or previous.src_out != gap.src_in:
+            continue
+        if gap.src_in in fillers:
+            if i + 1 < len(edl.cuts) and edl.cuts[i + 1].kept:
+                tail = max((w.end for w in edl.words if w.end <= gap.src_in), default=previous.src_in)
+                _match_filler(gap, poses, min(previous.duration - min_segment - 0.1, gap.src_in - tail))
             continue
         last_sound = max((t for t in speech_tails if previous.src_in < t <= gap.src_in), default=None)
         if last_sound is None or gap.src_in - last_sound > LOOKBACK:

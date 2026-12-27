@@ -150,6 +150,30 @@ def _picture_segments(edl: EDL, segments: list[Cut]) -> list[tuple[float, float]
     return picture
 
 
+def _insert_bridges(
+    edl: EDL, segments: list[Cut], picture: list[tuple[float, float]], active: list[bool],
+) -> set[int]:
+    """Разбиваем только видеоряд. Оба новых стыка требуют удачного выравнивания."""
+    bridges = {(c.src_in, c.src_out): c for c in edl.cuts if c.bridge_start is not None}
+    required = set()
+    inserted = 0
+    for i, (left, right) in enumerate(pairwise(segments)):
+        gap = bridges.get((left.src_out, right.src_in))
+        if gap is None or gap.bridge_start is None or gap.picture_lead <= 0:
+            continue
+        start, end = gap.bridge_start, gap.bridge_start + gap.picture_lead
+        index = i + inserted
+        if (not gap.src_in < start < end < gap.src_out
+                or picture[index][1] != gap.src_in - gap.picture_lead):
+            continue
+        picture.insert(index + 1, (start, end))
+        picture[index + 2] = (right.src_in, picture[index + 2][1])
+        active[index:index + 1] = [True, True]
+        required.update((index, index + 1))
+        inserted += 1
+    return required
+
+
 def _join_offsets(edl: EDL, segments: list[Cut]) -> list[Offset] | None:
     """Сдвиг на каждом стыке. Не переносим его на новый ручной рез."""
     if not edl.camera:
@@ -215,10 +239,10 @@ def _cut_filter(
     if picture:
         # Одна сетка до нарезки. Вместо копий последнего кадра подбираем
         # первый кадр плана так, чтобы округление не накапливалось.
-        sources = "".join(f"[src{i}]" for i in range(len(segments)))
-        parts.append(f"[0:v]fps={fps},split={len(segments)}{sources}")
+        sources = "".join(f"[src{i}]" for i in range(len(picture)))
+        parts.append(f"[0:v]fps={fps},split={len(picture)}{sources}")
         ranges = frame_ranges(picture, fps)
-    for i, (src_in, src_out) in enumerate(segments):
+    for i, (src_in, src_out) in enumerate(picture or segments):
         if picture:
             start, stop = ranges[i]
             video = f"[src{i}]trim=start_frame={start}:end_frame={stop},setpts=PTS-STARTPTS"
@@ -227,7 +251,8 @@ def _cut_filter(
         else:
             video = f"[0:v]trim=start={src_in:.4f}:end={src_out:.4f},setpts=PTS-STARTPTS,fps={fps}"
         parts.append(f"{video}[v{i}]")
-        if has_audio:
+    if has_audio:
+        for i, (src_in, src_out) in enumerate(segments):
             duration = src_out - src_in
             fade = min(JOIN_FADE, duration / 4)
             audio = f"[0:a]atrim=start={src_in:.4f}:end={src_out:.4f},asetpts=PTS-STARTPTS"
@@ -242,11 +267,11 @@ def _cut_filter(
     if has_audio:
         if picture:
             # Совместный concat дополнил бы звук тишиной до длины картинки.
-            video = "".join(f"[v{i}]" for i in range(n))
+            video = "".join(f"[v{i}]" for i in range(len(picture)))
             audio = "".join(f"[a{i}]" for i in range(n))
             output = "[gridcut]" if join_layer else "[vc]"
             parts.extend([
-                f"{video}concat=n={n}:v=1:a=0,settb=1/{fps},setpts=N{output}",
+                f"{video}concat=n={len(picture)}:v=1:a=0,settb=1/{fps},setpts=N{output}",
                 f"{audio}concat=n={n}:v=0:a=1[ac]",
             ])
             if join_layer:
@@ -327,14 +352,26 @@ def apply_cuts(
     picture = _picture_segments(edl, segments) if info.has_audio else None
     offsets = _join_offsets(edl, segments)
     join_layer = None
-    if offsets and info.has_audio:
+    bridges = edl.camera and any(c.bridge_start is not None for c in edl.cuts)
+    if (offsets or bridges) and info.has_audio:
         # Оценку позы берём как разрешение на выравнивание, а не как
         # команду двигать весь кадр. При отказе оптики остаётся прямой рез.
         picture = picture or [(c.src_in, c.src_out) for c in segments]
         with tempfile.NamedTemporaryFile(dir=dst.parent, suffix=".joins.mkv", delete=False) as f:
             layer = Path(f.name)
-        active = [offset != (0.0, 0.0) for offset in offsets[1:-1]]
-        if make_join_layer(src, layer, picture, active, fps, info.width, info.height):
+        active = [False] * (len(segments) - 1)
+        if offsets:
+            active = [offset != (0.0, 0.0) for offset in offsets[1:-1]]
+        plain = picture.copy()
+        matched = active.copy()
+        required = _insert_bridges(edl, segments, picture, active) if bridges else set()
+        ready = make_join_layer(src, layer, picture, active, fps, info.width, info.height,
+                                required=required)
+        if required and not ready:
+            # Ошибка на повороте не отменяет выравнивание других стыков.
+            picture = plain
+            ready = make_join_layer(src, layer, picture, matched, fps, info.width, info.height)
+        if ready:
             join_layer = str(layer.resolve())
         else:
             layer.unlink(missing_ok=True)

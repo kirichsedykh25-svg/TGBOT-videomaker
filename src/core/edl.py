@@ -131,6 +131,9 @@ class Cut(BaseModel):
     # На вырезе картинка может смениться чуть раньше звука (L-склейка).
     # Таймлайн, слова и субтитры по-прежнему идут по звуку.
     picture_lead: float = Field(default=0.0, ge=0, le=0.3, exclude_if=lambda v: v == 0)
+    # Короткий поворот головы внутри выреза вместо первых picture_lead секунд
+    # входящего плана. Звук этого фрагмента никогда не возвращается.
+    bridge_start: float | None = Field(default=None, ge=0, exclude_if=lambda v: v is None)
     # Небольшой сдвиг окна по обе стороны склейки, в долях ширины и высоты.
     match_offset: tuple[JoinShift, JoinShift] | None = Field(default=None, exclude_if=lambda v: v is None)
 

@@ -781,18 +781,21 @@ def _fill_text(clip: Path, client: Any, prompt: str | None = None) -> tuple[str,
     hint = {"prompt": prompt} if prompt else {}
     payload = _text_request(clip, "audio/wav", language=None, client=client, **hint)
     text = _FILL_UNCLEAR.sub("", str(payload.get("text") or "")).translate(_FILL_APOSTROPHES)
-    heard = {
-        str(item.get("code") or "").strip().lower()
-        for item in payload.get("languages") or [] if isinstance(item, dict)
+    return text, _text_languages(payload)
+
+
+def _text_languages(payload: dict[str, Any]) -> set[str]:
+    languages = {
+        _language_code(str(item.get("code") or ""))
+        for item in payload.get("languages") or () if isinstance(item, dict)
     }
-    return text, heard - {""}
+    return {language for language in languages if language in _KNOWN_CODES}
 
 
 def _ask_in_cyrillic(clip: Path, client: Any) -> tuple[str, set[str]]:
     """Тот же кусок ещё раз, с подсказкой письма. Пустой текст — ответ не годится."""
     text, heard = _fill_text(clip, client, _TAJIK_PROMPT)
-    latin, cyrillic = _scripts(text)
-    if not cyrillic or latin > cyrillic:
+    if not text.strip() or _needs_tajik_script(text):
         return "", heard
     # Модель, которой нечего сказать о звуке, возвращает саму подсказку.
     hint = {_key(t) for t in _TAJIK_PROMPT.split()}
@@ -800,6 +803,13 @@ def _ask_in_cyrillic(clip: Path, client: Any) -> tuple[str, set[str]]:
     if mine and sum(1 for t in mine if t in hint) >= _HINT_ECHO * len(mine):
         return "", set()
     return text, heard
+
+
+def _needs_tajik_script(text: str) -> bool:
+    latin, cyrillic = _scripts(text)
+    letters = sum(ch.isalpha() for ch in text)
+    # Whisper часто пишет таджикский персидской вязью, а не латиницей.
+    return not cyrillic or latin > cyrillic or letters - latin - cyrillic > letters * 0.2
 
 
 def fill_unheard(result: ASRResult, wav: Path) -> int:
@@ -839,15 +849,13 @@ def fill_unheard(result: ASRResult, wav: Path) -> int:
                 seconds += sent(pieces)
                 languages |= heard
                 answers.append([pieces, clip, text])
-            # Кусок таджикской записи, вышедший латиницей, спрашивается ещё раз
-            # с подсказкой письма (раздел «одно письмо на запись»).
+            # Неверное письмо на таджикском просим исправить по звуку.
             if is_tajik(
                 [text for *_, text in answers] + [w.text for w in result.words],
                 result.language, [*languages, str(result.meta.get("heard_language") or "")],
             ):
                 for answer in answers:
-                    latin, cyrillic = _scripts(answer[2])
-                    if latin <= cyrillic:
+                    if not answer[2].strip() or not _needs_tajik_script(answer[2]):
                         continue
                     try:
                         again, heard = _ask_in_cyrillic(answer[1], client)
@@ -1034,7 +1042,11 @@ def is_tajik(texts: Sequence[str], language: str = "", heard: Sequence[str] = ()
 def heard_languages(result: ASRResult) -> list[str]:
     """Языки, названные моделями по ходу распознавания, кроме итогового."""
     meta = result.meta
-    return [str(meta.get("heard_language") or ""), *(meta.get("fill_languages") or [])]
+    return [
+        str(meta.get("heard_language") or ""),
+        *(meta.get("fill_languages") or []),
+        *(meta.get("text_languages") or []),
+    ]
 
 
 def _tajik_letters(run: str, *, opens_word: bool) -> str:
@@ -1419,11 +1431,12 @@ _WHISPER_LANGUAGES = (
     "fo=faroese,ht=haitian creole,ps=pashto,tk=turkmen,nn=nynorsk,mt=maltese,"
     "sa=sanskrit,lb=luxembourgish,my=myanmar,bo=tibetan,tl=tagalog,mg=malagasy,"
     "as=assamese,tt=tatar,haw=hawaiian,ln=lingala,ha=hausa,ba=bashkir,jw=javanese,"
-    "su=sundanese,yue=cantonese"
+    "su=sundanese,yue=cantonese,ky=kyrgyz"
 )
 _LANGUAGE_CODES: dict[str, str] = {
     name: code for code, name in (pair.split("=") for pair in _WHISPER_LANGUAGES.split(","))
 }
+_LANGUAGE_CODES.update({"kirghiz": "ky", "tajiki": "tg", "tgk": "tg", "farsi": "fa"})
 _KNOWN_CODES = frozenset(_LANGUAGE_CODES.values())
 
 # Языки, за которые Whisper принимает короткую реплику на настроенном. Тот же
@@ -1688,7 +1701,8 @@ _API_UNSUPPORTED_LANGUAGES = frozenset({"tg"})
 # транслитом или пропадают. Такая запись читается моделью текста по кускам —
 # каждый кусок на своём языке, как уже было с таджикским. Ничего не дала —
 # остаётся ответ whisper-1.
-_MIXED_WITH_RU = frozenset({"uz", "tg", "fa", "ky", "kk", "tk", "az"})
+_MIXED_WITH_RU = frozenset({"uz", "tg", "fa", "ky", "kk", "tk", "az", "tt", "ba"})
+_REGIONAL_ASR = _MIXED_WITH_RU | {"ru", "uk", "be", "ro"}
 
 
 def _mixed_with_configured(configured: str | None, heard: str) -> bool:
@@ -1709,6 +1723,11 @@ def _transcribe_openai_impl(
                 _openai_request(audio, mime, language=None, client=client), model_name=model_name
             )
             retry = _api_retry_language(language, result.language)
+            if (retry and settings.openai_asr_text_model
+                    and {retry, result.language} <= {"ru", "uk", "be"}):
+                # В уточнении текстовая модель слышит язык сама. Повтор с
+                # жёсткой подсказкой здесь мог превратить украинский в русский.
+                retry = None
             if retry not in _API_UNSUPPORTED_LANGUAGES and _mixed_with_configured(
                 language, result.language
             ):
@@ -2010,8 +2029,10 @@ def lay_text(
 def _refine_text(result: ASRResult, wav: Path) -> ASRResult:
     """Текст модели текста поверх слов `result`. Любой сбой — `result` как есть."""
     model = settings.openai_asr_text_model
-    if not model or not result.words or result.language in _API_UNSUPPORTED_LANGUAGES:
+    if not model or not result.words:
         return result
+    if result.language == "tg" and result.meta.get("fill_tried"):
+        return result  # уже переспросили запись кусками, не платим за неё снова
     if result.meta.get("filled_words"):
         return result  # текст уже от модели текста, кусками (`fill_unheard`)
     # Речь без слов распознаётся отдельно и кусками: там слова встают у своего
@@ -2021,13 +2042,19 @@ def _refine_text(result: ASRResult, wav: Path) -> ASRResult:
         audio, mime, tmp = _api_audio(wav)
         try:
             with _openai_client() as client:
-                payload = _text_request(audio, mime, language=result.language or None,
-                                        client=client)
+                # The timed pass reports one dominant language. Do not use
+                # that label to constrain the text pass on mixed recordings.
+                language = None if result.language in _REGIONAL_ASR else result.language or None
+                hint = {}
+                if result.language == "tg":
+                    hint["prompt"] = _TAJIK_PROMPT
+                payload = _text_request(audio, mime, language=language, client=client, **hint)
         finally:
             if tmp is not None:
                 tmp.unlink(missing_ok=True)
                 tmp.parent.rmdir()
         text = str(payload.get("text") or "")
+        result.meta["text_languages"] = sorted(_text_languages(payload))
         # Текст целиком — для запасного пути, если слова со звуком не сойдутся
         # (`align_text_first`).
         result.meta["text_model_text"] = text
@@ -2248,12 +2275,60 @@ def align_text_first(result: ASRResult, wav: Path, *, beat: float | None = None)
 # ------------------------------------------------------------------ публичный вход
 
 
+def _check_hesitations(
+    result: ASRResult, wav: Path, spans: Sequence[tuple[float, float]], minimum: float,
+) -> None:
+    """Проверка звука до удаления временного WAV. Не заменяет исходную расшифровку."""
+    from faster_whisper.audio import decode_audio
+
+    from src.core.video_limits import LONG_VIDEO_SECONDS
+    from src.pipeline import hesitations
+
+    if result.duration > LONG_VIDEO_SECONDS or len(result.words) < 2:
+        return
+    audio = decode_audio(str(wav), sampling_rate=ASR_SAMPLE_RATE)
+    cuts = hesitations.candidates(audio, minimum, spans)
+    if not cuts:
+        return
+    sample = hesitations.without_tones(audio, cuts)
+    if result.backend == "openai":
+        # Тот же бэкенд, один запрос без корректора. Не грузим локальную
+        # модель в API-воркер, если переспрос не удался.
+        with tempfile.TemporaryDirectory(prefix="reelbot-check-") as tmp:
+            path = Path(tmp) / "check.wav"
+            with wave.open(str(path), "wb") as out:
+                out.setparams((1, 2, ASR_SAMPLE_RATE, 0, "NONE", ""))
+                out.writeframes((sample * 32768).clip(-32768, 32767).astype("<i2").tobytes())
+            with _openai_client() as client:
+                # Смешанная речь не обязана совпадать с основным языком,
+                # а код tg Whisper API вообще отклоняет.
+                payload = _openai_request(path, "audio/wav", language=None, client=client)
+        check = _parse_openai(payload, model_name=result.model)
+        result.meta["cost_usd"] = round(result.meta.get("cost_usd", 0) + check.meta["cost_usd"], 5)
+        heard = check.words
+    else:
+        with _LOCAL_ASR_LOCK:
+            model = _local_model(result.model)
+            segments, _ = model.transcribe(
+                sample, language=result.language, word_timestamps=True,
+                beam_size=settings.whisper_beam_size, condition_on_previous_text=False,
+            )
+            raw = [(w.word, w.start, w.end, w.probability) for s in segments for w in s.words or ()]
+        heard = _finalize(raw, duration=len(sample) / ASR_SAMPLE_RATE)
+    words, verified = hesitations.verify(result.words, heard, cuts)
+    if verified:
+        result.words = words
+        result.meta["verified_fillers"] = verified
+    log.info("заминки по звуку: подтверждено %d из %d", len(verified), len(cuts))
+
+
 def transcribe(
     src: str | Path,
     *,
     language: str | None = None,
     model: str | None = None,
     backend: str | None = None,
+    check_fillers: float | None = None,
 ) -> ASRResult:
     """Видео или wav → пословный транскрипт.
 
@@ -2341,6 +2416,11 @@ def transcribe(
                         _check_pause_words(result, wav, suspects, result.meta["speech_edges"])
                     except Exception as exc:
                         log.warning("повторная проверка границ фраз пропущена: %s", exc)
+        if check_fillers is not None and speech_spans:
+            try:
+                _check_hesitations(result, wav, speech_spans, check_fillers)
+            except Exception as exc:
+                log.warning("проверка заминок пропущена: %s", type(exc).__name__)
         unheard = unheard_speech(result.words, speech_spans or ())
         result.meta["unheard_speech"] = [list(span) for span in unheard]
         if unheard:

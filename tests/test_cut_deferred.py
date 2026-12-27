@@ -238,3 +238,27 @@ def test_cut_and_crop_in_one_pass_give_the_same_clip(tmp_path, monkeypatch, size
     for a, b in zip(old_pts, new_pts):
         assert abs(a["cx"] - b["cx"]) < 0.01 and abs(a["cy"] - b["cy"]) < 0.01
     assert len(set(Centered.seen)) == 1, "растр детектора один на обоих путях"
+
+
+def test_turn_inside_a_filler_replaces_picture_only(monkeypatch, tmp_path):
+    import numpy as np
+    from src.pipeline import seams
+
+    src = clip(tmp_path)
+    edl = edl_of((0, 1.5), (2.5, 4))
+    baseline = apply_cuts(edl, src, tmp_path / "base.mp4", normalize_audio=False)
+    gap = Cut(src_in=1.5, src_out=2.5, reason="drop_filler", picture_lead=.3, bridge_start=1.8)
+    edl.cuts.insert(1, gap)
+    monkeypatch.setattr(seams, "_motion", lambda a, b: np.zeros((*a.shape, 2), np.float32))
+    result = apply_cuts(edl, src, tmp_path / "turn.mp4", normalize_audio=False)
+    proxy = apply_cuts(edl, src, tmp_path / "proxy.mp4", normalize_audio=False, defer_video=True)
+    note = load_deferred(proxy)
+    assert note.picture == [[0, 1.2], [1.8, 2.1], [2.5, 4]]
+    assert note.frames == frames_of(result) == frames_of(baseline)
+    assert audio_md5(baseline) == audio_md5(result) == audio_md5(proxy)
+    assert "concat=n=3:v=1:a=0" in note.graph()
+    assert "concat=n=2:v=0:a=1" in note.graph()
+    monkeypatch.setattr(seams, "_motion", lambda a, b: None)
+    fallback = apply_cuts(edl, src, tmp_path / "plain.mp4", normalize_audio=False, defer_video=True)
+    assert len(load_deferred(fallback).picture) == 2
+    assert audio_md5(fallback) == audio_md5(result)

@@ -318,7 +318,9 @@ async def process_video(
 
         await _notify(progress, "asr")
         t = time.perf_counter()
-        asr = await asyncio.to_thread(transcribe, src)
+        asr = await asyncio.to_thread(
+            transcribe, src, check_fillers=cfg.cut_min_filler if cut_pauses else None,
+        )
         mark("asr", t)
         if not asr.words:
             raise JobError("Речь не распознана. Возможно, в ролике только музыка или шум.", "no_speech")
@@ -367,6 +369,7 @@ async def process_video(
             stumbles=options.cut,
             cut_pauses=cut_pauses,
             speech_spans=speech_spans,
+            verified_fillers=asr.meta.get("verified_fillers", ()),
         )
         mark("direct", t)
         if cut_pauses and speech_spans is None:

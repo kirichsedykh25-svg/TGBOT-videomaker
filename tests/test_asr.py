@@ -1110,7 +1110,7 @@ def test_openai_backend_takes_text_from_gpt_transcribe(monkeypatch, tmp_path):
     assert len(requests) == 2
     form = _form(requests[1])
     assert "gpt-transcribe" in form and 'name="timestamp_granularities[]"' not in form
-    assert 'name="languages[]"\r\n\r\nru' in form
+    assert 'name="languages[]"' not in form
     assert form.count('name="keywords[]"') == 2 and "Reels" in form and "<Reels>" not in form
 
 
@@ -1907,3 +1907,56 @@ def test_transcribe_falls_back_to_the_text_when_the_words_do_not_fit(monkeypatch
     got = asr.transcribe(wav, language="ru", backend="openai")
     assert seen == [0.4] and got.meta["aligned_words"] == len(got.words)
     assert "trimmed_words" not in got.meta, "эвристики Whisper поверх выравнивания не нужны"
+
+
+def test_api_checks_all_acoustic_fillers_in_one_request(monkeypatch, tmp_path):
+    from src.pipeline import asr, hesitations
+    from src.core.edl import Word
+
+    payload = _api_payload("russian", [_api_seg("Один два три", 0, 3)],
+                           [("Один", 0, .9), ("два", 1, 1.9), ("три", 2, 2.8)], duration=3)
+    requests = _fake_api(monkeypatch, [(200, payload)])
+    wav = _wav(tmp_path / "source.wav", [(0, 5)], duration=5)
+    source = asr.ASRResult(
+        words=[Word(idx=i, text=w, start=2*i, end=2*i+.9)
+               for i, w in enumerate(("Один", "два", "три"))],
+        language="ru", backend="openai", model="whisper-1", duration=5,
+    )
+    cuts = [(1, 2), (3, 4)]
+    monkeypatch.setattr(hesitations, "candidates", lambda *args: cuts)
+    asr._check_hesitations(source, wav, [(0, 5)], .35)
+    assert len(requests) == 1
+    assert source.meta["verified_fillers"] == cuts
+    assert source.meta["cost_usd"] > 0
+
+
+def test_tajik_mistaken_for_persian_is_requested_in_cyrillic(monkeypatch, tmp_path):
+    asr, wav, result = _fill_setup(monkeypatch, tmp_path)
+    result.language = "tg"
+    asked = []
+
+    def fake_text(audio, mime, *, language, client, prompt=None):
+        asked.append((language, prompt))
+        return {"text": "Салом ба ҳамаи дӯстони тоҷик." if prompt else "سلام به همه دوستان تاجیک",
+                "languages": [{"code": "fa"}]}
+
+    monkeypatch.setattr(asr, "_text_request", fake_text)
+    assert asr.fill_unheard(result, wav) == 5
+    assert _texts(result.words)[:5] == ["Салом", "ба", "ҳамаи", "дӯстони", "тоҷик."]
+    assert asked == [(None, None), (None, asr._TAJIK_PROMPT)]
+    assert all(w.start < w.end for w in result.words)
+
+
+def test_ukrainian_is_not_replaced_by_a_forced_russian_pass(monkeypatch, tmp_path):
+    from src.pipeline import asr
+
+    uk = _api_payload("ukrainian", [_api_seg("Привіт усім.", 0, 1)],
+                      [("Привіт", 0, .45), ("усім", .5, .9)])
+    calls = _fake_api(monkeypatch, [(200, uk),
+                      (200, {"text": "Привіт усім!", "languages": [{"code": "uk"}]})],
+                      text_model="gpt-transcribe")
+    result = asr._transcribe_openai(_wav(tmp_path / "uk.wav", [(0, 1)]),
+                                    language="ru", model_name="small")
+    assert [w.text for w in result.words] == ["Привіт", "усім!"]
+    assert result.language == "uk" and result.meta["text_languages"] == ["uk"]
+    assert len(calls) == 2 and 'name="languages[]"' not in _form(calls[1])
