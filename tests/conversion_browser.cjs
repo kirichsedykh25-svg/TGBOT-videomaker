@@ -4,7 +4,7 @@ const {chromium}=require("playwright"),fs=require("fs"),path=require("path"),ass
 const root=path.join(__dirname,"../src/webapp/static");
 const boot=JSON.parse(fs.readFileSync(process.env.CLIPLY_CONVERSION_BOOT,"utf8"));
 const id="11111111-1111-4111-8111-111111111111", link="https://payment.wata.pro/pay-form/mock";
-let submitted;
+let submitted, reel;
 let owner=42,created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[];
 function status() {
  const now=new Date(),expires=new Date(+now+(mode==="live"?3600000:-1000));
@@ -44,7 +44,7 @@ function status() {
     }
     if(p==="/api/bootstrap" && r.request().headers().authorization === "tma invalid") return json({error:"unauthorized"},401);
     if(p==="/api/bootstrap")return json({...boot,user:{...boot.user,id:owner,balance:23,videos_done:0,lang:"ru",clean_export_unlocked:mode==="paid"&&owner===42}});
-    if(p==="/api/jobs")return json({jobs:[],balance:23,clean_export_unlocked:mode==="paid"&&owner===42});
+    if(p==="/api/jobs")return json({jobs:reel&&owner===42?[reel]:[],balance:23,clean_export_unlocked:mode==="paid"&&owner===42});
     if(p==="/api/wata/orders"&&m==="POST"){
       created++;
       if(conflict)return json({error:"Уже открыта оплата",code:"pay.starter_pending"},409);
@@ -53,7 +53,12 @@ function status() {
     if(p==="/api/wata/orders/"+id)return owner===42?json(status()):json({error:"Not found"},404);
     if(p==="/api/invoice"){invoice++;return json({code:"pay.starter_pending",error:"Уже открыта оплата"},409);}
     if(p==="/api/uploads"&&m==="POST"){uploads++;return json({upload_id:"synthetic-upload",chunk_bytes:1048576,received:r.request().postDataJSON().size});}
-    if(p==="/api/uploads/synthetic-upload/finish"&&m==="POST"){finishes++;submitted=r.request().postDataJSON();return json({job:{id:"stub",status:"queued",progress:0}});}
+    if(p==="/api/uploads/synthetic-upload/finish"&&m==="POST"){
+      finishes++;
+      submitted=r.request().postDataJSON();
+      reel={id:"stub",status:"queued",progress:0};
+      return json({job:reel});
+    }
     if(p.startsWith("/api/"))return json({});
     return r.fulfill({status:404,body:""});
   });
@@ -94,6 +99,10 @@ function status() {
   assert(await page.locator("#top-dropzone").isHidden());
   assert(await page.locator("#split-hint").isHidden());
   assert.equal(await page.locator("#file-input").evaluate(input=>input.multiple),true);
+  await page.locator('.tabbar [data-nav="videos"]').click();
+  await page.getByRole("radio",{name:"Обложки"}).click();
+  await page.locator('.tabbar [data-nav="studio"]').click();
+  await page.locator(".studio-hero").click();
   await page.locator("#file-input").setInputFiles(process.env.CLIPLY_CONVERSION_VIDEO);
   await page.locator("#next:not(.is-idle)").waitFor();
   await page.getByRole("radio",{name:/Два видео/}).check();
@@ -143,7 +152,9 @@ function status() {
   }
   await page.setViewportSize({width:390,height:844});
   await page.locator("#cta").click();
-  await page.waitForFunction(()=>!document.querySelector('[data-step="1"]').hidden);
+  await page.locator('[data-screen="videos"] .job-row--queued').waitFor();
+  assert.equal(await page.getByRole("radio",{name:"Ролики"}).getAttribute("aria-checked"),"true");
+  assert(await page.locator('[data-screen="edit"]').isHidden());
   assert.equal(await page.locator("#preview-source video").count(), 0);
   assert.equal(await page.locator("html.is-design").count(), 0);
   assert.equal(uploads,1);assert.equal(finishes,1);
@@ -153,6 +164,8 @@ function status() {
   assert.equal(submitted.options.music,false);
   assert.equal(submitted.options.cut,true);
   assert.equal(await cutChoice.textContent(),"Без нарезки");
+  reel={...reel,status:"done",progress:1};
+  await page.locator('[data-screen="videos"] .job-row--done').waitFor();
   await page.goto("https://fixture.invalid/?screen=balance");
   await page.locator("#pay:visible").waitFor();
   await page.locator("#pay").click();

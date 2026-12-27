@@ -2136,8 +2136,9 @@ async function onCta() {
     setStep(1);
     state.jobs = [job, ...state.jobs.filter((j) => j.id !== job.id)];
     state.jobsLoaded = true;
+    state.jobsFilter = "reels";
     renderActivity();
-    void loadJobs();
+    go("videos", { replace: true });
     const accepted = tr("toast.queued");
     toast(res.music_dropped ? accepted + " " + tr("music.dropped") : accepted);
   } catch (e) {
