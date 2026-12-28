@@ -1881,3 +1881,36 @@ video.player { min-height: 120px; }
   html.is-sub .topbar__title { gap: 4px; }
   html.is-sub .topbar__step { font-size: 11px; }
 }
+
+/* Optional first-run guide: transparent, click-through target ring and compact
+   anchored card. Sheets/checkout and Telegram blocker always stay above it. */
+.guide { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.guide__ring {
+  position: fixed; border: 2px solid #35c858; border-radius: 13px;
+  box-shadow: 0 0 0 4px rgb(52 199 89 / 18%), 0 0 15px rgb(52 199 89 / 14%);
+}
+.guide__card {
+  pointer-events: auto; position: fixed; width: min(306px, calc(100vw - 24px));
+  border-radius: 19px; border: 1px solid var(--line); padding: 14px;
+  background: var(--card); color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 27%), 0 2px 6px rgb(0 0 0 / 13%);
+}
+.guide__card::before {
+  content: ""; position: absolute; width: 12px; height: 12px;
+  background: var(--card); border: solid var(--line); border-width: 1px 0 0 1px;
+  pointer-events: none; transform: rotate(45deg);
+}
+.guide__card[data-arrow="top"]::before { top: -7px; left: calc(var(--guide-arrow) - 6px); }
+.guide__card[data-arrow="bottom"]::before { bottom: -7px; left: calc(var(--guide-arrow) - 6px); transform: rotate(225deg); }
+.guide__card[data-arrow="left"]::before { left: -7px; top: calc(var(--guide-arrow) - 6px); transform: rotate(-45deg); }
+.guide__card[data-arrow="right"]::before { right: -7px; top: calc(var(--guide-arrow) - 6px); transform: rotate(135deg); }
+.guide__head, .guide__actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guide__badge { color: var(--ok); font-size: 11px; font-weight: 750; letter-spacing: .025em; }
+.guide__skip, .guide__back { color: var(--muted); font-size: 13px; font-weight: 600; min-height: 32px; }
+.guide__skip { padding: 3px 4px; }
+.guide__card h3 { font-size: 17px; line-height: 1.18; letter-spacing: -.025em; margin: 3px 0 5px; }
+.guide__card p { font-size: 13px; line-height: 1.38; color: var(--muted); }
+.guide__actions { justify-content: flex-end; margin-top: 11px; }
+.guide__back { padding: 5px 12px; }
+.guide__next { min-height: 40px; min-width: 92px; border-radius: 12px; padding: 8px 18px; text-align: center; background: #238a3c; color: white; font-weight: 700; font-size: 14px; }
+.guide__next:active { background: #1c7431; }
