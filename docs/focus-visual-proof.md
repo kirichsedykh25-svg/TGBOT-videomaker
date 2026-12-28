@@ -39,3 +39,10 @@ render path before production promotion. No environment restriction was bypassed
 Tests include exact speech/qualifiers, no extra visual LLM call, opt-in and
 existing default, group and close-up fallback, caption-seat restoration,
 face-union fit, no live numeric-caption duplication, and RU/EN fact fitting.
+
+The PR-only workflow `focus-render-smoke.yml` is a narrowly scoped real-encoder
+gate. It creates a synthetic color clip with a known synthetic track, then runs the
+existing browser renderer for Focus, Focus with no track (safe fallback), and the
+Spotlight default. It checks H.264 metadata/frame counts and actual decoded
+pixels from the fact-card rectangle. It does not publish an image, deploy, read
+secrets, use a user's media, or call paid providers.
