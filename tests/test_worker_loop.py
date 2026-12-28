@@ -1058,3 +1058,108 @@ async def test_the_master_is_kept_whole_and_the_chat_gets_a_copy_next_to_it(tmp_
     monkeypatch.setattr(fit, "for_chat", small_enough)
     assert await tasks.upload_result(master, "results/y/result.mp4") == ("results/y/result.mp4",)
     assert list(uploaded) == ["results/y/result.mp4"]
+
+
+async def test_independent_dressing_calls_overlap_but_visuals_and_audio_wait(harness, monkeypatch):
+    """Same model calls and final EDL, without waiting on three independent requests."""
+    from src.core.options import JobOptions
+    from src.core.overlay_models import Visuals
+    from src.pipeline.job import process_video
+    from src.pipeline.music import Track
+
+    src, work, _ = harness
+    started, finished = set(), set()
+    all_started = asyncio.Event()
+    calls = []
+
+    async def delayed(name):
+        calls.append(name)
+        started.add(name)
+        if len(started) == 3:
+            all_started.set()
+        # A sequential implementation cannot open this gate.
+        await asyncio.wait_for(all_started.wait(), timeout=2)
+        await asyncio.sleep(.08)
+        finished.add(name)
+
+    async def metadata(*a, **k):
+        await delayed("metadata")
+        return {"title": "Сохранённый заголовок"}
+
+    async def music(*a, **k):
+        await delayed("music")
+        return Track(key="calm-01", file="calm-01.m4a", mood="спокойный", license="cc0")
+
+    async def broll(edl, *a, **k):
+        await delayed("broll")
+        edl.captions = []
+        edl.source_captions = True
+        return 2
+
+    async def visuals(edl, *a, **k):
+        assert finished == {"metadata", "music", "broll"}
+        assert edl.title == "Сохранённый заголовок"
+        assert edl.music is not None and edl.music.track == "calm-01.m4a"
+        assert edl.source_captions and not edl.captions
+        calls.append("visuals")
+        return Visuals()
+
+    def audio(edl, *a, **k):
+        assert calls[-1] == "visuals"
+        assert edl.music is not None and edl.music.track == "calm-01.m4a"
+        calls.append("audio")
+
+    monkeypatch.setattr("src.pipeline.job.make_metadata", metadata)
+    monkeypatch.setattr("src.pipeline.job.pick_music", music)
+    monkeypatch.setattr("src.pipeline.job.broll_mod.plan_and_fetch", broll)
+    monkeypatch.setattr("src.pipeline.job.plan_visuals", visuals)
+    monkeypatch.setattr("src.pipeline.job.build_audio", audio)
+    monkeypatch.setattr("src.pipeline.job._measure_behind", lambda *a, **k: None)
+    cfg = Settings(_env_file=None, asr_fix_by_audio=False, broll_enabled=True,
+                   visuals_enabled=True, audio_post_enabled=True)
+    res = await process_video(src, work, preset="pulse", cfg=cfg,
+                              llm=ReadyLLM(), options=JobOptions(music=True))
+
+    assert sorted(calls) == ["audio", "broll", "metadata", "music", "visuals"]
+    assert res.metadata == {"title": "Сохранённый заголовок"}
+    assert res.broll_used == 2
+    assert res.edl.source_captions
+    assert all(res.timings[key] >= 0.08 for key in ("metadata", "music", "broll"))
+
+
+async def test_failed_cut_cancels_every_parallel_request_before_return(harness, monkeypatch):
+    from src.core.options import JobOptions
+    from src.pipeline.job import process_video
+
+    src, work, _ = harness
+    started, cancelled = set(), set()
+    ready = threading.Event()
+
+    def request(name):
+        async def task(*a, **k):
+            started.add(name)
+            if len(started) == 3:
+                ready.set()
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                cancelled.add(name)
+                raise
+        return task
+
+    def broken_cut(*a, **k):
+        assert ready.wait(2)
+        raise RuntimeError("cut failed")
+
+    monkeypatch.setattr("src.pipeline.job.make_metadata", request("metadata"))
+    monkeypatch.setattr("src.pipeline.job.pick_music", request("music"))
+    monkeypatch.setattr("src.pipeline.job.broll_mod.plan_and_fetch", request("broll"))
+    monkeypatch.setattr("src.pipeline.job.apply_cuts", broken_cut)
+    cfg = Settings(_env_file=None, asr_fix_by_audio=False, broll_enabled=True,
+                   visuals_enabled=True, audio_post_enabled=True)
+
+    with pytest.raises(RuntimeError, match="cut failed"):
+        await process_video(src, work, preset="pulse", cfg=cfg,
+                            llm=ReadyLLM(), options=JobOptions(music=True))
+
+    assert started == cancelled == {"metadata", "music", "broll"}
