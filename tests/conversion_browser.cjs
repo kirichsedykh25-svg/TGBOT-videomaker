@@ -283,6 +283,25 @@ function status() {
   await page.locator('.tabbar [data-nav="profile"]').click();
   assert(await page.getByRole("button", {name:"Пополнить баланс"}).isVisible());
   assert(!/ADMIN_IDS|монтаж без списаний/.test(await page.locator('[data-screen="profile"]').innerText()));
+  assert.match(await page.locator(".profile-token-balance").innerText(), /1\s000\s+токенов/);
+  // Pricing is discoverable independently of the live token count on all screen sizes.
+  for (const width of [320, 390, 1366]) for (const language of ["ru", "en"]) {
+    lang = language;
+    await page.setViewportSize({width, height: 844});
+    await page.goto("https://fixture.invalid/?screen=home");
+    const wallet = page.locator(".topbar-wallet");
+    const tariff = wallet.locator(".tariff-pill");
+    await tariff.waitFor();
+    assert.equal(await tariff.textContent(), language === "ru" ? "Тарифы" : "Pricing");
+    assert.equal((await wallet.locator("[data-balance-count]").textContent()).replace(/[\s,]/g, ""), "1000");
+    assert(await wallet.evaluate(w => {
+      const r = w.getBoundingClientRect(), left = w.querySelector(".token-balance").getBoundingClientRect();
+      const right = w.querySelector(".tariff-pill").getBoundingClientRect(), bar = w.closest(".topbar").getBoundingClientRect();
+      return r.left >= bar.left && r.right <= bar.right + 1 && left.right <= right.left;
+    }));
+    await tariff.click();
+    await page.locator('[data-screen="tariffs"]:visible').waitFor();
+  }
   assert.deepEqual(errors,[]);
   console.log("PASS: upload, old tariffs at 320px, fresh WATA checkout without resume, Stars cancellation/failure/confirmation, clean reel in RU and EN; no real network");
  } finally {await browser.close();}
