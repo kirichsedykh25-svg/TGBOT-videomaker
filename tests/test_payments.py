@@ -75,15 +75,14 @@ def test_packages_come_from_a_json_list():
 
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
-async def test_confirmed_stars_payment_points_to_reels_only_once(db, monkeypatch, lang):
+async def test_confirmed_stars_payment_is_credited_once(db, lang):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from src.bot import keyboards
     from src.bot.handlers import payments
+    from src.core.i18n import t, tokens_text
     from src.db import repo
 
-    monkeypatch.setattr(keyboards, "_webapp_url", "https://test.invalid")
     message = SimpleNamespace(
         from_user=SimpleNamespace(id=42, username=None, first_name=None, language_code=lang),
         successful_payment=SimpleNamespace(invoice_payload="tokens:23", total_amount=136,
@@ -94,7 +93,5 @@ async def test_confirmed_stars_payment_points_to_reels_only_once(db, monkeypatch
     await payments.on_paid(message)
 
     assert await repo.clean_export_unlocked(42)
-    message.answer.assert_awaited_once()
-    assert message.answer.await_args.args[0] == payments.payment_confirmation(lang, 23, 23)
-    [[button]] = message.answer.await_args.kwargs["reply_markup"].inline_keyboard
-    assert button.web_app.url == "https://test.invalid/?screen=videos"
+    tokens = tokens_text(23, lang)
+    message.answer.assert_awaited_once_with(t("pay.credited", lang, tokens=tokens, balance=tokens))

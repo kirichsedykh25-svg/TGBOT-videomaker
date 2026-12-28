@@ -295,7 +295,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Finished reels and editing status",
     },
     "btn.open_reels": {"ru": "Открыть мои ролики", "en": "Open My reels"},
-    "btn.view_packages": {"ru": "Выбрать пакет", "en": "Choose a pack"},
     "menu.balance": {
         "ru": "Баланс: {balance}\nХватит на {enough}",
         "en": "Balance: {balance}\nEnough for {enough}",
@@ -542,8 +541,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "video.long_requirements": {"ru": "Длиннее 3 мин.: до 120 МиБ суммарно, 1080p/30 к/с. Результат — до 720p/30 к/с. Файлы побольше загрузите в приложении.", "en": "Over 3 min: up to 120 MiB total, 1080p/30 fps. Output: up to 720p/30 fps. Upload larger files in the app."},
     "video.too_long": {"ru": "Видео длиннее {max_m} мин. Пришлите кусок покороче.", "en": "The video is longer than {max_m} min. Send a shorter clip."},
     "video.no_balance": {
-        "ru": "На этот монтаж нужно {cost}. Выберите пакет, а после зачисления пришлите видео снова.",
-        "en": "This edit costs {cost}. Choose a pack, then resend the video once the tokens are added.",
+        "ru": "Не хватает токенов. Монтаж стоит {cost}.",
+        "en": "Not enough tokens. This edit costs {cost}.",
     },
     "video.accepted": {"ru": "Видео в очереди. Можно закрыть чат: я пришлю готовый ролик сюда.", "en": "Video queued. You can close the chat; I'll send the reel here when it's ready."},
     "video.status_delayed": {"ru": "Монтаж занимает больше времени. Проверьте статус в «Моих роликах». Не загружайте то же видео повторно, пока оно в работе.", "en": "This edit is taking longer. Check My reels and don't upload the same video again while it's in progress."},
@@ -696,26 +695,23 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # ------------------------------------------------------------ оплата
     "pay.bad_payload": {"ru": "Счёт не распознан. Откройте приложение и выберите пакет заново.", "en": "Invoice not recognised. Open the app and pick a package again."},
-    "pay.stars_only": {"ru": "Этот счёт можно оплатить только звёздами. Другие доступные способы — в «Тарифах».", "en": "This invoice requires Telegram Stars. See Pricing for other available methods."},
+    "pay.stars_only": {"ru": "Оплата принимается только звёздами.", "en": "Only Telegram Stars are accepted."},
     "pay.starter_used": {"ru": "Стартовый пакет доступен только до первой подтверждённой покупки.", "en": "The starter pack is only available before your first confirmed purchase."},
-    "pay.starter_pending": {"ru": "Завершите начатую оплату или дождитесь, пока ссылка истечёт.", "en": "Finish your open checkout or wait for the link to expire."},
+    "pay.starter_pending": {"ru": "Для стартового пакета уже есть открытый счёт.", "en": "A starter pack invoice is already open."},
     "pay.price_changed": {"ru": "Цена изменилась. Откройте приложение и выберите пакет заново.", "en": "The price has changed. Open the app and pick a package again."},
     "pay.unrecognized": {"ru": "Оплата прошла, но пакет не распознан. Напишите в поддержку для зачисления.", "en": "Payment went through but the package wasn't recognized. Contact support to get it credited."},
-    "pay.credited": {
-        "ru": "Оплата подтверждена. Зачислено: {tokens}. Баланс: {balance}.\n\nВ «Моих роликах» можно скачать сохранённые ролики без водяного знака.",
-        "en": "Payment confirmed. Added {tokens}. Balance: {balance}.\n\nGo to My reels to download saved reels without a watermark.",
-    },
+    "pay.credited": {"ru": "Зачислено: {tokens}. На балансе: {balance}.", "en": "Added {tokens}. Balance: {balance}."},
     "pay.invoice_title": {"ru": "{tokens}", "en": "{tokens}"},
     "pay.invoice_description": {
-        "ru": "Токены для монтажа. Первая покупка пакета также открывает скачивание сохранённых роликов без водяного знака.",
-        "en": "Tokens for editing. Your first pack purchase also unlocks watermark-free downloads of saved reels.",
+        "ru": "Монтаж вертикальных роликов: субтитры, нарезка пауз, кадр 9:16.",
+        "en": "Vertical reel editing: captions, pause cutting, 9:16 framing.",
     },
     "pay.invoice_label": {"ru": "{tokens}", "en": "{tokens}"},
 
     # ------------------------------------------------------------ приложение (ответы API)
-    "btn.unlock_original": {"ru": "Версия без водяного знака", "en": "Watermark-free version"},
-    "video.trial_caption": {"ru": "Превью с водяным знаком. Первая покупка пакета откроет скачивание без знака, а токены пакета останутся на балансе.",
-                            "en": "Watermarked preview. Your first pack purchase unlocks watermark-free downloads. The pack's tokens stay in your balance."},
+    "btn.unlock_original": {"ru": "Открыть оригинал", "en": "Unlock original"},
+    "video.trial_caption": {"ru": "Превью с водяным знаком. Первое пополнение откроет этот ролик в полном качестве и без знака.\nСтартовый пакет: 23 токена за 136 ⭐ или 199 ₽ через СБП (если доступно).",
+                            "en": "Watermarked preview. Your first top-up unlocks this reel in full quality without the watermark.\nStarter pack: 23 tokens for 136 ⭐ or 199 ₽ via SBP where available."},
     "api.trial_unavailable": {"ru": "Пробная версия пока недоступна. Попробуйте открыть ролик ещё раз.",
                               "en": "The trial preview is not available yet. Please open the video again."},
     "api.empty_file": {"ru": "Пустой файл.", "en": "The file is empty."},

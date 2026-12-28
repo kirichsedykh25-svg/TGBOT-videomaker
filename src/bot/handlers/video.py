@@ -239,7 +239,7 @@ async def on_video(message: Message, bot: Bot) -> None:
         await rejected("video.no_balance")
         await message.answer(
             t("video.no_balance", lang, cost=tokens_text(settings.tokens_per_video, lang)),
-            reply_markup=app_keyboard("balance", lang, "btn.view_packages"),
+            reply_markup=app_keyboard("balance", lang),
         )
         return
 
@@ -485,8 +485,7 @@ async def _send_video(
     ролик говорит об этом в подписи: полное качество — в приложении.
     """
     if trial:
-        details = caption if caption is not None else _caption(job, lang)
-        caption = t("video.trial_caption", lang) + "\n\n" + details
+        caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t("video.trial_caption", lang)
     fitted = await fit.for_chat(dst, fit.send_limit_bytes(settings))
     if squeezed or fitted != dst:
         caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t(

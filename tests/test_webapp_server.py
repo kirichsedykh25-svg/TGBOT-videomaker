@@ -1197,7 +1197,6 @@ async def test_the_background_poll_credits_and_tells_the_user(paying, monkeypatc
     from datetime import datetime, timedelta, timezone
     from types import SimpleNamespace
 
-    from src.bot import keyboards
     from src.db import repo
     from src.payments import orders
     from src.payments.orders import Settled
@@ -1207,10 +1206,8 @@ async def test_the_background_poll_credits_and_tells_the_user(paying, monkeypatc
     app = c.server.app
     sent = []
 
-    monkeypatch.setattr(keyboards, "_webapp_url", "https://test.invalid")
-
-    async def send_message(chat_id, text, *, reply_markup):
-        sent.append((chat_id, text, reply_markup))
+    async def send_message(chat_id, text):
+        sent.append((chat_id, text))
 
     app[mod.BOT_KEY].send_message = send_message
     now = datetime.now(timezone.utc)
@@ -1234,7 +1231,6 @@ async def test_the_background_poll_credits_and_tells_the_user(paying, monkeypatc
     monkeypatch.setattr(orders, "settle", settle)
     assert await mod.wata_poll_once(app) == 1
     assert len(sent) == 1 and sent[0][0] == 42 and "240" in sent[0][1]
-    assert sent[0][2].inline_keyboard[0][0].web_app.url == "https://test.invalid/?screen=videos"
     assert [oid for oid, _ in seen] == ["o0", "o1", "o2"]
     assert all(t == ["tx"] for _, t in seen)
     # Один запрос — с самого старого заказа, с запасом на расхождение часов.

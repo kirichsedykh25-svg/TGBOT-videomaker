@@ -30,7 +30,7 @@ function status() {
       ready:no,expand:no,disableVerticalSwipes:no,enableClosingConfirmation:no,disableClosingConfirmation:no,
       setHeaderColor:no,setBackgroundColor:no,setBottomBarColor:no,onEvent:no,BackButton:{onClick:no,show:no,hide:no},
       HapticFeedback:{impactOccurred:no,notificationOccurred:no,selectionChanged:no},colorScheme:"light",
-      isVersionAtLeast:()=>true,openLink:u=>window.fixtureOpen(u),openInvoice:(_,callback)=>{window.invoiceResult=callback},showPopup:no}};
+      isVersionAtLeast:()=>true,openLink:u=>{window.lastOpened=u;window.fixtureOpen(u)},openInvoice:(_,callback)=>{window.invoiceResult=callback},showPopup:details=>{window.payPopup=details}}};
   });
   await page.route("**/*",async r=>{
     const u=new URL(r.request().url()),p=u.pathname,m=r.request().method();
@@ -176,43 +176,27 @@ function status() {
   await page.goto("https://fixture.invalid/?screen=balance");
   await page.locator("#pay:visible").waitFor();
   await page.locator("#pay").click();
-  await page.waitForFunction(()=>!document.querySelector("#wata-resume-button").hidden);
-  await page.waitForFunction(()=>document.querySelector("#pay").hidden);
+  await page.waitForFunction(url=>window.lastOpened === url,link);
+  assert.deepEqual(opened,[link]);
   assert.equal(created,1);
-  await page.locator("#wata-resume-button").click();
-  await page.waitForTimeout(100);
-  assert.deepEqual(opened,[link,link]);assert.equal(created,1);assert.equal(invoice,0);
-  mode="declined";
-  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent === tr("pay.resume_declined"));
-  assert(await page.locator("#wata-resume-button").isVisible());
-  mode="live";
-  // Switching payment-method radio in the same checkout cannot produce an invoice.
-  await page.locator("#pay-methods button").last().click();
-  assert.equal(await page.locator("#pay").isHidden(),true);
-  assert.equal(invoice,0);
-  await page.reload();
-  await page.locator("#wata-resume:visible").waitFor();
-  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent === tr("pay.resume_wait"));
-  assert.equal(await page.locator("#wata-resume-button").isHidden(),true);
-  assert.equal(await page.locator("#pay").isHidden(),true);
-  const keys=await page.evaluate(()=>Object.entries(sessionStorage));
-  assert(keys.some(([k,v])=>k==="cliply-wata-order:42"&&v.includes("11111111")));
-  assert(!JSON.stringify(keys).includes("payment.wata.pro"));
-  mode="expired";await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent === tr("pay.resume_expired"));
-  assert.equal(await page.locator("#wata-resume-button").isHidden(),true);
-  mode="final";await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-  await page.locator("#pay:visible").waitFor();
-  assert.equal(created,1);assert.equal(invoice,0);
-  // Owner switch does not surface another owner's remembered state, and an
-  // unknown live server checkout remains server-blocked without a fake link.
+  assert(await page.locator("#pay").isVisible());
+  assert.equal(await page.locator("#wata-resume").count(),0);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem("cliply-wata-order:42")),null);
+
+  // An ID left by an old app version never restores or opens a checkout.
   await page.evaluate(()=>sessionStorage.setItem("cliply-wata-order:42","11111111-1111-4111-8111-111111111111"));
-  owner=43;mode="live";conflict=true;await page.reload();
+  await page.reload();
   await page.locator("#pay:visible").waitFor();
-  assert.equal(await page.locator("#wata-resume").isHidden(),true);
-  await page.locator("#pay").click(); await page.waitForTimeout(150);
-  assert.equal(created,2); assert.equal(opened.length,2); assert.equal(invoice,0);
+  assert.equal(await page.evaluate(()=>window.lastOpened),undefined);
+  await page.getByRole("radio",{name:/Telegram Stars/}).click();
+  assert(await page.locator("#pay").isVisible());
+  assert.equal(invoice,0);
+  await page.locator("#pay-methods").getByRole("radio",{name:/СБП/}).click();
+  conflict=true;
+  await page.locator("#pay").click();
+  await page.waitForFunction(()=>window.payPopup?.message === "Уже открыта оплата");
+  assert.equal(created,2);
+  assert.deepEqual(opened,[link]);
 
   // A reel from a Telegram message, first payment (not merely a client callback),
   // and reopening the exact reel with a clean media URL.
@@ -220,45 +204,42 @@ function status() {
   reel={id:"stub",title:"Fixture reel",kind:"video",status:"done",video_url:"stub"};
   await page.setViewportSize({width:320,height:568});
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
-  await page.getByRole("dialog",{name:"Watermarked preview"}).waitFor();
+  await page.getByRole("dialog",{name:"Your reel is ready"}).waitFor();
   assert(await page.getByRole("button",{name:"Download with watermark"}).isVisible());
   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute("aria-label")),"Close");
   await page.keyboard.press("Shift+Tab");
   assert.equal(await page.evaluate(()=>document.activeElement.textContent),"Download with watermark");
-  await page.getByRole("button",{name:/Choose a pack/}).click();
+  await page.getByRole("button",{name:/Unlock original for/}).click();
   await page.locator("#pay:not([hidden])").waitFor();
-  assert.equal(await page.locator("#pay-back").innerText(),"Back to reel");
   assert(await page.locator('[data-screen="tariffs"]').evaluate(el => {
     const y = (selector) => el.querySelector(selector).getBoundingClientRect().top;
     return y(".balance-box") < y("#packages") && y("#packages") < y("#pay-methods")
       && y("#pay-methods") < y("#pay");
   }));
-  const regularPrice=page.locator('[data-checkout-option="pack-240"] .package__price');
+  const regularPrice=page.getByRole('radio',{name:/240 tokens/}).locator('.package__price');
   assert.match(await regularPrice.innerText(), /879 ⭐/);
   assert.match(await regularPrice.innerText(), /1\s290 ₽/);
   const method=page.getByRole("radiogroup",{name:"Payment method"});
-  await method.locator('[aria-checked="true"]').focus();
-  await page.keyboard.press("ArrowDown");
+  await method.getByRole("radio",{name:/Telegram Stars/}).click();
   assert.match(await method.locator('[aria-checked="true"]').innerText(), /Stars/);
   assert.match(await page.locator('#packages [aria-checked="true"] .package__price').innerText(),/136 ⭐/);
   await page.locator("#pay").click();
   await page.waitForFunction(()=>typeof window.invoiceResult === "function");
-  assert(await page.locator("#pay").isDisabled());
   await page.evaluate(()=>window.invoiceResult("cancelled"));
-  await page.waitForFunction(()=>document.querySelector("#pay-status").textContent.includes("cancelled"));
+  assert(await page.locator("#pay").isVisible());
   await page.evaluate(()=>{window.invoiceResult=null});
   await page.locator("#pay").click();
   await page.waitForFunction(()=>typeof window.invoiceResult === "function");
   await page.evaluate(()=>window.invoiceResult("failed"));
-  await page.waitForFunction(()=>document.querySelector("#pay-status").textContent.includes("unconfirmed"));
+  await page.waitForFunction(()=>window.payPopup?.title === tr("pay.failed"));
   await page.evaluate(()=>{window.invoiceResult=null});
   await page.locator("#pay").click();
   await page.waitForFunction(()=>typeof window.invoiceResult === "function");
-  await page.evaluate(()=>window.invoiceResult("paid"));
-  await page.waitForFunction(()=>document.querySelector("#pay-status").textContent.includes("Waiting"));
+  await page.evaluate(()=>{ void window.invoiceResult("paid"); });
+  await page.waitForFunction(()=>document.querySelector("#toast").textContent === tr("pay.crediting"));
   assert(await page.locator('[data-screen="tariffs"]').isVisible());
   mode="paid";
-  await page.getByRole("button",{name:"Download without watermark"}).waitFor();
+  await page.getByRole("button",{name:"Download original"}).waitFor();
   assert.match(await page.locator("#sheet video").getAttribute("src"), /v=clean/);
   assert(!/\bnull\b/.test(await page.locator("#sheet-body").innerText()));
   assert.equal(invoice,3);
@@ -266,11 +247,11 @@ function status() {
   // Open an old trial message after payment. It should go to the clean reel,
   // not the offer or the source video. A missing/purged reel must not sell it.
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
-  await page.getByRole("button",{name:"Download without watermark"}).click();
+  await page.getByRole("button",{name:"Download original"}).click();
   assert.match(opened.at(-1), /v=clean&dl=1/);
   reel={...reel,purged:true};
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
-  await page.getByText("This reel is no longer available. Check Results for other reels.").waitFor();
+  await page.locator(".job-row--done").waitFor();
   assert(await page.getByRole("dialog").isHidden());
 
   // Russian checkout: the browser launch alone doesn't unlock anything;
@@ -279,15 +260,15 @@ function status() {
   await page.evaluate(() => sessionStorage.removeItem("cliply-wata-order:42"));
   await page.setViewportSize({width:390,height:844});
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
-  await page.getByRole("button",{name:/Выбрать пакет · от 199 ₽/}).click();
+  await page.getByRole("button",{name:/Открыть оригинал за 199 ₽/}).click();
   const buyInBrowser=page.getByRole("button",{name:/Оплатить 199 ₽/});
   await buyInBrowser.click();
-  await page.getByRole("button",{name:"Вернуться к оплате"}).waitFor();
+  await page.waitForFunction(url=>window.lastOpened === url,link);
   assert(await page.locator('[data-screen="tariffs"]').isVisible());
   assert.equal(created,3);
   mode="paid";
   await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-  await page.getByRole("button",{name:"Скачать без водяного знака"}).waitFor();
+  await page.getByRole("button",{name:"Скачать оригинал"}).waitFor();
   assert.match(await page.locator("#sheet video").getAttribute("src"), /v=clean/);
 
   // Administrator: exactly the same token vocabulary, balance and top-up link.
@@ -300,6 +281,6 @@ function status() {
   assert(await page.getByRole("button", {name:"Пополнить баланс"}).isVisible());
   assert(!/ADMIN_IDS|монтаж без списаний/.test(await page.locator('[data-screen="profile"]').innerText()));
   assert.deepEqual(errors,[]);
-  console.log("PASS: upload, keyboard checkout at 320px, WATA decline/resume/confirmation, Stars cancellation/failure/delay, exact clean reel in RU and EN; no real network");
+  console.log("PASS: upload, old tariffs at 320px, fresh WATA checkout without resume, Stars cancellation/failure/confirmation, clean reel in RU and EN; no real network");
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

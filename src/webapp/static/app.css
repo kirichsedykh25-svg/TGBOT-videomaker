@@ -1820,18 +1820,9 @@ video.player { min-height: 120px; }
 /* Trial conversion: one compact native-style sheet, real preview and a clear free alternative. */
 .trial-offer { display: grid; gap: 14px; padding: 2px 0 6px; }
 .trial-offer__player { max-height: 35vh; width: 100%; aspect-ratio: auto; }
-@media (max-height: 600px) { .trial-offer__player { max-height: 28vh; } }
 .trial-offer > p.muted { font-size: 14px; line-height: 1.5; }
 .trial-offer__cta, .trial-offer__secondary { width: 100%; }
 .trial-offer__secondary { padding: 11px; text-align: center; }
-.trial-offer__cta, .reel-download, #pay, #wata-resume-button, #packages .badge { color: #0b2512; }
-:root[data-season="ny"] :is(.trial-offer__cta, .reel-download, #pay, #wata-resume-button, #packages .badge) {
-  background: #c9202c; color: #fff;
-}
-#pay-sub { opacity: 1; }
 .trial-inline,.trial-tariff-hint { color: var(--text); background: var(--green-glow); border-radius: 12px; padding: 11px 13px; font-size: 13px; line-height: 1.4; }
 .trial-inline { margin: 0 0 10px; }
 .trial-tariff-hint { margin-bottom: 13px; }
-.payment-status:empty { margin: 0; }
-.payment-status:not(:empty) { margin: 0 0 8px; }
-.payment-links { display: flex; flex-wrap: wrap; justify-content: space-between; }

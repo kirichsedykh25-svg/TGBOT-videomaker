@@ -168,22 +168,20 @@ const I18N = {
     "ed.hint": "Правок: {n}.",
     "ed.global": "общие настройки для всего ролика",
     "jobs.edit": "Редактировать", "jobs.version": "{t} · версия {n}",
-    "jobs.download": "Скачать без водяного знака", "jobs.download_cover": "Скачать изображение",
-    "trial.ready": "Превью с водяным знаком",
+    "jobs.download": "Скачать оригинал", "jobs.download_cover": "Скачать изображение",
+    "trial.ready": "Ваш ролик готов",
     "trial.starter": "Стартовый пакет",
     "trial.starter_package_hint": "Только первая покупка",
-    "trial.pack_terms": "Первая покупка откроет скачивание без водяного знака. Для следующих монтажей: {n} на баланс.",
-    "trial.choose_pack": "Выбрать пакет · от {price}",
-    "trial.preupload": "До первой покупки пакета ролик доступен с водяным знаком.",
-    "trial.badge": "С водяным знаком",
-    "trial.unlock": "Версия без водяного знака",
+    "trial.starter_terms": "Оригинал без водяного знака + {n} на следующие ролики.",
+    "trial.pay_now": "Открыть оригинал за {price}",
+    "trial.preupload": "Превью бесплатно, с водяным знаком. Оригинал — после первой оплаты.",
+    "trial.preupload_starter": "Бесплатное превью с водяным знаком. Первая покупка: оригинал + {n} за {price}.",
+    "trial.badge": "Пробная версия",
+    "trial.subtitle": "Первое пополнение откроет ролик без водяного знака в полном качестве.",
+    "trial.unlock": "Открыть оригинал",
     "trial.free_download": "Скачать с водяным знаком",
-    "trial.unlocked": "Ролик без водяного знака доступен",
-    "trial.pay_hint": "Первая покупка пакета открывает скачивание сохранённых роликов без водяного знака. Токены пакета остаются на балансе.",
-    "trial.tariff_hint": "Первая покупка откроет скачивание роликов без водяного знака.",
-    "trial.back": "Вернуться к ролику",
-    "pay.back_edit": "Вернуться к монтажу", "pay.choose_pack": "Выбрать пакет",
-    "trial.missing": "Этот ролик больше недоступен. Остальные — в «Результатах».",
+    "trial.unlocked": "Оригинал доступен",
+    "trial.pay_hint": "Первое пополнение откроет все оригиналы без водяного знака.",
     "cover.title": "Баннеры и обложки", "cover.sub": "Для Reels, YouTube и соцсетей", "cover.reel": "Ролик",
     "cover.random": "Случайные", "cover.all": "Все стили", "cover.less": "Свернуть", "cover.caption": "Надпись",
     "cover.format": "Формат", "cover.who": "Источник изображения", "cover.graphic": "Графика", "cover.graphic_hint": "Фон с надписью, без фото.", "cover.need_text": "Введите надпись для баннера", "cover.from_video": "Из ролика", "cover.from_photo": "Своё фото",
@@ -196,25 +194,16 @@ const I18N = {
     "cover.started": "Обложка в работе. Результат придёт в чат.", "cover.ready": "Обложка готова",
     "jobs.reels": "Ролики", "jobs.covers": "Обложки",
     "tariffs.balance": "Баланс", "tariffs.history": "История", "tariffs.package": "Пакет", "tariffs.method": "Способ оплаты",
-    "pkg.per": "до {n} {w}", "pkg.popular": "популярный", "pkg.save": "выгода −{n}%",
+    "pkg.per": "до {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "популярный", "pkg.save": "выгода −{n}%",
     "pay.button": "Оплатить {n} ⭐", "pay.button_rub": "Оплатить {n} ₽", "pay.sub": "{n} {w} на баланс",
     "method.applepay": "Apple Pay", "method.googlepay": "Google Pay",
-    "method.card": "Visa / Mastercard (Европа) 🌍", "method.sbp": "СБП в браузере", "method.crypto": "Криптовалюта 🪙",
+    "method.card": "Visa / Mastercard (Европа) 🌍", "method.sbp": "СБП 💳", "method.crypto": "Криптовалюта 🪙",
     "method.stars": "Telegram Stars ⭐", "method.from": "от {n} ₽",
-    "pay.opening": "Открываю оплату…", "pay.waiting": "После оплаты вернитесь сюда или в чат с ботом. Токены будут зачислены после подтверждения.",
+    "pay.opening": "Открываю оплату…", "pay.waiting": "После оплаты вернитесь сюда. Токены появятся в течение минуты.",
     "pay.not_paid": "Оплата не подтверждена. Если деньги списались, дождитесь обновления баланса или напишите в поддержку.",
-    "pay.resume": "Вернуться к оплате",
-    "pay.resume_live": "Продолжите начатую оплату по той же ссылке.",
-    "pay.resume_wait": "Вернитесь в прежнее окно оплаты в браузере или дождитесь подтверждения. Не оплачивайте повторно.",
-    "pay.resume_declined": "Банк не подтвердил попытку. Можно повторить по той же ссылке.",
-    "pay.resume_expired": "Ссылка истекла. Если вы уже оплатили, дождитесь подтверждения банка.",
-    "pay.resume_check": "Проверяем ранее начатую оплату…",
-    "pay.resume_unavailable": "Не удалось открыть ссылку. Проверьте оплату в окне банка.",
     "pay.title": "Оплата", "pay.update": "Обновите Telegram: эта версия не поддерживает оплату звёздами.",
-    "pay.crediting": "Ждём подтверждения оплаты…", "pay.credited": "Зачислено: {n} {w}.",
-    "pay.cancelled": "Оплата отменена. Вернитесь к ролику или снова откройте счёт.",
-    "pay.later": "Подтверждение ещё не пришло. Проверьте чат с ботом или историю в «Тарифах». Если деньги списались, обратитесь в поддержку вместо повторной оплаты.",
-    "pay.check_receipt": "Подтверждение ищите в чате с ботом или в истории оплат.",
+    "pay.failed": "Оплата не прошла", "pay.failed_text": "Звёзды не списаны. Попробуйте ещё раз.",
+    "pay.crediting": "Оплачено. Зачисляю…", "pay.credited": "Зачислено: {n} {w}.", "pay.later": "Оплата прошла, баланс обновится через минуту.",
     "history.title": "История", "history.empty": "Оплат пока не было",
     "history.payment": "Покупка пакета", "history.bonus": "Бонус за друга", "history.bonus2": "Бонус за друга друга",
     "invite.lead": "{p}% от токенов, которые покупают ваши друзья.{s}",
@@ -415,22 +404,20 @@ const I18N = {
     "ed.hint": "Edits: {n}.",
     "ed.global": "general settings apply to the whole reel",
     "jobs.edit": "Edit", "jobs.version": "{t} · version {n}",
-    "jobs.download": "Download without watermark", "jobs.download_cover": "Download image",
-    "trial.ready": "Watermarked preview",
+    "jobs.download": "Download original", "jobs.download_cover": "Download image",
+    "trial.ready": "Your reel is ready",
     "trial.starter": "Starter pack",
     "trial.starter_package_hint": "First purchase only",
-    "trial.pack_terms": "Your first purchase unlocks watermark-free downloads. Your balance gets {n} for future edits.",
-    "trial.choose_pack": "Choose a pack · from {price}",
-    "trial.preupload": "Until your first pack purchase, reels are available with a watermark.",
-    "trial.badge": "Watermarked",
-    "trial.unlock": "Watermark-free version",
+    "trial.starter_terms": "Watermark-free original + {n} for future edits.",
+    "trial.pay_now": "Unlock original for {price}",
+    "trial.preupload": "Free watermarked preview. The first payment unlocks the original.",
+    "trial.preupload_starter": "Free watermarked preview. First purchase: original + {n} for {price}.",
+    "trial.badge": "Trial preview",
+    "trial.subtitle": "Your first top-up unlocks the full-quality reel without a watermark.",
+    "trial.unlock": "Unlock original",
     "trial.free_download": "Download with watermark",
-    "trial.unlocked": "Watermark-free reel available",
-    "trial.pay_hint": "Your first pack purchase unlocks watermark-free downloads of saved reels. The pack’s tokens stay in your balance.",
-    "trial.tariff_hint": "Your first purchase unlocks watermark-free downloads.",
-    "trial.back": "Back to reel",
-    "pay.back_edit": "Back to editing", "pay.choose_pack": "Choose a pack",
-    "trial.missing": "This reel is no longer available. Check Results for other reels.",
+    "trial.unlocked": "Original unlocked",
+    "trial.pay_hint": "Your first top-up unlocks all originals without watermarks.",
     "cover.title": "Banners & covers", "cover.sub": "For Reels, YouTube and social media", "cover.reel": "Reel",
     "cover.random": "Shuffle", "cover.all": "All styles", "cover.less": "Show fewer", "cover.caption": "Caption",
     "cover.format": "Format", "cover.who": "Image source", "cover.graphic": "Graphic", "cover.graphic_hint": "A graphic background with text, no photo.", "cover.need_text": "Enter a banner caption", "cover.from_video": "From the reel", "cover.from_photo": "My photo",
@@ -443,25 +430,16 @@ const I18N = {
     "cover.started": "Cover queued. It will arrive in chat.", "cover.ready": "Your cover is ready",
     "jobs.reels": "Reels", "jobs.covers": "Covers",
     "tariffs.balance": "Balance", "tariffs.history": "History", "tariffs.package": "Package", "tariffs.method": "Payment method",
-    "pkg.per": "up to {n} {w}", "pkg.popular": "popular", "pkg.save": "save {n}%",
+    "pkg.per": "up to {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "popular", "pkg.save": "save {n}%",
     "pay.button": "Pay {n} ⭐", "pay.button_rub": "Pay {n} ₽", "pay.sub": "{n} {w} to your balance",
     "method.applepay": "Apple Pay", "method.googlepay": "Google Pay",
-    "method.card": "Visa / Mastercard (Europe) 🌍", "method.sbp": "SBP in browser", "method.crypto": "Crypto 🪙",
+    "method.card": "Visa / Mastercard (Europe) 🌍", "method.sbp": "SBP 💳", "method.crypto": "Crypto 🪙",
     "method.stars": "Telegram Stars ⭐", "method.from": "from {n} ₽",
-    "pay.opening": "Opening checkout…", "pay.waiting": "After paying, return here or to the bot chat. Tokens are added after confirmation.",
+    "pay.opening": "Opening the payment page…", "pay.waiting": "Return here after paying. Tokens should arrive within a minute.",
     "pay.not_paid": "Payment is unconfirmed. If you were charged, wait for the balance to update or contact support.",
-    "pay.resume": "Return to payment",
-    "pay.resume_live": "Continue your open checkout using the same link.",
-    "pay.resume_wait": "Return to the original checkout in your browser or wait for confirmation. Don’t pay twice.",
-    "pay.resume_declined": "The bank declined this attempt. You can retry using the same link.",
-    "pay.resume_expired": "The link expired. If you already paid, wait for bank confirmation.",
-    "pay.resume_check": "Checking your earlier checkout…",
-    "pay.resume_unavailable": "Couldn't open the link. Check payment in your bank's window.",
     "pay.title": "Payment", "pay.update": "Please update Telegram. This version doesn't support payments with Stars.",
-    "pay.crediting": "Waiting for payment confirmation…", "pay.credited": "Added: {n} {w}.",
-    "pay.cancelled": "Payment cancelled. Go back to your reel or open the invoice again.",
-    "pay.later": "Confirmation hasn’t arrived yet. Check the bot chat or Pricing history. If you were charged, contact support instead of paying again.",
-    "pay.check_receipt": "Look for confirmation in the bot chat or in payment history.",
+    "pay.failed": "Payment failed", "pay.failed_text": "No Stars were charged. Please try again.",
+    "pay.crediting": "Paid. Adding to your balance…", "pay.credited": "Added: {n} {w}.", "pay.later": "Payment received; your balance will update in a minute.",
     "history.title": "History", "history.empty": "No payments yet",
     "history.payment": "Package purchase", "history.bonus": "Friend bonus", "history.bonus2": "Friend-of-a-friend bonus",
     "invite.lead": "{p}% of the tokens your friends buy.{s}",
@@ -2095,7 +2073,7 @@ function renderCta(progressText, share) {
     title.textContent = tr("wish.busy");
     sub.textContent = "";
   } else if (pays() && u.balance < videoCost()) {
-    title.textContent = tr("pay.choose_pack");
+    title.textContent = tr("cta.topup");
     sub.textContent = tr("cta.missing", { n: tokensText(videoCost() - u.balance) });
   } else {
     // Пока файла нет, нажатие открывает выбор файла, а не запускает монтаж —
@@ -2607,8 +2585,9 @@ function downloadJob(j) {
 // A single honest, dismissible offer, based on the actual package catalogue.
 function cheapestTrialPackage() {
   const packs = packageFacts();
-  const methods = payMethods();
-  const usable = packs.flatMap((p) => methods.filter((m) => canPayFor(m, p)).map((m) => ({ p, m })));
+  const methods = state.boot.pay_methods || [];
+  const usable = packs.flatMap((p) => methods.filter((m) => m.kind === "stars" ? p.stars > 0 :
+    p.rub > 0 && p.rub >= (m.min_rub || 0)).map((m) => ({ p, m })));
   // Prefer the user's chosen method, then the cheapest package in each
   // currency. Do not compare different currencies as if they were equivalent.
   const chosen = usable.find(({ m }) => m.key === state.payMethod) || usable[0];
@@ -2616,7 +2595,10 @@ function cheapestTrialPackage() {
   const same = usable.filter(({ m }) => m.key === chosen.m.key);
   const price = (x) => x.m.kind === "stars" ? x.p.stars : x.p.rub;
   const cheapest = same.reduce((a, b) => price(a) <= price(b) ? a : b);
-  return { ...cheapest, label: packagePrice(cheapest.m, cheapest.p) };
+  return {
+    ...cheapest,
+    label: cheapest.m.kind === "stars" ? `${cheapest.p.stars} ⭐` : `${fmtRub(cheapest.p.rub)} ₽`,
+  };
 }
 
 function trialTargetKey() { return `cliply-unlock-target:${state.boot.user.id}`; }
@@ -2629,36 +2611,32 @@ function openTrialUpsell(j) {
   openSheet(tr("trial.ready"), [
     el("div", { class: "trial-offer" }, [
       el("video", { class: "player trial-offer__player", src: current.video_url, controls: true, playsinline: true, preload: "metadata", poster: thumb || "" }),
-      el("p", { class: "muted", text: pkg ? tr("trial.pack_terms", { n: tokensText(pkg.p.tokens) }) : tr("trial.pay_hint") }),
-      pkg ? el("button", { class: "cta cta--slim trial-offer__cta", type: "button", onclick: () => {
+      el("p", { class: "muted", text: pkg && pkg.p.starter
+        ? tr("trial.starter_terms", { n: tokensText(pkg.p.tokens) }) : tr("trial.subtitle") }),
+      el("button", { class: "cta cta--slim trial-offer__cta", type: "button", onclick: () => {
         state.trialTarget = current.id;
         try { localStorage.setItem(trialTargetKey(), current.id); } catch (_) {}
-        state.pkg = pkg.p.tokens;
-        state.payMethod = pkg.m.key;
+        if (pkg) { state.pkg = pkg.p.tokens; state.payMethod = pkg.m.key; }
         go("tariffs");
       } }, [
-        el("span", { class: "cta__title", text: tr("trial.choose_pack", { price: pkg.label }) }),
-      ]) : null,
+        el("span", { class: "cta__title", text: pkg ? tr("trial.pay_now", { price: pkg.label }) : tr("trial.unlock") }),
+      ]),
       el("button", { class: "btn-soft trial-offer__secondary", type: "button",
         text: tr("trial.free_download"), onclick: () => downloadJob(current) }),
     ]),
   ]);
 }
 
-function takeTrialTarget() {
-  const id = state.trialTarget;
-  state.trialTarget = null;
-  try { localStorage.removeItem(trialTargetKey()); } catch (_) {}
-  return state.jobs.find((j) => j.id === id && !isCover(j) && playable(j));
-}
-
 function maybeTrialOffer() {
   if (state.busy || !$("#sheet").hidden) return;
   if (state.boot.user.clean_export_unlocked) {
     if (state.trialTarget && state.screen === "videos") {
-      const original = takeTrialTarget();
-      if (original) openPlayer(original);
-      else toast(tr("trial.missing"));
+      const original = state.jobs.find((j) => j.id === state.trialTarget && playable(j) && !j.watermarked);
+      if (original) {
+        state.trialTarget = null;
+        try { localStorage.removeItem(trialTargetKey()); } catch (_) {}
+        openPlayer(original);
+      }
     }
     return;
   }
@@ -2673,9 +2651,8 @@ function maybeTrialOffer() {
       return;
     }
     // A stale target from a purged/missing job cannot hide future offers.
-    takeTrialTarget();
-    toast(tr("trial.missing"));
-    return;
+    state.trialTarget = null;
+    try { localStorage.removeItem(trialTargetKey()); } catch (_) {}
   }
   const ready = state.jobs.filter((j) => playable(j) && j.watermarked && !isCover(j));
   if (!ready.length || state.trialPrompted) return;
@@ -2689,7 +2666,6 @@ function maybeTrialOffer() {
 
 function openPlayer(j) {
   j = state.jobs.find((item) => item.id === j.id) || j;
-  const cleanVideo = !isCover(j) && !j.watermarked;
   haptic();
   openSheet(jobTitle(j), [
     isCover(j)
@@ -2702,18 +2678,15 @@ function openPlayer(j) {
       j.watermarked ? el("button", { class: "cta cta--slim", type: "button", onclick: () => openTrialUpsell(j) }, [
         el("span", { class: "cta__title", text: tr("trial.unlock") }),
       ]) : null,
-      cleanVideo ? el("button", { class: "cta cta--slim reel-download", type: "button", onclick: () => downloadJob(j) }, [
-        el("span", { class: "cta__title", text: tr("jobs.download") }),
-      ]) : null,
-      el("button", { class: isCover(j) ? "cta cta--slim" : "btn-soft", type: "button", onclick: (ev) => sendToChat(j, ev.currentTarget) }, [
-        el("span", { class: isCover(j) ? "cta__title" : "", text: tr("jobs.send") }),
+      el("button", { class: j.watermarked ? "btn-soft" : "cta cta--slim", type: "button", onclick: (ev) => sendToChat(j, ev.currentTarget) }, [
+        el("span", { class: j.watermarked ? "" : "cta__title", text: tr("jobs.send") }),
       ]),
       j.editable ? el("button", {
         class: "btn-soft", type: "button", text: tr("jobs.edit"), onclick: () => openEditor(j.id),
       }) : null,
-      !cleanVideo ? el("button", {
-        class: "btn-soft", type: "button", text: tr(isCover(j) ? "jobs.download_cover" : "trial.free_download"), onclick: () => downloadJob(j),
-      }) : null,
+      el("button", {
+        class: "btn-soft", type: "button", text: tr(isCover(j) ? "jobs.download_cover" : j.watermarked ? "trial.free_download" : "jobs.download"), onclick: () => downloadJob(j),
+      }),
     ]),
   ]);
 }
@@ -2951,41 +2924,19 @@ function packageFacts() {
   return state.boot.user.clean_export_unlocked ? packs.filter((p) => !p.starter) : packs;
 }
 
-function canPayFor(method, pack) {
-  return method.kind === "stars" ? pack.stars > 0 : pack.rub > 0 && pack.rub >= (method.min_rub || 0);
-}
-
-function packagePrice(method, pack) {
-  return method.kind === "stars" ? `${pack.stars} ⭐` : `${fmtRub(pack.rub)} ₽`;
-}
-
-function payMethods() {
-  return state.boot.pay_methods || [{ key: "stars", kind: "stars" }];
-}
-
 function renderTariffs() {
-  const focus = document.activeElement?.dataset.checkoutOption;
   const hint = $("#trial-tariff-hint");
   hint.hidden = state.boot.user.clean_export_unlocked;
-  hint.textContent = tr("trial.tariff_hint");
+  hint.textContent = tr("trial.pay_hint");
   const facts = packageFacts();
   if (state.pkg === null || !facts.some((p) => p.tokens === state.pkg)) {
     const pop = facts.find((p) => p.starter) || facts.find((p) => p.popular) || facts[0];
     state.pkg = pop ? pop.tokens : null;
   }
-  const chosen = facts.find((p) => p.tokens === state.pkg);
-  const method = renderPayMethods(chosen);
-  const methods = payMethods();
-  const savingsInRubles = facts.filter((p) => !p.starter).every((p) => p.rub > 0);
   $("#packages").replaceChildren(...facts.map((p) => {
     const on = p.tokens === state.pkg;
-    const available = methods.filter((m) => canPayFor(m, p));
-    const primary = available.find((m) => p.starter ? m.key === method?.key : m.kind === "stars") || available[0];
-    const secondary = available.find((m) => m !== primary);
-    const showSavings = p.save > 0 && available.some((m) => (m.kind !== "stars") === savingsInRubles);
     return el("button", {
       class: "package", type: "button", role: "radio", "aria-checked": on ? "true" : "false",
-      tabindex: on ? 0 : -1, "data-checkout-option": `pack-${p.tokens}`,
       onclick: () => { state.pkg = p.tokens; haptic(); renderTariffs(); },
     }, [
       el("span", { class: `radio${on ? " is-on" : ""}` }),
@@ -2997,33 +2948,31 @@ function renderTariffs() {
           tr("pkg.per", { n: p.videos, w: videosWord(p.videos) }) }),
       ]),
       el("span", { class: "package__price" }, [
-        primary ? el("b", { text: packagePrice(primary, p) }) : null,
-        secondary ? el("span", { class: "muted", text: packagePrice(secondary, p) }) : null,
-        showSavings ? el("span", { class: "package__save", text: tr("pkg.save", { n: p.save }) }) : null,
+        el("b", { text: p.starter && (state.boot.pay_methods || []).some((m) => m.key === "sbp") && state.payMethod !== "stars"
+          ? `${fmtRub(p.rub)} ₽` : `${p.stars} ⭐` }),
+        p.starter ? ((state.boot.pay_methods || []).some((m) => m.key === "sbp")
+          ? el("span", { class: "muted", text: state.payMethod === "stars" ? `${fmtRub(p.rub)} ₽ · СБП` : `${p.stars} ⭐` }) : null)
+          : p.rub ? el("span", { class: "muted", text: tr("pkg.rub", { n: fmtRub(p.rub) }) }) : null,
+        p.save > 0 ? el("span", { class: "package__save", text: tr("pkg.save", { n: p.save }) }) : null,
       ]),
     ]);
   }));
+  const chosen = facts.find((p) => p.tokens === state.pkg);
+  const method = renderPayMethods(chosen);
   const stars = method && method.key === "stars";
   $("#pay-title").textContent = !chosen || !method ? ""
     : (stars ? tr("pay.button", { n: chosen.stars })
-      : tr("pay.button_rub", { n: fmtRub(chosen.rub) }));
+      : tr("pay.button_rub", { n: `${method.approx ? "≈ " : ""}${fmtRub(chosen.rub)}` }));
   $("#pay-sub").textContent = chosen ? tr("pay.sub", { n: chosen.tokens, w: tokensWord(chosen.tokens) }) : "";
-  const pending = activeWata();
-  $("#pay").hidden = !chosen || !method || !!pending;
-  const editReturn = state.history.at(-1) === "edit";
-  $("#pay-back").hidden = !editReturn && (!state.trialTarget || state.boot.user.clean_export_unlocked);
-  $("#pay-back").textContent = tr(editReturn ? "pay.back_edit" : "trial.back");
-  $("#pay-offer").hidden = !state.boot.links?.offer;
-  renderWataResume();
-  if (focus) $$("[data-checkout-option]").find((node) => node.dataset.checkoutOption === focus)?.focus({ preventScroll: true });
+  $("#pay").hidden = !chosen || !method;
 }
 
 // Способы оплаты как их прислал сервер: СБП через WATA и звёзды.
 // Способ с порогом выше цены пакета виден, но выбрать его нельзя — подпись
 // «от N ₽» объясняет почему. → выбранный способ или null.
 function renderPayMethods(pkg) {
-  const list = payMethods();
-  const usable = (m) => pkg && canPayFor(m, pkg);
+  const list = state.boot.pay_methods || [{ key: "stars", kind: "stars", min_rub: 0 }];
+  const usable = (m) => !pkg || !m.min_rub || (pkg.rub || 0) >= m.min_rub;
   if (!list.some((m) => m.key === state.payMethod && usable(m))) {
     const first = list.find(usable);
     state.payMethod = first ? first.key : null;
@@ -3031,43 +2980,25 @@ function renderPayMethods(pkg) {
   $("#pay-methods").replaceChildren(...list.map((m) => {
     const ok = usable(m);
     const on = ok && m.key === state.payMethod;
-    const price = ok && list.length > 1 ? packagePrice(m, pkg) : "";
+    const rub = pkg && pkg.rub ? `${m.approx ? "≈ " : ""}${fmtRub(pkg.rub)} ₽` : "";
+    const price = pkg && list.length > 1 ? (m.kind === "stars" ? `${pkg.stars} ⭐` : rub) : "";
     return el("button", {
       class: `pay-method${ok ? "" : " is-off"}`, type: "button", role: "radio",
-      "aria-checked": on ? "true" : "false", disabled: !ok,
-      tabindex: on ? 0 : -1, "data-checkout-option": `method-${m.key}`,
+      "aria-checked": on ? "true" : "false", "aria-disabled": ok ? "false" : "true",
       onclick: () => { if (!ok) return; state.payMethod = m.key; haptic(); renderTariffs(); },
     }, [
       el("span", { class: `radio${on ? " is-on" : ""}` }),
       el("span", { class: "pay-method__name", text: tr(`method.${m.key}`) }),
-      el("span", { class: "muted pay-method__price", text: ok ? price : m.min_rub ? tr("method.from", { n: fmtRub(m.min_rub) }) : "" }),
+      el("span", { class: "muted pay-method__price", text: ok ? price : tr("method.from", { n: fmtRub(m.min_rub) }) }),
     ]);
   }));
   return list.find((m) => m.key === state.payMethod) || null;
-}
-
-function selectCheckoutOption(event) {
-  const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
-  if (!step) return;
-  const buttons = Array.from(event.currentTarget.querySelectorAll("button:not(:disabled)"));
-  const current = buttons.indexOf(event.target);
-  if (current < 0) return;
-  event.preventDefault();
-  const next = buttons[(current + step + buttons.length) % buttons.length];
-  next.focus();
-  next.click();
 }
 
 // Оплата через WATA: заказ на сервере → страница оплаты в браузере → статус
 // спрашиваем у сервера. Сам сервер узнаёт об оплате фоновым опросом WATA (её
 // лимит — запрос раз в 45 секунд), поэтому токены приходят в пределах минуты
 // после оплаты. Возврат из браузера сам по себе ничего не подтверждает.
-// The payable URL only comes from an authorized response in this page.
-// Store the order id only; after reload the server can confirm status but cannot retrieve the URL.
-let wataPending = null;
-let wataWatch = null;
-let wataCheck = null;
-const wataId = (id) => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 function wataUrl(value) {
   try {
     const u = new URL(value);
@@ -3076,184 +3007,99 @@ function wataUrl(value) {
     return u.protocol === "https:" && u.hostname && !u.username && !u.password ? u.href : null;
   } catch (_) { return null; }
 }
-const wataOwner = () => String(state.boot?.user?.id ?? "");
-const wataKey = () => "cliply-wata-order:" + wataOwner();
-function activeWata() { return wataPending && wataPending.owner === wataOwner() ? wataPending : null; }
-function rememberWata(p) {
-  wataPending = p;
-  try { sessionStorage.setItem(wataKey(), p.id); } catch (_) {}
-}
-function clearWata(p) {
-  if (activeWata() !== p) return;
-  if (wataWatch) wataWatch.stop();
-  wataPending = null;
-  try { if (sessionStorage.getItem(wataKey()) === p.id) sessionStorage.removeItem(wataKey()); } catch (_) {}
-  if (state.screen === "tariffs") renderTariffs();
-}
-function renderWataResume() {
-  const p = activeWata(), box = $("#wata-resume"), button = $("#wata-resume-button");
-  box.hidden = !p;
-  if (!p) { button.hidden = true; return; }
-  const live = p.verified && p.linkOpen && Date.now() < p.validUntil;
-  $("#wata-resume-status").textContent = tr(!p.verified ? "pay.resume_check"
-    : !live ? "pay.resume_expired" : !p.url ? "pay.resume_wait"
-    : p.status === "declined" ? "pay.resume_declined" : "pay.resume_live");
-  button.hidden = !(live && p.url);
-}
-function restoreWata() {
-  if (activeWata()) return;
-  let id;
-  try { id = sessionStorage.getItem(wataKey()); } catch (_) {}
-  if (!wataId(id)) return;
-  const p = { owner: wataOwner(), id, url: null, tokens: null, verified: false, validUntil: 0, linkOpen: false };
-  rememberWata(p);
-  watchWata(p);
-}
-async function checkWata(p) {
-  if (activeWata() !== p) return;
-  if (wataCheck?.p === p) return wataCheck.promise;
-  const promise = (async () => {
-    try {
-      const st = await api("/api/wata/orders/" + p.id);
-      if (activeWata() !== p) return;
-      if (!Number.isSafeInteger(st.tokens) || st.tokens <= 0 || (p.tokens !== null && p.tokens !== st.tokens)) {
-        p.verified = false; p.linkOpen = false; return;
-      }
-      p.tokens = st.tokens;
-      if (st.credited) {
-        haptic("success");
-        await refreshBoot().catch(() => {});
-        clearWata(p);
-        toast(tr("pay.credited", { n: st.tokens, w: tokensWord(st.tokens) }));
-        return;
-      }
-      if (st.final) {
-        clearWata(p);
-        if (st.status !== "paid") popup(tr("pay.title"), tr("pay.not_paid"));
-        return;
-      }
-      const expiry = Date.parse(st.expires_at), now = Date.parse(st.server_now);
-      p.status = st.status;
-      p.verified = true;
-      p.linkOpen = st.link_open === true && Number.isFinite(expiry) && Number.isFinite(now) && expiry > now;
-      p.validUntil = p.linkOpen ? Date.now() + (expiry - now) : 0;
-      if (!p.linkOpen) p.url = null;
-      if (state.screen === "tariffs") renderTariffs();
-    } catch (e) {
-      if (activeWata() !== p) return;
-      if (e.status === 404 || e.status === 403) clearWata(p);
-      else { p.verified = false; p.linkOpen = false; if (state.screen === "tariffs") renderTariffs(); }
-    }
-  })();
-  wataCheck = { p, promise };
-  try { await promise; } finally { if (wataCheck?.promise === promise) wataCheck = null; }
-}
-async function resumeWata(p) {
-  if (activeWata() !== p) return;
-  await checkWata(p);
-  if (activeWata() !== p) return;
-  const url = p.url && wataUrl(p.url);
-  if (!p.verified || !p.linkOpen || Date.now() >= p.validUntil || !url) {
-    popup(tr("pay.title"), tr("pay.resume_unavailable")); return;
-  }
-  if (tg && tg.openLink) tg.openLink(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
-}
-async function existingWata(tokens) {
-  const p = activeWata();
-  if (!p) return false;
-  await checkWata(p);
-  // Even if the earlier checkout just settled, consume this click. A new
-  // order needs a fresh intentional click on the now-unblocked payment CTA.
-  if (activeWata() === p) { renderWataResume(); toast(tr("pay.resume_wait")); }
-  return true;
-}
+let wataWatch = null;
 async function buyWata(tokens) {
   haptic();
-  if (await existingWata(tokens)) return;
   toast(tr("pay.opening"));
   let order;
   try {
     order = await api("/api/wata/orders", { method: "POST", body: { tokens } });
   } catch (e) {
     hideToast();
-    if (e.status === 409) {
-      await refreshBoot().catch(() => {});
-      if (e.data?.code === "pay.starter_pending" && await existingWata(tokens)) return;
-      if (state.screen === "tariffs") renderTariffs();
-    }
+    if (e.status === 409) { await refreshBoot().catch(() => {}); if (state.screen === "tariffs") renderTariffs(); }
     popup(tr("err.title"), e.message);
     return;
   }
-  if (!wataId(order.order_id) || order.tokens !== tokens) {
-    popup(tr("err.title"), tr("pay.resume_unavailable")); return;
+  const url = wataUrl(order.url);
+  if (!url || order.tokens !== tokens) {
+    hideToast();
+    popup(tr("pay.title"), tr("pay.not_paid"));
+    return;
   }
-  const p = { owner: wataOwner(), id: order.order_id, url: wataUrl(order.url), tokens,
-    verified: false, linkOpen: false, validUntil: 0 };
-  rememberWata(p);
-  if (state.screen === "tariffs") renderTariffs();
-  watchWata(p);
-  await resumeWata(p);
+  if (tg && tg.openLink) tg.openLink(url);
+  else window.open(url, "_blank", "noopener,noreferrer");
+  watchWata(order.order_id, tokens);
 }
-function watchWata(p) {
+
+function watchWata(orderId, tokens) {
   if (wataWatch) wataWatch.stop();
   const started = Date.now();
-  let timer = null, stopped = false, checking = false;
+  let timer = null;
+  let stopped = false;
+  let checking = false;
   const stop = () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", now); };
   const check = async () => {
-    if (stopped || checking || activeWata() !== p) return;
+    if (stopped || checking) return;
     checking = true;
     clearTimeout(timer);
-    try { await checkWata(p); }
+    try {
+      const st = await api(`/api/wata/orders/${orderId}`);
+      if (stopped) return;
+      if (st.credited) {
+        stop();
+        haptic("success");
+        await refreshBoot();
+        toast(tr("pay.credited", { n: tokens, w: tokensWord(tokens) }));
+        return;
+      }
+      if (st.final && st.status !== "paid") {
+        stop();
+        if (st.status !== "mismatch") popup(tr("pay.failed"), tr("pay.not_paid"));
+        return;
+      }
+    } catch (_) { /* сеть мигнула — спросим ещё раз */ }
     finally {
       checking = false;
-      if (!stopped && activeWata() === p && Date.now() - started < 75 * 60 * 1000) timer = setTimeout(check, 4000);
+      if (!stopped && Date.now() - started < 75 * 60 * 1000) timer = setTimeout(check, 4000);
     }
   };
+  // Вернулись из браузера — спрашиваем сразу, не дожидаясь таймера.
   const now = () => { if (document.visibilityState === "visible") { clearTimeout(timer); check(); } };
   document.addEventListener("visibilitychange", now);
   wataWatch = { stop };
-  timer = setTimeout(check, 0);
+  toast(tr("pay.waiting"));
+  timer = setTimeout(check, 4000);
 }
 
 async function buy(tokens) {
   haptic();
-  if (await existingWata(tokens)) return;
   if (!tg || !tg.openInvoice) { popup(tr("pay.title"), tr("pay.update")); return; }
   let link;
   try {
     link = (await api("/api/invoice", { method: "POST", body: { tokens } })).link;
   } catch (e) {
-    if (e.status === 409) {
-      await refreshBoot().catch(() => {});
-      if (e.data?.code === "pay.starter_pending" && await existingWata(tokens)) return;
-      if (state.screen === "tariffs") renderTariffs();
-    }
+    if (e.status === 409) { await refreshBoot().catch(() => {}); if (state.screen === "tariffs") renderTariffs(); }
     popup(tr("err.title"), e.message);
     return;
   }
+  const before = state.boot.user.balance;
   const beforeUnlocked = state.boot.user.clean_export_unlocked;
-  let status;
-  try { status = await new Promise((resolve) => tg.openInvoice(link, resolve)); }
-  catch (_) { $("#pay-status").textContent = tr("pay.not_paid"); return; }
-  if (status === "cancelled" || status === "failed") {
-    $("#pay-status").textContent = tr(status === "cancelled" ? "pay.cancelled" : "pay.not_paid");
-    return;
-  }
-  $("#pay-status").textContent = tr("pay.crediting");
-  // Telegram's UI callback and a balance increase (possibly a bonus/refund)
-  // are not proof of payment. Check access for the first purchase; the bot
-  // sends the package confirmation after successful_payment is recorded.
-  for (let i = 0; i < (beforeUnlocked ? 1 : 15); i += 1) {
-    await refreshBoot().catch(() => {});
-    if (!beforeUnlocked && state.boot.user.clean_export_unlocked) {
-      $("#pay-status").textContent = "";
-      toast(tr("trial.unlocked"));
+  tg.openInvoice(link, async (status) => {
+    if (status !== "paid") {
+      if (status === "failed") popup(tr("pay.failed"), tr("pay.failed_text"));
       return;
     }
-    if (!beforeUnlocked) await new Promise((r) => setTimeout(r, 1000));
-  }
-  $("#pay-status").textContent = tr(beforeUnlocked ? "pay.check_receipt" : "pay.later");
+    haptic("success");
+    toast(tr("pay.crediting"));
+    // Зачисляет бот по сообщению Telegram об оплате, а не этот ответ клиента,
+    // поэтому ждём, пока баланс действительно вырастет.
+    for (let i = 0; i < 15; i += 1) {
+      await refreshBoot();
+      if (state.boot.user.balance > before || (!beforeUnlocked && state.boot.user.clean_export_unlocked)) { toast(tr("pay.credited", { n: tokens, w: tokensWord(tokens) })); return; }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    toast(tr("pay.later"));
+  });
 }
 
 // ------------------------------------------------------------------ редактор сцен
@@ -5064,7 +4910,12 @@ function renderBalance() {
   $("#balance-note").textContent = tr("balance.note", { c: tokensText(videoCost()) });
   const notice = $("#trial-edit-notice");
   notice.hidden = u.clean_export_unlocked || (pays() && n < videoCost());
-  if (!notice.hidden) notice.textContent = tr("trial.preupload");
+  if (!notice.hidden) {
+    const starter = cheapestTrialPackage();
+    notice.textContent = starter && starter.p.starter
+      ? tr("trial.preupload_starter", { n: tokensText(starter.p.tokens), price: starter.label })
+      : tr("trial.preupload");
+  }
   renderCta();
   if (state.screen === "cover") renderCoverCta();
 }
@@ -5242,10 +5093,19 @@ async function refreshBoot() {
   renderBalance();
   renderUser();
   if (!wasUnlocked && fresh.user.clean_export_unlocked) {
-    if (state.trialTarget && state.screen === "tariffs") go("videos", { replace: true });
-    else await loadJobs();
+    const wanted = state.trialTarget;
+    await loadJobs();
+    if (wanted && state.screen === "tariffs") {
+      const original = state.jobs.find((j) => j.id === wanted && playable(j) && !j.watermarked);
+      if (original) {
+        state.trialTarget = null;
+        try { localStorage.removeItem(trialTargetKey()); } catch (_) {}
+        go("videos");
+        toast(tr("trial.unlocked"));
+        openPlayer(original);
+      }
+    }
   }
-  if (state.screen === "tariffs") renderTariffs();
 }
 
 const COLLAPSE_KEY = "reel-sidebar";
@@ -5385,22 +5245,11 @@ async function main() {
     }
   });
   $("#history-open").addEventListener("click", openHistory);
-  for (const group of [$("#packages"), $("#pay-methods")]) group.addEventListener("keydown", selectCheckoutOption);
-  $("#pay-back").addEventListener("click", () => {
-    if (state.history.at(-1) === "edit") { goBack(); return; }
-    const reel = state.jobs.find((j) => j.id === state.trialTarget && playable(j));
-    go("videos", { replace: true });
-    if (reel) openPlayer(reel);
-  });
   // Пока заказ создаётся, кнопка заперта: двойное нажатие заводило два заказа.
-  $("#wata-resume-button").addEventListener("click", () => {
-    const p = activeWata(); if (p) resumeWata(p).catch(() => {});
-  });
   $("#pay").addEventListener("click", async () => {
     const btn = $("#pay");
     if (!state.pkg || !state.payMethod || btn.disabled) return;
     btn.disabled = true;
-    $("#pay-status").textContent = "";
     try {
       if (state.payMethod === "stars") await buy(state.pkg);
       else await buyWata(state.pkg);
@@ -5424,7 +5273,6 @@ async function main() {
   // Без контакта поддержки пишут самому боту: там есть кнопка «Поддержка».
   $("#open-support").addEventListener("click", () => { haptic(); openLink(links().support || botChat()); });
   $("#open-offer").addEventListener("click", () => { haptic(); openLink(links().offer); });
-  $("#pay-offer").addEventListener("click", () => { haptic(); openLink(links().offer); });
   $("#open-privacy").addEventListener("click", () => { haptic(); openLink(links().privacy); });
 
   // Вкладка приходит параметром `?screen=`, а не фрагментом: фрагмент занят
@@ -5440,7 +5288,6 @@ async function main() {
     if (document.visibilityState === "visible" && state.boot && !state.boot.user.clean_export_unlocked)
       refreshBoot().catch(() => {});
   });
-  restoreWata();
   go(query.get("screen") || (state.trialTarget && state.boot.user.clean_export_unlocked ? "videos" : "home"), { push: false });
   if (!["home", "videos", "studio", "cover"].includes(state.screen)) loadJobs();
 }
