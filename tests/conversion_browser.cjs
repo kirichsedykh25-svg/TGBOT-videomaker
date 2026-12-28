@@ -219,6 +219,8 @@ function status() {
   const regularPrice=page.getByRole('radio',{name:/240 tokens/}).locator('.package__price');
   assert.match(await regularPrice.locator("b").innerText(), /^1\s290 ₽$/);
   assert.match(await regularPrice.locator(".muted").innerText(), /^879 ⭐$/);
+  assert.equal(await regularPrice.locator(".package__stars").evaluate(e=>getComputedStyle(e).fontSize), "11px");
+  assert.equal(await regularPrice.locator("b").evaluate(e=>getComputedStyle(e).fontSize), "16px");
   assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(), /^199 ₽$/);
   const method=page.getByRole("radiogroup",{name:"Payment method"});
   await method.getByRole("radio",{name:/Telegram Stars/}).click();
