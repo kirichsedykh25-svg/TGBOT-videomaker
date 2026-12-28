@@ -204,7 +204,7 @@ async def on_video(message: Message, bot: Bot) -> None:
     if not settings.bot_api_url and size and size > CLOUD_BOT_API_MAX_MB * 1024 * 1024:
         await rejected("video.too_big")
         await message.answer(
-            t("video.too_big", lang, mb=CLOUD_BOT_API_MAX_MB), reply_markup=app_keyboard(None, lang)
+            t("video.too_big", lang, mb=CLOUD_BOT_API_MAX_MB), reply_markup=app_keyboard("edit", lang, "btn.begin")
         )
         return
 
@@ -240,7 +240,7 @@ async def on_video(message: Message, bot: Bot) -> None:
         await rejected("video.no_balance")
         await message.answer(
             t("video.no_balance", lang, cost=tokens_text(settings.tokens_per_video, lang)),
-            reply_markup=app_keyboard("balance", lang),
+            reply_markup=app_keyboard("balance", lang, "btn.view_packages"),
         )
         return
 
@@ -426,6 +426,7 @@ async def _watch_guarded(bot: Bot, chat_id: int, message_id: int, job_id: str, p
             if text != last_text:
                 await _safe_edit(bot, chat_id, message_id, text)
                 last_text = text
+        await _safe_edit(bot, chat_id, message_id, t("video.status_delayed", lang))
     finally:
         await queue.close()
 
@@ -485,7 +486,8 @@ async def _send_video(
     ролик говорит об этом в подписи: полное качество — в приложении.
     """
     if trial:
-        caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t("video.trial_caption", lang)
+        details = caption if caption is not None else _caption(job, lang)
+        caption = t("video.trial_caption", lang) + "\n\n" + details
     fitted = await fit.for_chat(dst, fit.send_limit_bytes(settings))
     if squeezed or fitted != dst:
         caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t(

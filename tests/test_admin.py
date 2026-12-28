@@ -18,6 +18,38 @@ from src.db.models import AdminAction, Job, JobStatus, Payment, User
 pytestmark = pytest.mark.anyio
 
 
+async def test_first_purchase_counts_only_mature_cohort_and_confirmed_money(db):
+    now = datetime.now(timezone.utc)
+    signup = now - timedelta(days=10)
+
+    def payment(uid, at, *, stars=0, rub=0):
+        return Payment(user_id=uid, telegram_charge_id=f"{uid}:{at}", payload="tokens:23",
+                       tokens=23, stars=stars, rub=rub, created_at=at)
+
+    async with repo.session() as session:
+        session.add_all([
+            User(id=1, created_at=signup), User(id=2, created_at=signup),
+            User(id=3, created_at=signup, balance=23), User(id=4, created_at=now - timedelta(days=1)),
+            User(id=5, created_at=signup, is_admin=True), User(id=6, created_at=signup),
+            User(id=7, created_at=signup), User(id=8, created_at=now - timedelta(days=20)),
+        ])
+        await session.flush()
+        session.add_all([
+            payment(1, signup, stars=136), payment(1, signup + timedelta(days=2), rub=199),
+            payment(2, signup + timedelta(days=7), stars=136),  # right boundary is exclusive
+            payment(3, signup + timedelta(days=1)),  # no actual money
+            payment(4, now - timedelta(hours=2), rub=199),
+            payment(5, signup, stars=136), payment(6, signup, rub=199),
+            payment(7, signup + timedelta(days=6), rub=199), payment(8, signup, stars=136),
+        ])
+        session.add_all([
+            Job(user_id=1, status=JobStatus.DONE, created_at=signup, finished_at=signup + timedelta(days=1)),
+            Job(user_id=2, status=JobStatus.DONE, created_at=signup, finished_at=signup + timedelta(days=8)),
+            Job(user_id=3, kind="cover", status=JobStatus.DONE, created_at=signup, finished_at=signup),
+        ])
+    assert await admin.activation_funnel(now, 7, [6]) == admin.ActivationFunnel(4, 2, 1, 2)
+
+
 async def action(request_id):
     async with repo.session() as session:
         return await session.get(AdminAction, request_id)
@@ -148,13 +180,13 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         await click(control("‹ Ролики"))
         await click(control("‹ Главная"))
         await click(control("Воронка"))
-        assert "Воронка за 30 дней" in requests[-1].text
-        assert "Зарегистрировались: <b>2</b>" in requests[-1].text
-        assert "Сгенерировали первый ролик: <b>1</b> · 50,0%" in requests[-1].text
-        assert "Оплатили: <b>1</b> · 50,0%" in requests[-1].text
+        assert "Первая покупка за 7 дней" in requests[-1].text and "30 дней регистраций" in requests[-1].text
+        assert "Зарегистрировались: <b>1</b>" in requests[-1].text
+        assert "Завершили первый рендер (не доставка): <b>0</b>" in requests[-1].text
+        assert "Впервые оплатили:</b> <b>0</b>" in requests[-1].text  # тестовая оплата была позже D7
         await click(control("7 дней"))
         assert "Зарегистрировались: <b>1</b>" in requests[-1].text
-        assert "Оплатили: <b>0</b>" in requests[-1].text
+        assert "Впервые оплатили:</b> <b>0</b>" in requests[-1].text
         await click(control("‹ Главная"))
         await click(control("Очередь · 1"))
         assert "Обложка · 50% · &lt;stage&gt;" in requests[-1].text

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from aiogram import F, Router
 from aiogram.types import Message, PreCheckoutQuery
 
+from src.bot.keyboards import app_keyboard
 from src.core.config import STARTER_STARS, STARTER_TOKENS, settings
 from src.core.i18n import lang_of, money_text, t, tokens_text
 from src.db import repo
@@ -109,10 +110,14 @@ async def on_paid(message: Message) -> None:
     log.info("оплата: user=%s +%d токенов за %d XTR", user.id, tokens, paid.total_amount)
     lang = lang_of(db_user)
     await message.answer(
-        t("pay.credited", lang, tokens=tokens_text(tokens, lang),
-          balance=tokens_text(fresh.balance if fresh else tokens, lang))
+        payment_confirmation(lang, tokens, fresh.balance if fresh else tokens),
+        reply_markup=app_keyboard("videos", lang, "btn.open_reels"),
     )
     await thank_referrer(message.bot, paid.telegram_payment_charge_id)
+
+
+def payment_confirmation(lang: str, tokens: int, balance: int) -> str:
+    return t("pay.credited", lang, tokens=tokens_text(tokens, lang), balance=tokens_text(balance, lang))
 
 
 def share_text(hundredths: int, lang: str) -> str:

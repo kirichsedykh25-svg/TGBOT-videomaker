@@ -144,7 +144,7 @@ def welcome_inline_keyboard(lang: str | None = None, *, trial: bool = False) -> 
     kb = InlineKeyboardBuilder()
     direct = _app_url("edit")
     kb.button(
-        text=t("btn.try_free" if trial else "kb.start", lang),
+        text=t(("btn.try_free" if trial else "kb.start") if direct else "btn.send_help", lang),
         web_app=WebAppInfo(url=direct) if direct else None,
         callback_data=None if direct else "menu:start",
         icon_custom_emoji_id=None if trial else icons.icon("start"),
@@ -153,8 +153,6 @@ def welcome_inline_keyboard(lang: str | None = None, *, trial: bool = False) -> 
     url = settings.channel_url.strip()
     if url:
         kb.button(text=t("btn.channel", lang), url=url, icon_custom_emoji_id=icons.icon("channel"))
-    # Optional settings entry: never makes the main start button conditional.
-    kb.button(text=t("promo.button_settings", lang), callback_data="promo:show")
     kb.adjust(1)
     return kb.as_markup()
 

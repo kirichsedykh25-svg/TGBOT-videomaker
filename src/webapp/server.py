@@ -2403,13 +2403,16 @@ async def wata_order_status(request: web.Request) -> web.Response:
 
 async def _notify_credit(bot: Any, got: Any) -> None:
     """Сообщение в чат о зачислении. Деньги уже на месте — это только весть."""
+    from src.bot.handlers.payments import payment_confirmation
+    from src.bot.keyboards import app_keyboard
+
     try:
         db_user = await repo.get_user(got.user_id)
         lang = lang_of(db_user) if db_user else "ru"
-        await bot.send_message(got.user_id, t(
-            "pay.credited", lang, tokens=tokens_text(got.tokens, lang),
-            balance=tokens_text(db_user.balance if db_user else got.tokens, lang),
-        ))
+        await bot.send_message(
+            got.user_id, payment_confirmation(lang, got.tokens, db_user.balance if db_user else got.tokens),
+            reply_markup=app_keyboard("videos", lang, "btn.open_reels"),
+        )
     except Exception as e:  # noqa: BLE001
         log.info("wata: весть о зачислении %s не ушла: %s", got.user_id, e)
 

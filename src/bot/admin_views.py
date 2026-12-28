@@ -1,6 +1,6 @@
 """Message and keyboard layouts for the private Telegram admin panel."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html import escape
 from uuid import UUID
 
@@ -317,7 +317,7 @@ async def reel(job_id: UUID) -> Screen:
 
 
 async def funnel(days: int) -> Screen:
-    report = await admin.activation_funnel(datetime.now(timezone.utc) - timedelta(days=days), settings.admin_ids)
+    report = await admin.activation_funnel(datetime.now(timezone.utc), days, settings.admin_ids)
     registered = report.registered
 
     def metric(count: int) -> str:
@@ -325,13 +325,12 @@ async def funnel(days: int) -> Screen:
         return f"<b>{stats.num(count)}</b>{suffix}"
 
     return (
-        f"<b>Воронка за {days} дней</b>\nНовые пользователи, без админов. Доли от регистраций.\n\n"
+        f"<b>Первая покупка за 7 дней</b>\nКогорта: {days} дней регистраций до отсечки в 7 дней назад, без админов. Доли от всей когорты.\n\n"
         f"Зарегистрировались: <b>{stats.num(registered)}</b>\n"
-        f"Создали заказ: {metric(report.ordered)}\n"
-        f"Сгенерировали первый ролик: {metric(report.generated)}\n"
-        f"Сгенерировали второй: {metric(report.returned)}\n\n"
-        f"Оплатили: {metric(report.paid)}\n"
-        f"Оплатили повторно: {metric(report.paid_again)}",
+        f"Создали задачу монтажа: {metric(report.ordered)}\n"
+        f"Завершили первый рендер (не доставка): {metric(report.generated)}\n"
+        f"<b>Впервые оплатили:</b> {metric(report.paid)}\n\n"
+        "Для загрузки, доставки и начала оплаты нет полной истории за окно когорты.",
         keyboard(
             [button(("↻ " if period == days else "") + f"{period} дней", "funnel", period)
              for period in (7, 30)],

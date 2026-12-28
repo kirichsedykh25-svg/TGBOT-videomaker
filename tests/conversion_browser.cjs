@@ -5,12 +5,12 @@ const root=path.join(__dirname,"../src/webapp/static");
 const boot=JSON.parse(fs.readFileSync(process.env.CLIPLY_CONVERSION_BOOT,"utf8"));
 const id="11111111-1111-4111-8111-111111111111", link="https://payment.wata.pro/pay-form/mock";
 let submitted, reel;
-let owner=42,created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[];
+let owner=42,lang="ru",created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[];
 function status() {
- const now=new Date(),expires=new Date(+now+(mode==="live"?3600000:-1000));
+ const now=new Date(),expires=new Date(+now+(["live","declined"].includes(mode)?3600000:-1000));
  return {tokens:23,server_now:now.toISOString(),expires_at:expires.toISOString(),
-   status:mode==="paid"?"paid":mode==="final"?"expired":"pending",
-   final:mode==="paid"||mode==="final",credited:mode==="paid",link_open:mode==="live"};
+   status:mode==="paid"?"paid":mode==="final"?"expired":mode==="declined"?"declined":"pending",
+   final:mode==="paid"||mode==="final",credited:mode==="paid",link_open:["live","declined"].includes(mode)};
 }
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:["--no-sandbox"]});
@@ -30,7 +30,7 @@ function status() {
       ready:no,expand:no,disableVerticalSwipes:no,enableClosingConfirmation:no,disableClosingConfirmation:no,
       setHeaderColor:no,setBackgroundColor:no,setBottomBarColor:no,onEvent:no,BackButton:{onClick:no,show:no,hide:no},
       HapticFeedback:{impactOccurred:no,notificationOccurred:no,selectionChanged:no},colorScheme:"light",
-      isVersionAtLeast:()=>true,openLink:u=>window.fixtureOpen(u),openInvoice:()=>{throw Error("Unexpected invoice UI")},showPopup:no}};
+      isVersionAtLeast:()=>true,openLink:u=>window.fixtureOpen(u),openInvoice:(_,callback)=>{window.invoiceResult=callback},showPopup:no}};
   });
   await page.route("**/*",async r=>{
     const u=new URL(r.request().url()),p=u.pathname,m=r.request().method();
@@ -43,15 +43,21 @@ function status() {
       return r.fulfill({path:f,...(contentType?{contentType}:{})});
     }
     if(p==="/api/bootstrap" && r.request().headers().authorization === "tma invalid") return json({error:"unauthorized"},401);
-    if(p==="/api/bootstrap")return json({...boot,user:{...boot.user,id:owner,balance:23,videos_done:0,lang:"ru",clean_export_unlocked:mode==="paid"&&owner===42}});
-    if(p==="/api/jobs")return json({jobs:reel&&owner===42?[reel]:[],balance:23,clean_export_unlocked:mode==="paid"&&owner===42});
+    const unlocked=mode==="paid"&&(owner===42||owner===44);
+    if(p==="/api/bootstrap")return json({...boot,user:{...boot.user,id:owner,balance:23,videos_done:0,lang,clean_export_unlocked:unlocked}});
+    if(p==="/api/jobs")return json({jobs:reel&&owner!==43?[reel.video_url?{...reel,watermarked:!unlocked,video_url:"/media/fixture.mp4?t=stub&v="+(unlocked?"clean":"trial")}:reel]:[],balance:23,clean_export_unlocked:unlocked});
+    if(p==="/media/fixture.mp4")return r.fulfill({path:process.env.CLIPLY_CONVERSION_VIDEO,contentType:"video/mp4"});
     if(p==="/api/wata/orders"&&m==="POST"){
       created++;
       if(conflict)return json({error:"Уже открыта оплата",code:"pay.starter_pending"},409);
       return json({order_id:id,url:link,tokens:23,...status()});
     }
     if(p==="/api/wata/orders/"+id)return owner===42?json(status()):json({error:"Not found"},404);
-    if(p==="/api/invoice"){invoice++;return json({code:"pay.starter_pending",error:"Уже открыта оплата"},409);}
+    if(p==="/api/invoice"){
+      invoice++;
+      if(conflict)return json({code:"pay.starter_pending",error:"Уже открыта оплата"},409);
+      return json({link:"https://t.me/$fixture-invoice"});
+    }
     if(p==="/api/uploads"&&m==="POST"){uploads++;return json({upload_id:"synthetic-upload",chunk_bytes:1048576,received:r.request().postDataJSON().size});}
     if(p==="/api/uploads/synthetic-upload/finish"&&m==="POST"){
       finishes++;
@@ -113,7 +119,7 @@ function status() {
   await page.locator("#next").click();
   await page.locator('[data-step="2"]:not([hidden])').waitFor();
   assert.equal(await page.locator(".design__foot button").count(),1);
-  assert.match(await page.locator("#trial-edit-notice").textContent(), /199|136/);
+  assert.match(await page.locator("#trial-edit-notice").textContent(), /водяным знаком/);
   // The grid must work at phone widths, without dragging the page or losing
   // the selected cell when the colour drawer is opened far down the list.
   await page.locator('#looks-list [data-value="cinema"]').click();
@@ -175,6 +181,11 @@ function status() {
   await page.locator("#wata-resume-button").click();
   await page.waitForTimeout(100);
   assert.deepEqual(opened,[link,link]);assert.equal(created,1);assert.equal(invoice,0);
+  mode="declined";
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForFunction(()=>document.querySelector("#wata-resume-status").textContent === tr("pay.resume_declined"));
+  assert(await page.locator("#wata-resume-button").isVisible());
+  mode="live";
   // Switching payment-method radio in the same checkout cannot produce an invoice.
   await page.locator("#pay-methods button").last().click();
   assert.equal(await page.locator("#pay").isHidden(),true);
@@ -201,7 +212,80 @@ function status() {
   assert.equal(await page.locator("#wata-resume").isHidden(),true);
   await page.locator("#pay").click(); await page.waitForTimeout(150);
   assert.equal(created,2); assert.equal(opened.length,2); assert.equal(invoice,0);
+
+  // A reel from a Telegram message, first payment (not merely a client callback),
+  // and reopening the exact reel with a clean media URL.
+  conflict=false; owner=44; lang="en"; mode="live";
+  reel={id:"stub",title:"Fixture reel",kind:"video",status:"done",video_url:"stub"};
+  await page.setViewportSize({width:320,height:568});
+  await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
+  await page.getByRole("dialog",{name:"Watermarked preview"}).waitFor();
+  assert(await page.getByRole("button",{name:"Download with watermark"}).isVisible());
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute("aria-label")),"Close");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),"Download with watermark");
+  await page.getByRole("button",{name:/Choose a pack/}).click();
+  await page.locator("#pay:not([hidden])").waitFor();
+  assert.equal(await page.locator("#pay-back").innerText(),"Back to reel");
+  assert(await page.locator("#pay").evaluate(el => {
+    const pay = el.getBoundingClientRect();
+    return pay.bottom <= innerHeight
+      && document.querySelector(".pricing-scroll").getBoundingClientRect().bottom <= pay.top;
+  }));
+  const method=page.getByRole("radiogroup",{name:"Payment method"});
+  await method.locator('[aria-checked="true"]').focus();
+  await page.keyboard.press("ArrowDown");
+  assert.match(await method.locator('[aria-checked="true"]').innerText(), /Stars/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price').innerText(),/136 ⭐/);
+  await page.locator("#pay").click();
+  await page.waitForFunction(()=>typeof window.invoiceResult === "function");
+  assert(await page.locator("#pay").isDisabled());
+  await page.evaluate(()=>window.invoiceResult("cancelled"));
+  await page.waitForFunction(()=>document.querySelector("#pay-status").textContent.includes("cancelled"));
+  await page.evaluate(()=>{window.invoiceResult=null});
+  await page.locator("#pay").click();
+  await page.waitForFunction(()=>typeof window.invoiceResult === "function");
+  await page.evaluate(()=>window.invoiceResult("failed"));
+  await page.waitForFunction(()=>document.querySelector("#pay-status").textContent.includes("unconfirmed"));
+  await page.evaluate(()=>{window.invoiceResult=null});
+  await page.locator("#pay").click();
+  await page.waitForFunction(()=>typeof window.invoiceResult === "function");
+  await page.evaluate(()=>window.invoiceResult("paid"));
+  await page.waitForFunction(()=>document.querySelector("#pay-status").textContent.includes("Waiting"));
+  assert(await page.locator('[data-screen="tariffs"]').isVisible());
+  mode="paid";
+  await page.getByRole("button",{name:"Download without watermark"}).waitFor();
+  assert.match(await page.locator("#sheet video").getAttribute("src"), /v=clean/);
+  assert(!/\bnull\b/.test(await page.locator("#sheet-body").innerText()));
+  assert.equal(invoice,3);
+
+  // Open an old trial message after payment. It should go to the clean reel,
+  // not the offer or the source video. A missing/purged reel must not sell it.
+  await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
+  await page.getByRole("button",{name:"Download without watermark"}).click();
+  assert.match(opened.at(-1), /v=clean&dl=1/);
+  reel={...reel,purged:true};
+  await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
+  await page.getByText("This reel is no longer available. Check Results for other reels.").waitFor();
+  assert(await page.getByRole("dialog").isHidden());
+
+  // Russian checkout: the browser launch alone doesn't unlock anything;
+  // confirmation for the same order opens the exact clean reel.
+  owner=42; lang="ru"; mode="live"; reel={...reel,purged:false};
+  await page.evaluate(() => sessionStorage.removeItem("cliply-wata-order:42"));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
+  await page.getByRole("button",{name:/Выбрать пакет · от 199 ₽/}).click();
+  const buyInBrowser=page.getByRole("button",{name:/К оплате в браузере · 199 ₽/});
+  await buyInBrowser.click();
+  await page.getByRole("button",{name:"Вернуться к оплате"}).waitFor();
+  assert(await page.locator('[data-screen="tariffs"]').isVisible());
+  assert.equal(created,3);
+  mode="paid";
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByRole("button",{name:"Скачать без водяного знака"}).waitFor();
+  assert.match(await page.locator("#sheet video").getAttribute("src"), /v=clean/);
   assert.deepEqual(errors,[]);
-  console.log("PASS: fresh file upload entry, same-order resume, owner reload, expiry/final, owner switch and server conflict; no real network");
+  console.log("PASS: upload, keyboard checkout at 320px, WATA decline/resume/confirmation, Stars cancellation/failure/delay, exact clean reel in RU and EN; no real network");
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

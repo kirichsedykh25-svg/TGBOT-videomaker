@@ -250,7 +250,7 @@ class _StartMsg:
         self.deleted = True
 
 
-def _patch_db(monkeypatch, lang="ru", *, balance=23, videos_done=0, language_code="ru"):
+def _patch_db(monkeypatch, lang="ru", *, balance=23, videos_done=0, language_code="ru", unlocked=False):
     from types import SimpleNamespace
 
     from src.bot.handlers import common
@@ -270,19 +270,24 @@ def _patch_db(monkeypatch, lang="ru", *, balance=23, videos_done=0, language_cod
     async def set_lang(*a, **k):
         return None
 
+    async def clean_export_unlocked(_uid):
+        return unlocked
+
     monkeypatch.setattr(common, "_upsert", upsert)
     monkeypatch.setattr(repo, "set_user_settings", set_settings)
     monkeypatch.setattr(repo, "set_user_lang", set_lang)
+    monkeypatch.setattr(repo, "clean_export_unlocked", clean_export_unlocked)
     return saved
 
 
-@pytest.mark.parametrize("trial_videos,balance,videos_done,trial", [
-    (1, 23, 0, True),  # пробные токены уже на балансе
-    (1, 23, 1, False),  # первый ролик уже готов
-    (1, 0, 0, False),  # монтаж уже в очереди или на балансе не хватает токенов
-    (0, 23, 0, False),  # проба отключена
+@pytest.mark.parametrize("trial_videos,balance,videos_done,unlocked,trial", [
+    (1, 23, 0, False, True),  # пробные токены уже на балансе
+    (1, 23, 1, False, False),  # первый ролик уже готов
+    (1, 0, 0, False, False),  # монтаж уже в очереди или нет токенов
+    (0, 23, 0, False, False),  # проба отключена
+    (1, 46, 0, True, False),  # покупка до первого ролика не обещает пробное превью
 ])
-async def test_start_sends_the_welcome_then_the_menu(monkeypatch, trial_videos, balance, videos_done, trial):
+async def test_start_sends_the_welcome_then_the_menu(monkeypatch, trial_videos, balance, videos_done, unlocked, trial):
     from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
 
     from src.bot.handlers import common
@@ -291,7 +296,7 @@ async def test_start_sends_the_welcome_then_the_menu(monkeypatch, trial_videos, 
     monkeypatch.setattr(common.settings, "tokens_per_video", 23)
     monkeypatch.setattr(common.settings, "free_videos", False)
     monkeypatch.setattr(common.settings, "notify_admin_media", True)
-    saved = _patch_db(monkeypatch, balance=balance, videos_done=videos_done)
+    saved = _patch_db(monkeypatch, balance=balance, videos_done=videos_done, unlocked=unlocked)
     msg = _StartMsg()
     await common.on_start(msg, None)
     assert [type(m) for _, m in msg.sent] == [InlineKeyboardMarkup, ReplyKeyboardMarkup]
@@ -301,8 +306,8 @@ async def test_start_sends_the_welcome_then_the_menu(monkeypatch, trial_videos, 
     assert "закрытом рабочем чате" not in welcome
     assert (t("start.trial", "ru") in welcome) == trial
     if trial:
-        assert all(part in welcome for part in ("бесплатное превью", "водяным знаком", "136 ⭐", "199 ₽", "23 токена"))
-    assert markup.inline_keyboard[0][0].text == ("🎁 Попробовать бесплатно" if trial else "Начать монтаж")
+        assert "бесплатное превью с водяным знаком" in welcome and "₽" not in welcome
+    assert markup.inline_keyboard[0][0].text == ("Выбрать видео для пробы" if trial else "Начать монтаж")
     assert msg.sent[1][0] == "Меню внизу 👇"
     assert {menu.SEEN_FLAG: 1} in saved, "иначе разовая доставка пришлёт клавиатуру ещё раз"
 
@@ -332,7 +337,7 @@ async def test_picking_a_language_greets_with_the_menu_too(monkeypatch):
     assert msg.deleted, "сообщение с выбором языка убирается, а не висит рядом с приветствием"
     assert [type(m) for _, m in msg.sent] == [InlineKeyboardMarkup, ReplyKeyboardMarkup]
     assert t("start.trial", "en") in msg.sent[0][0]
-    assert msg.sent[0][1].inline_keyboard[0][0].text == "🎁 Try for free"
+    assert msg.sent[0][1].inline_keyboard[0][0].text == "Choose a video to try"
     assert {menu.SEEN_FLAG: 1} in saved
 
 

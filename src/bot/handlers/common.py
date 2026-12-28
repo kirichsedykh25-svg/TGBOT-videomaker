@@ -70,15 +70,16 @@ def offer_pack(lang: str) -> str:
     )
 
 
-def can_try_first_reel(db_user: DbUser) -> bool:
+async def can_try_first_reel(db_user: DbUser) -> bool:
     """Показывать пробу до первого ролика, если для монтажа не нужно пополнение."""
     return settings.trial_videos > 0 and db_user.videos_done == 0 and (
         db_user.balance >= settings.tokens_per_video or not settings.charges(is_admin=db_user.is_admin)
-    )
+    ) and not await repo.clean_export_unlocked(db_user.id)
 
 
 def welcome_text(lang: str, *, trial: bool = False) -> str:
-    text = t("start.welcome", lang, brand=settings.brand_name)
+    upload = t("start.upload_app" if webapp_url() else "start.upload_chat", lang)
+    text = f"{t('start.welcome', lang, brand=settings.brand_name)}\n\n{upload} {t('start.no_video', lang)}"
     if trial:
         text += f"\n\n{t('start.trial', lang)}"
     if settings.notify_admin_media:
@@ -165,7 +166,7 @@ async def greet_with_menu(message: Message, lang: str, db_user: DbUser) -> None:
     """
     from src.bot.handlers import menu  # круговой импорт: menu тянет common
 
-    trial = can_try_first_reel(db_user)
+    trial = await can_try_first_reel(db_user)
     await message.answer(
         welcome_text(lang, trial=trial), reply_markup=welcome_inline_keyboard(lang, trial=trial),
     )

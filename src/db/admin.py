@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select, tuple_, update
+from sqlalchemy import func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, load_only
@@ -191,34 +191,40 @@ class ActivationFunnel:
     registered: int
     ordered: int
     generated: int
-    returned: int
     paid: int
-    paid_again: int
 
 
-async def activation_funnel(since: datetime, admins: list[int]) -> ActivationFunnel:
-    cohort = select(User.id).where(User.created_at >= since)
-    if admins:
-        cohort = cohort.where(User.id.not_in(admins))
-    cohort = cohort.cte()
+FIRST_PURCHASE_WINDOW = timedelta(days=7)
+
+
+async def activation_funnel(now: datetime, days: int, admins: list[int]) -> ActivationFunnel:
+    """Read a rolling cohort only after every member has had a full seven days."""
+    mature = now - FIRST_PURCHASE_WINDOW
+    cohort = select(User.id, User.created_at).where(
+        User.created_at > mature - timedelta(days=days), User.created_at <= mature,
+        User.is_admin.is_(False), User.id.not_in(admins),
+    ).cte()
+    deadline = cohort.c.created_at + FIRST_PURCHASE_WINDOW
     edits = (
-        select(Job.user_id, func.count().filter(Job.status == JobStatus.DONE).label("completed"))
+        select(Job.user_id, func.count().filter(
+            Job.status == JobStatus.DONE, Job.finished_at < deadline,
+        ).label("completed"))
         .join(cohort, cohort.c.id == Job.user_id)
-        .where(Job.kind == "video", Job.root_id.is_(None))
+        .where(Job.kind == "video", Job.root_id.is_(None),
+               Job.created_at >= cohort.c.created_at, Job.created_at < deadline)
         .group_by(Job.user_id).subquery()
     )
     payments = (
-        select(Payment.user_id, func.count().label("total"))
+        select(Payment.user_id, func.min(Payment.created_at).label("first_paid_at"))
         .join(cohort, cohort.c.id == Payment.user_id)
+        .where(Payment.tokens > 0, or_(Payment.stars > 0, Payment.rub > 0))
         .group_by(Payment.user_id).subquery()
     )
     report = select(
         func.count(),
         func.count().filter(edits.c.user_id.is_not(None)),
         func.count().filter(edits.c.completed >= 1),
-        func.count().filter(edits.c.completed >= 2),
-        func.count().filter(payments.c.total >= 1),
-        func.count().filter(payments.c.total >= 2),
+        func.count().filter(payments.c.first_paid_at >= cohort.c.created_at, payments.c.first_paid_at < deadline),
     ).select_from(
         cohort.outerjoin(edits, edits.c.user_id == cohort.c.id).outerjoin(payments, payments.c.user_id == cohort.c.id),
     )

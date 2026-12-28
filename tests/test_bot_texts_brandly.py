@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.bot import icons, keyboards
-from src.bot.handlers import common, menu
+from src.bot.handlers import menu
 from src.core.i18n import t
 
 pytestmark = pytest.mark.anyio
@@ -36,7 +36,7 @@ def _rows(markup):
 
 def test_welcome_buttons_green_trial_and_neutral_channel():
     kb = keyboards.welcome_inline_keyboard("ru", trial=True)
-    assert _rows(kb) == [[("🎁 Попробовать бесплатно", "success")], [("Официальный канал", None)], [("Напоминания и предложения", None)]]
+    assert _rows(kb) == [[("Выбрать видео для пробы", "success")], [("Официальный канал", None)]]
     assert kb.inline_keyboard[0][0].web_app.url == "https://example.trycloudflare.com/?screen=edit"
     assert kb.inline_keyboard[1][0].url == "https://t.me/brand_channel"
 
@@ -48,7 +48,7 @@ def test_trial_welcome_falls_back_without_current_app_url():
 
 def test_no_channel_button_without_a_channel(monkeypatch):
     monkeypatch.setattr(keyboards.settings, "channel_url", "")
-    assert _rows(keyboards.welcome_inline_keyboard("ru")) == [[("Начать монтаж", "success")], [("Напоминания и предложения", None)]]
+    assert _rows(keyboards.welcome_inline_keyboard("ru")) == [[("Начать монтаж", "success")]]
 
 
 def test_bottom_menu_colours():
@@ -161,12 +161,16 @@ async def test_every_inline_button_answers(monkeypatch, action):
     async def get_user(_uid):
         return None
 
+    async def clean_export_unlocked(_uid):
+        return False
+
     async def become_partner(_uid):
         return datetime.now(timezone.utc)
 
     monkeypatch.setattr(repo, "upsert_user", upsert)
     monkeypatch.setattr(repo, "referral_stats", stats)
     monkeypatch.setattr(repo, "get_user", get_user)
+    monkeypatch.setattr(repo, "clean_export_unlocked", clean_export_unlocked)
     monkeypatch.setattr(repo, "become_partner", become_partner)
     monkeypatch.setattr(menu, "Message", _Msg)
 

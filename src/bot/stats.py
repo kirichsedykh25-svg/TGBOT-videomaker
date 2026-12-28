@@ -269,7 +269,7 @@ def _share(part: int, whole: int) -> str:
 
 
 async def funnel_lines(lang: str) -> list[str]:
-    """Воронка: кто получил ролик, кто вернулся, кто заплатил."""
+    """Общая активность новых регистраций; не заменяет конверсию D7."""
     try:
         f = await repo.funnel_report(days=FUNNEL_DAYS)
     except Exception as e:  # noqa: BLE001 — остальная сводка доступна без воронки
@@ -281,7 +281,7 @@ async def funnel_lines(lang: str) -> list[str]:
         t("stats.funnel_users", lang, n=users),
         t("stats.funnel_got", lang, n=f["got_reel"], share=_share(f["got_reel"], users)),
         t("stats.funnel_second", lang, n=f["second_reel"], share=_share(f["second_reel"], f["got_reel"])),
-        t("stats.funnel_paid", lang, n=f["paid"], share=_share(f["paid"], f["got_reel"])),
+        t("stats.funnel_paid", lang, n=f["paid"], share=_share(f["paid"], users)),
         t("stats.funnel_again", lang, n=f["paid_again"], share=_share(f["paid_again"], f["paid"])),
         t("stats.funnel_stars", lang, n=f["stars"]),
     ]

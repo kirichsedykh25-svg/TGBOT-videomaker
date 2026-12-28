@@ -542,9 +542,11 @@ html.is-sub .topbar__logo { display: none; }
 .cut-options .card-head { padding-left: 4px; }
 
 .dropzone {
-  display: block; border: 2px dashed var(--line); border-radius: 22px; background: var(--card);
+  position: relative; display: block; border: 2px dashed var(--line); border-radius: 22px; background: var(--card);
   cursor: pointer; transition: border-color 160ms ease, background 160ms ease;
 }
+.dropzone__input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dropzone:has(.dropzone__input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 :root:not([data-theme="light"]) .dropzone { border-color: rgb(255 255 255 / 16%); }
 .dropzone.is-over { border-color: #2db547; }
 .dropzone__empty {
@@ -1199,7 +1201,6 @@ html.is-editor .screens { padding-left: 0; padding-right: 0; }
 .package__main .muted { font-size: 13px; }
 .package__price { text-align: right; display: flex; flex-direction: column; gap: 3px; }
 .package__price b { font-size: 16px; white-space: nowrap; }
-.package__save { font-size: 12px; font-weight: 700; color: var(--ok); }
 .badge {
   align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
   padding: 3px 8px; border-radius: 6px; background: var(--grad); color: #fff;
@@ -1819,9 +1820,34 @@ video.player { min-height: 120px; }
 /* Trial conversion: one compact native-style sheet, real preview and a clear free alternative. */
 .trial-offer { display: grid; gap: 14px; padding: 2px 0 6px; }
 .trial-offer__player { max-height: 35vh; width: 100%; aspect-ratio: auto; }
+@media (max-height: 600px) { .trial-offer__player { max-height: 28vh; } }
 .trial-offer > p.muted { font-size: 14px; line-height: 1.5; }
 .trial-offer__cta, .trial-offer__secondary { width: 100%; }
 .trial-offer__secondary { padding: 11px; text-align: center; }
+.trial-offer__cta, .reel-download, #pay, #wata-resume-button, #packages .badge { color: #0b2512; }
+:root[data-season="ny"] :is(.trial-offer__cta, .reel-download, #pay, #wata-resume-button, #packages .badge) {
+  background: #c9202c; color: #fff;
+}
+#pay-sub { opacity: 1; }
 .trial-inline,.trial-tariff-hint { color: var(--text); background: var(--green-glow); border-radius: 12px; padding: 11px 13px; font-size: 13px; line-height: 1.4; }
 .trial-inline { margin: 0 0 10px; }
 .trial-tariff-hint { margin-bottom: 13px; }
+.payment-status:empty { margin: 0; }
+.payment-status:not(:empty) { margin: 0 0 8px; }
+.payment-links { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.pricing-scroll .balance-box { margin-top: 14px; }
+@media (max-width: 719px) {
+  .main:has(> .screens > [data-screen="tariffs"]:not([hidden])) { padding-bottom: 0; }
+  [data-screen="tariffs"] {
+    display: flex; flex-direction: column;
+    height: calc(var(--view-h, 100dvh) - var(--top-h) - var(--tabbar-h, 72px) - var(--safe-bottom) - 36px);
+  }
+  .pricing-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  [data-screen="tariffs"] .balance-box { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; }
+  [data-screen="tariffs"] .balance-box__head { display: contents; }
+  [data-screen="tariffs"] .balance-box__value { grid-row: 1; grid-column: 2; }
+  [data-screen="tariffs"] .balance-box__value b { font-size: 24px; }
+  #history-open { grid-column: 3; }
+  #balance-note { grid-column: 1 / -1; }
+  .payment-actions { flex: none; padding-top: 6px; border-top: 1px solid var(--line); }
+}

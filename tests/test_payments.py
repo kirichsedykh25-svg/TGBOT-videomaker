@@ -72,3 +72,29 @@ def test_packages_come_from_a_json_list():
     cfg = Settings(_env_file=None, token_packages='[{"tokens": 590, "stars": 10}, {"tokens": 240, "stars": 5}]')
     assert [p.tokens for p in cfg.token_packages] == [240, 590]
     assert cfg.package(590).stars == 10 and cfg.package(1) is None
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+async def test_confirmed_stars_payment_points_to_reels_only_once(db, monkeypatch, lang):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from src.bot import keyboards
+    from src.bot.handlers import payments
+    from src.db import repo
+
+    monkeypatch.setattr(keyboards, "_webapp_url", "https://test.invalid")
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=42, username=None, first_name=None, language_code=lang),
+        successful_payment=SimpleNamespace(invoice_payload="tokens:23", total_amount=136,
+                                           telegram_payment_charge_id="test-charge"),
+        answer=AsyncMock(), bot=object(),
+    )
+    await payments.on_paid(message)
+    await payments.on_paid(message)
+
+    assert await repo.clean_export_unlocked(42)
+    message.answer.assert_awaited_once()
+    assert message.answer.await_args.args[0] == payments.payment_confirmation(lang, 23, 23)
+    [[button]] = message.answer.await_args.kwargs["reply_markup"].inline_keyboard
+    assert button.web_app.url == "https://test.invalid/?screen=videos"

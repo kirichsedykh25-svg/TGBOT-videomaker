@@ -213,12 +213,12 @@ def _callbacks(markup):
     return [b.callback_data for row in markup.inline_keyboard for b in row]
 
 
-def test_optional_promo_is_discoverable_without_blocking_start_or_support():
+def test_optional_promo_stays_in_support_not_first_run():
     from src.bot.keyboards import welcome_inline_keyboard, support_keyboard
     for lang in ("ru", "en"):
         welcome = welcome_inline_keyboard(lang)
         assert _callbacks(welcome)[0] == "menu:start"
-        assert _callbacks(welcome)[-1] == "promo:show"
+        assert "promo:show" not in _callbacks(welcome)
         assert _callbacks(support_keyboard(lang))[-1] == "promo:show"
 
 

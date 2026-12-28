@@ -230,26 +230,26 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # ------------------------------------------------------------ старт и помощь
     "start.welcome": {
-        "ru": "Загрузите видео с речью. {brand} сделает ролик 9:16 с субтитрами. Длинные паузы можно вырезать по желанию.",
-        "en": "Upload a video with speech. {brand} turns it into a 9:16 reel with captions. You can choose to trim long pauses.",
+        "ru": "{brand} сделает из видео с речью вертикальный ролик 9:16 с субтитрами. Длинные паузы можно вырезать по желанию.",
+        "en": "{brand} turns a video with speech into a vertical 9:16 reel with captions. You can also trim long pauses.",
     },
+    "start.upload_app": {"ru": "Пришлите видео в этот чат или выберите файл в приложении.", "en": "Send a video in this chat or choose a file in the app."},
+    "start.upload_chat": {"ru": "Пришлите видео в этот чат.", "en": "Send a video in this chat."},
+    "start.no_video": {"ru": "Нет видео под рукой? Вернитесь, когда оно будет готово.", "en": "No video handy? Come back when you have one."},
+    "btn.send_help": {"ru": "Как отправить видео", "en": "How to send a video"},
     "start.trial": {
-        "ru": "🎁 Первый ролик: бесплатное превью с водяным знаком.\n"
-              "Оригинал + 23 токена: 136 ⭐ или 199 ₽ через СБП (если доступно). Только при первой покупке.",
-        "en": "🎁 Your first preview is free, with a watermark.\n"
-              "Original + 23 tokens: 136 ⭐ or 199 ₽ via SBP where available. First purchase only.",
+        "ru": "Пробный монтаж: бесплатное превью с водяным знаком. Покупать пакет, чтобы посмотреть или сохранить превью, не нужно.",
+        "en": "Try an edit for free: you can watch and save the watermarked preview without buying a pack.",
     },
     "start.privacy": {
         "ru": "<a href='https://cliply.studychinese.app/legal/privacy'>Политика конфиденциальности</a>.",
         "en": "<a href='https://cliply.studychinese.app/legal/privacy'>Privacy policy</a>.",
     },
-    "btn.try_free": {"ru": "🎁 Попробовать бесплатно", "en": "🎁 Try for free"},
+    "btn.try_free": {"ru": "Выбрать видео для пробы", "en": "Choose a video to try"},
     "btn.channel": {"ru": "Официальный канал", "en": "Official channel"},
     "start.steps": {
-        "ru": "Загрузите видео с разборчивой речью: от {min_s} с до {max_m} мин. "
-              "Выберите стиль, и ролик придёт в чат. Обычно за 6–10 минут.",
-        "en": "Upload a video with clear speech ({min_s} s to {max_m} min) and pick a style. "
-              "Your reel will arrive here, usually in 6–10 minutes.",
+        "ru": "Выберите видео с разборчивой речью: от {min_s} с до {max_m} мин. Можно прислать его прямо сюда. Ролик придёт в этот чат; статус виден в «Моих роликах».",
+        "en": "Choose a video with clear speech ({min_s} s to {max_m} min), or send it here. The reel will arrive in this chat. Check progress in My reels.",
     },
     "btn.begin": {"ru": "Выбрать видео", "en": "Choose video"},
     "btn.topup": {"ru": "Пополнить баланс", "en": "Top up"},
@@ -257,8 +257,8 @@ TEXTS: dict[str, dict[str, str]] = {
     # Условия одной строкой под приветствием (`handlers.common.offer_text`).
     # `cost` — цена ролика в токенах, `pack` — самый маленький пакет.
     "start.offer_trial_one": {
-        "ru": "🎁 Первое превью бесплатно, с водяным знаком. Оригинал + 23 токена при первой покупке: 136 ⭐ или 199 ₽ через СБП (если доступно). Дальше: {cost} за ролик, пакеты от {pack}.",
-        "en": "🎁 First preview: free, with a watermark. Original + 23 tokens on your first purchase: 136 ⭐ or 199 ₽ via SBP where available. After that: {cost} per reel, packs from {pack}.",
+        "ru": "Первое превью бесплатно, с водяным знаком. Дальше: {cost} за ролик. Актуальные пакеты — в «Тарифах».",
+        "en": "Your first watermarked preview is free. Later edits cost {cost} each. See current packs under Pricing.",
     },
     "start.offer_trial_many": {
         "ru": "🎁 Первые {trial}: бесплатные превью с водяным знаком. Дальше ролик стоит {cost}, пакеты от {pack}.",
@@ -294,6 +294,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Готовые ролики и статус монтажа",
         "en": "Finished reels and editing status",
     },
+    "btn.open_reels": {"ru": "Открыть мои ролики", "en": "Open My reels"},
+    "btn.view_packages": {"ru": "Выбрать пакет", "en": "Choose a pack"},
     "menu.balance": {
         "ru": "Баланс: {balance}\nХватит на {enough}",
         "en": "Balance: {balance}\nEnough for {enough}",
@@ -425,14 +427,11 @@ TEXTS: dict[str, dict[str, str]] = {
     # FAQ собирается из кусков (`menu.faq_text`): цена и сроки берутся из настроек.
     "faq.title": {"ru": "Частые вопросы", "en": "FAQ"},
     "faq.cost_paid": {
-        "ru": "💰 Сколько стоит ролик?\nОдин монтаж стоит {cost}.{trial} Пакеты токенов и цены можно посмотреть "
-              "в разделе «Баланс» приложения{pack}.",
-        "en": "💰 What does a reel cost?\nOne edit is {cost}.{trial} Token packs and prices are "
-              "in the app, “Balance” section{pack}.",
+        "ru": "💰 Сколько стоит ролик?\nОдин монтаж стоит {cost}.{trial} Пакеты и способы оплаты — в «Тарифах». Первая подтверждённая покупка пакета открывает скачивание сохранённых роликов без водяного знака. Токены пакета остаются на балансе.",
+        "en": "💰 What does a reel cost?\nOne edit is {cost}.{trial} See packs and payment methods under Pricing. Your first confirmed pack purchase unlocks watermark-free downloads of saved reels. The pack's tokens stay in your balance.",
     },
     "faq.trial_one": {"ru": " Первое превью бесплатно, с водяным знаком.", "en": " Your first watermarked preview is free."},
     "faq.trial_many": {"ru": " Первые {trial}: бесплатные превью с водяным знаком.", "en": " Your first {trial}: free watermarked previews."},
-    "faq.pack": {"ru": ": пакеты от {pack}", "en": ": packs from {pack}"},
     "faq.limits": {
         "ru": "🎬 Какие видео подходят?\nОт {min_s} с до {max_m} мин, где вы говорите на камеру. "
               "Горизонтальное видео тоже подойдёт. Кадрирую его в 9:16.",
@@ -469,7 +468,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "/preset: стиль субтитров\n"
             "/stats: статистика\n"
             "/promo: напоминания и предложения\n\n"
-            "Проблема с роликом? Откройте «Поддержку»."
+            "Статус и скачивание — в «Моих роликах», пакеты — в «Балансе». Нужна помощь с роликом или оплатой? Откройте «Поддержку»."
         ),
         "en": (
             "/start: menu\n"
@@ -477,7 +476,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "/preset: caption style\n"
             "/stats: stats\n"
             "/promo: reminders and offers\n\n"
-            "Problem with a reel? Open “Support”."
+            "Check progress and downloads in My reels, or find packs under Balance. For help with a reel or payment, open Support."
         ),
     },
     "preset.current": {
@@ -513,9 +512,9 @@ TEXTS: dict[str, dict[str, str]] = {
     # Воронка для владельца. Доля у каждого шага — от предыдущего значимого:
     # «получили ролик» от пришедших, «вернулись» и «заплатили» от получивших,
     # «заплатили ещё раз» от заплативших.
-    "stats.funnel_head": {"ru": "\nВоронка за {days} дней:", "en": "\nFunnel, last {days} days:"},
+    "stats.funnel_head": {"ru": "\nАктивность зарегистрированных за {days} дней (без окна D7):", "en": "\nActivity for users registered in the last {days} days (not a D7 cohort):"},
     "stats.funnel_users": {"ru": "  Пришли: {n}", "en": "  Joined: {n}"},
-    "stats.funnel_got": {"ru": "  Получили ролик: {n} ({share})", "en": "  Got a reel: {n} ({share})"},
+    "stats.funnel_got": {"ru": "  Есть готовый рендер: {n} ({share})", "en": "  Have a completed render: {n} ({share})"},
     "stats.funnel_second": {"ru": "  Сделали второй: {n} ({share})", "en": "  Made a second one: {n} ({share})"},
     "stats.funnel_paid": {"ru": "  Заплатили: {n} ({share})", "en": "  Paid: {n} ({share})"},
     "stats.funnel_again": {"ru": "  Заплатили ещё раз: {n} ({share})", "en": "  Paid again: {n} ({share})"},
@@ -543,10 +542,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "video.long_requirements": {"ru": "Длиннее 3 мин.: до 120 МиБ суммарно, 1080p/30 к/с. Результат — до 720p/30 к/с. Файлы побольше загрузите в приложении.", "en": "Over 3 min: up to 120 MiB total, 1080p/30 fps. Output: up to 720p/30 fps. Upload larger files in the app."},
     "video.too_long": {"ru": "Видео длиннее {max_m} мин. Пришлите кусок покороче.", "en": "The video is longer than {max_m} min. Send a shorter clip."},
     "video.no_balance": {
-        "ru": "Не хватает токенов. Монтаж стоит {cost}.",
-        "en": "Not enough tokens. This edit costs {cost}.",
+        "ru": "На этот монтаж нужно {cost}. Выберите пакет, а после зачисления пришлите видео снова.",
+        "en": "This edit costs {cost}. Choose a pack, then resend the video once the tokens are added.",
     },
-    "video.accepted": {"ru": "Ролик в очереди.", "en": "Reel queued."},
+    "video.accepted": {"ru": "Видео в очереди. Можно закрыть чат: я пришлю готовый ролик сюда.", "en": "Video queued. You can close the chat; I'll send the reel here when it's ready."},
+    "video.status_delayed": {"ru": "Монтаж занимает больше времени. Проверьте статус в «Моих роликах». Не загружайте то же видео повторно, пока оно в работе.", "en": "This edit is taking longer. Check My reels and don't upload the same video again while it's in progress."},
     "video.admin_media_notice": {
         "ru": "Команда ClipLy может видеть исходник и готовый ролик в закрытом рабочем чате для проверки качества и разбора сбоев. <a href='https://cliply.studychinese.app/legal/privacy'>Политика конфиденциальности</a>.",
         "en": "The ClipLy team may see your source video and finished reel in a private workspace chat to check quality and investigate failures. <a href='https://cliply.studychinese.app/legal/privacy'>Privacy policy</a>.",
@@ -696,23 +696,26 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # ------------------------------------------------------------ оплата
     "pay.bad_payload": {"ru": "Счёт не распознан. Откройте приложение и выберите пакет заново.", "en": "Invoice not recognised. Open the app and pick a package again."},
-    "pay.stars_only": {"ru": "Оплата принимается только звёздами.", "en": "Only Telegram Stars are accepted."},
+    "pay.stars_only": {"ru": "Этот счёт можно оплатить только звёздами. Другие доступные способы — в «Тарифах».", "en": "This invoice requires Telegram Stars. See Pricing for other available methods."},
     "pay.starter_used": {"ru": "Стартовый пакет доступен только до первой подтверждённой покупки.", "en": "The starter pack is only available before your first confirmed purchase."},
     "pay.starter_pending": {"ru": "Завершите начатую оплату или дождитесь, пока ссылка истечёт.", "en": "Finish your open checkout or wait for the link to expire."},
     "pay.price_changed": {"ru": "Цена изменилась. Откройте приложение и выберите пакет заново.", "en": "The price has changed. Open the app and pick a package again."},
     "pay.unrecognized": {"ru": "Оплата прошла, но пакет не распознан. Напишите в поддержку для зачисления.", "en": "Payment went through but the package wasn't recognized. Contact support to get it credited."},
-    "pay.credited": {"ru": "Зачислено: {tokens}. На балансе: {balance}.", "en": "Added {tokens}. Balance: {balance}."},
+    "pay.credited": {
+        "ru": "Оплата подтверждена. Зачислено: {tokens}. Баланс: {balance}.\n\nВ «Моих роликах» можно скачать сохранённые ролики без водяного знака.",
+        "en": "Payment confirmed. Added {tokens}. Balance: {balance}.\n\nGo to My reels to download saved reels without a watermark.",
+    },
     "pay.invoice_title": {"ru": "{tokens}", "en": "{tokens}"},
     "pay.invoice_description": {
-        "ru": "Монтаж вертикальных роликов: субтитры, нарезка пауз, кадр 9:16.",
-        "en": "Vertical reel editing: captions, pause cutting, 9:16 framing.",
+        "ru": "Токены для монтажа. Первая покупка пакета также открывает скачивание сохранённых роликов без водяного знака.",
+        "en": "Tokens for editing. Your first pack purchase also unlocks watermark-free downloads of saved reels.",
     },
     "pay.invoice_label": {"ru": "{tokens}", "en": "{tokens}"},
 
     # ------------------------------------------------------------ приложение (ответы API)
-    "btn.unlock_original": {"ru": "Открыть оригинал", "en": "Unlock original"},
-    "video.trial_caption": {"ru": "Превью с водяным знаком. Первое пополнение откроет этот ролик в полном качестве и без знака.\nСтартовый пакет: 23 токена за 136 ⭐ или 199 ₽ через СБП (если доступно).",
-                            "en": "Watermarked preview. Your first top-up unlocks this reel in full quality without the watermark.\nStarter pack: 23 tokens for 136 ⭐ or 199 ₽ via SBP where available."},
+    "btn.unlock_original": {"ru": "Версия без водяного знака", "en": "Watermark-free version"},
+    "video.trial_caption": {"ru": "Превью с водяным знаком. Первая покупка пакета откроет скачивание без знака, а токены пакета останутся на балансе.",
+                            "en": "Watermarked preview. Your first pack purchase unlocks watermark-free downloads. The pack's tokens stay in your balance."},
     "api.trial_unavailable": {"ru": "Пробная версия пока недоступна. Попробуйте открыть ролик ещё раз.",
                               "en": "The trial preview is not available yet. Please open the video again."},
     "api.empty_file": {"ru": "Пустой файл.", "en": "The file is empty."},
@@ -832,8 +835,8 @@ TEXTS: dict[str, dict[str, str]] = {
                             "en": "Not enough tokens for a new version."},
     "api.not_ready": {"ru": "Ролик ещё не готов.", "en": "The video isn't ready yet."},
     "api.purged": {
-        "ru": "Ролик удалён с сервера по сроку хранения. В чате он остался.",
-        "en": "The video was removed from the server after the storage period. It's still in your chat.",
+        "ru": "Срок хранения истёк. Если ролик был отправлен в чат, поищите его там.",
+        "en": "Storage expired. If the reel was sent to chat, look for it there.",
     },
     "api.resend_failed": {
         "ru": "Не получилось отправить в чат. Напишите боту /start и попробуйте ещё раз.",

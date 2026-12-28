@@ -18,7 +18,7 @@ from aiogram import BaseMiddleware, Bot, F, Router
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from src.bot.handlers.common import can_try_first_reel, offer_pack
+from src.bot.handlers.common import can_try_first_reel
 from src.bot.handlers.payments import share_text
 from src.bot.keyboards import (
     app_keyboard, balance_keyboard, main_keyboard, share_keyboard, support_keyboard,
@@ -155,7 +155,7 @@ async def run_action(action: str | None, message: Message, db_user, bot: Bot, us
         )
         if settings.max_video_seconds > 180:
             text += "\n\n" + t("video.long_requirements", lang)
-        if can_try_first_reel(db_user):
+        if await can_try_first_reel(db_user):
             text += f"\n\n{t('start.trial', lang)}"
         await message.answer(
             text, reply_markup=app_keyboard("edit", lang, "btn.begin", "start", style="success"),
@@ -171,7 +171,7 @@ async def run_action(action: str | None, message: Message, db_user, bot: Bot, us
             reply_markup=balance_keyboard(lang),
         )
     elif action == "videos":
-        await message.answer(t("menu.videos", lang), reply_markup=app_keyboard("videos", lang))
+        await message.answer(t("menu.videos", lang), reply_markup=app_keyboard("videos", lang, "btn.open_reels"))
     elif action == "referral":
         # Ссылка несёт код приглашения (`src/core/referral.py`): без него бонус
         # пригласившему не привязать — `/start` разбирает именно этот параметр.
@@ -287,11 +287,7 @@ def faq_text(lang: str) -> str:
         trial_line = t("faq.trial_one", lang)
     else:
         trial_line = t("faq.trial_many", lang, trial=f"{trial} {videos_word(trial, lang)}")
-    pack = offer_pack(lang)
-    price = t(
-        "faq.cost_paid", lang, cost=cost, trial=trial_line,
-        pack=t("faq.pack", lang, pack=pack) if pack else "",
-    )
+    price = t("faq.cost_paid", lang, cost=cost, trial=trial_line)
     days = settings.storage_retention_days
     storage = (
         t("faq.storage", lang, days=f"{days} {days_word(days, lang)}") if days > 0
