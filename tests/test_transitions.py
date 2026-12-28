@@ -323,3 +323,20 @@ def test_the_formula_is_deterministic(probe):
     source = MOTION.read_text(encoding="utf-8")
     code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith(("*", "/")))
     assert "Math.random" not in code and "Date" not in code
+
+
+def test_progress_only_changes_embedded_bar_in_version_plan():
+    from src.core.options import JobOptions, job_settings
+
+    edl = talk(cuts=three_pieces())
+    cfg = Settings(_env_file=None, bot_token="x", progress_bar=True)
+    opts = JobOptions(progress=False)
+    def build(options):
+        return filmed_plan(edl, "video.mp4", backend="remotion", video_duration=edl.timeline().duration, fps=FPS,
+                           width=1080, height=1920, preset=load_preset("pulse"), apply_cuts=True,
+                           cfg=job_settings(cfg, options))
+    off = build(opts).meta
+    on = build(opts.model_copy(update={"progress": True})).meta
+    assert "progress" not in off and on["progress"]["height"] >= 4
+    assert {k: v for k, v in on.items() if k != "progress"} == off
+    assert cfg.progress_bar is True
