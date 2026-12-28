@@ -417,53 +417,69 @@ async def process_video(
         # Шаг необязательный, как и раньше: модель недоступна — заголовка нет,
         # титра нет, ролик собирается.
         #
-        # Заголовок, картинки и графика идут В ФОНЕ, пока режутся паузы и
-        # кадрируется видео: это минута-полторы ожидания GPT и генерации
-        # картинок, а нарезке и кропу из них не нужно ничего — они читают
-        # только `edl.cuts`. Ждут их звук (эффекты на вставках, `edl.broll`),
-        # замер яркости и маска (титр, вставки) и план. Порядок внутри цепочки
-        # прежний: графика обходит вставки (`overlay_rules`), значит после них.
+        # Заголовок, подбор музыки и b-roll не зависят друг от друга:
+        # первые два читают только текст/длительность, а b-roll — слова и
+        # монтажные окна, не title/music. Запускаем все три одновременно с
+        # нарезкой и кропом. Графика по-прежнему ждёт готовые вставки и титр,
+        # звук — готовый лист. Платных вызовов не прибавляется; последовательность
+        # генерации связанных b-roll-картинок внутри plan_and_fetch не меняется.
         # Прогресс цепочка не сообщает: полоса шла бы назад от «кадрирую».
         async def dress() -> tuple[dict[str, Any] | None, int]:
-            t = time.perf_counter()
-            metadata = await make_metadata(
-                asr.text, edl.out_duration, llm=llm, language=asr.language, cfg=cfg
-            )
-            title = (metadata or {}).get("title")
-            # Галочка «Заголовок в начале»: без текста в листе титра нет ни в
-            # этом ролике, ни в его перерендере — и маска «за головой» под него
-            # не считается (`matte.measure_behind`).
-            if options.title and isinstance(title, str) and title.strip():
-                edl.title = title.strip()
-            mark("metadata", t)
-
-            # ------------------------------------------------------ музыка
-            # Галочка «Фоновая музыка»: модель выбирает трек библиотеки под
-            # смысл речи (`pipeline/music.py`), выбор ложится в лист — сведение
-            # и перерендер берут его оттуда. Свой трек человека («Музыка по
-            # ссылке») главнее: с ним подбор не запускается вовсе.
-            if options.music and music_file is None and cfg.audio_post_enabled:
+            async def title_and_metadata() -> dict[str, Any] | None:
                 t = time.perf_counter()
-                track = await pick_music(
+                metadata = await make_metadata(
                     asr.text, edl.out_duration, llm=llm, language=asr.language, cfg=cfg
                 )
-                if track is not None:
-                    edl.music = music_spec(track, target_lufs=style.audio.target_lufs)
-                mark("music", t)
+                title = (metadata or {}).get("title")
+                # Галочка «Заголовок в начале»: без текста в листе титра нет ни в
+                # этом ролике, ни в его перерендере.
+                if options.title and isinstance(title, str) and title.strip():
+                    edl.title = title.strip()
+                mark("metadata", t)
+                return metadata
 
-            # ------------------------------------------------------ b-roll
-            broll_used = 0
-            # В «Двух видео» картинок нет вовсе: верхнюю половину пользователь
-            # показал сам, и ИИ ничего в кадр не добавляет (решение владельца).
-            if cfg.broll_enabled and options.broll and top_seconds is None and llm is not None and llm.ready:
-                t = time.perf_counter()
-                try:
-                    broll_used = await broll_mod.plan_and_fetch(
-                        edl, src, work / "broll", llm=llm, info=info, cfg=cfg
+            async def choose_music() -> None:
+                # Свой трек человека главнее: с ним подбор не запускается вовсе.
+                if options.music and music_file is None and cfg.audio_post_enabled:
+                    t = time.perf_counter()
+                    track = await pick_music(
+                        asr.text, edl.out_duration, llm=llm, language=asr.language, cfg=cfg
                     )
-                except Exception as e:  # noqa: BLE001 — b-roll необязателен, ролик важнее
-                    log.warning("b-roll пропущен: %s", e)
-                mark("broll", t)
+                    if track is not None:
+                        edl.music = music_spec(track, target_lufs=style.audio.target_lufs)
+                    mark("music", t)
+
+            async def pictures() -> int:
+                # В «Двух видео» картинок нет вовсе: верхнюю половину
+                # пользователь показал сам, и ИИ ничего в кадр не добавляет.
+                broll_used = 0
+                if cfg.broll_enabled and options.broll and top_seconds is None and llm is not None and llm.ready:
+                    t = time.perf_counter()
+                    try:
+                        broll_used = await broll_mod.plan_and_fetch(
+                            edl, src, work / "broll", llm=llm, info=info, cfg=cfg
+                        )
+                    except Exception as e:  # noqa: BLE001 — b-roll необязателен, ролик важнее
+                        log.warning("b-roll пропущен: %s", e)
+                    mark("broll", t)
+                return broll_used
+
+            # gather без cleanup оставил бы дочерние запросы в фоне, если
+            # один из них неожиданно упал. Сохраняем исходную ошибку, а
+            # отмену задачи доводим до каждого запроса перед выходом.
+            metadata_task = asyncio.create_task(title_and_metadata())
+            music_task = asyncio.create_task(choose_music())
+            pictures_task = asyncio.create_task(pictures())
+            pending = (metadata_task, music_task, pictures_task)
+            try:
+                await asyncio.gather(*pending)
+            finally:
+                for task in pending:
+                    if not task.done():
+                        task.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
+            metadata = metadata_task.result()
+            broll_used = pictures_task.result()
 
             # ------------------------------------------------------ графика
             # Плашки, стикеры, декор и сцены по субтитрам (`pipeline/visuals.py`).
@@ -733,10 +749,12 @@ async def process_video(
     finally:
         # Нарезка или кроп упали (или задачу отменили), а фоновая цепочка ещё
         # ждёт GPT: зря тратить деньги и держать соединения незачем.
-        if dressing is not None and not dressing.done():
-            dressing.cancel()
-        if sound is not None and not sound.done():
-            sound.cancel()
+        pending = [task for task in (dressing, sound) if task is not None]
+        for task in pending:
+            if not task.done():
+                task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
         # Копия ещё собирается, а ролик уже упал или отменён: процесс снять.
         if light is not None:
             light.stop()
