@@ -2935,6 +2935,7 @@ function renderTariffs() {
   }
   $("#packages").replaceChildren(...facts.map((p) => {
     const on = p.tokens === state.pkg;
+    const rubFirst = p.rub > 0 && (state.boot.pay_methods || []).some((m) => m.key === "sbp" && p.rub >= (m.min_rub || 0));
     return el("button", {
       class: "package", type: "button", role: "radio", "aria-checked": on ? "true" : "false",
       onclick: () => { state.pkg = p.tokens; haptic(); renderTariffs(); },
@@ -2948,11 +2949,9 @@ function renderTariffs() {
           tr("pkg.per", { n: p.videos, w: videosWord(p.videos) }) }),
       ]),
       el("span", { class: "package__price" }, [
-        el("b", { text: p.starter && (state.boot.pay_methods || []).some((m) => m.key === "sbp") && state.payMethod !== "stars"
-          ? `${fmtRub(p.rub)} ₽` : `${p.stars} ⭐` }),
-        p.starter ? ((state.boot.pay_methods || []).some((m) => m.key === "sbp")
-          ? el("span", { class: "muted", text: state.payMethod === "stars" ? `${fmtRub(p.rub)} ₽ · СБП` : `${p.stars} ⭐` }) : null)
-          : p.rub ? el("span", { class: "muted", text: tr("pkg.rub", { n: fmtRub(p.rub) }) }) : null,
+        el("b", { text: rubFirst ? `${fmtRub(p.rub)} ₽` : `${p.stars} ⭐` }),
+        rubFirst ? el("span", { class: "muted", text: `${p.stars} ⭐` })
+          : (!p.starter && p.rub ? el("span", { class: "muted", text: tr("pkg.rub", { n: fmtRub(p.rub) }) }) : null),
         p.save > 0 ? el("span", { class: "package__save", text: tr("pkg.save", { n: p.save }) }) : null,
       ]),
     ]);
