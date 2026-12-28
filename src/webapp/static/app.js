@@ -65,11 +65,11 @@ const I18N = {
     "opt.sfx": "Звуковые эффекты", "opt.broll": "Медиа-карточки", "opt.camera": "Движение камеры",
     "opt.studio": "Студийный звук", "opt.tracking": "Слежение за головой", "opt.transitions": "Переходы",
     "opt.grade": "Цветокоррекция", "opt.smooth": "Плавность 60 к/с", "opt.visuals": "Графика и стикеры",
-    "opt.title": "Заголовок в начале", "opt.progress": "Полоса прогресса", "opt.music": "Фоновая музыка",
+    "opt.title": "Заголовок в начале", "opt.progress": "Полоса прогресса в видео", "opt.music": "Фоновая музыка",
     "opt.captions": "Субтитры",
     "help.captions": ["Субтитры", "Текст вашей речи поверх видео в выбранном стиле. Если выключить субтитры, нарезка, звук, картинки и графика останутся."],
     "help.music": ["Фоновая музыка", "Выберите трек из библиотеки с помощью ИИ или загрузите своё аудио. Громкость можно настроить."],
-    "help.cut": ["Нарезка", "По умолчанию все паузы остаются. Если выбрать «Вырезать паузы», уберём паузы дольше 1,2 секунды и затяжные «эээ». Обычные вдохи и слова-паразиты оставим."],
+    "help.cut": ["Нарезка", "При включении убираем затяжную тишину и уверенно распознанные заминки. Бережём короткие вдохи и границы фраз, сомнительную речь оставляем. После монтажа можно обрезать видео вручную."],
     "help.sfx": ["Звуковые эффекты", "«Whoosh» на появлении медиа-карточки, при смене крупности и на въезде кадра сбоку. Громкость голоса выравнивается в любом случае."],
     "help.studio": ["Студийный звук", "Убираем гул и шипение, приглушаем свистящие, добавляем голосу разборчивости и плотности. Выключите, если хотите сохранить исходное звучание. Тогда выровняем только громкость."],
     "help.tracking": ["Слежение за головой", "Кадр плавно едет за вами, когда вы двигаетесь, и лицо остаётся в центре. Выключите, если снимаете со штатива и хотите неподвижный кадр: он встанет по вашему обычному положению."],
@@ -130,10 +130,15 @@ const I18N = {
     "ed.position": "Расположение текста", "ed.size": "Размер текста",
     "ed.pos.auto": "Как в ролике", "ed.pos.top": "Сверху", "ed.pos.center": "По центру", "ed.pos.bottom": "Снизу",
     "ed.size.s": "Маленький", "ed.size.m": "Средний", "ed.size.l": "Крупный",
-    "ed.trim": "Вырезать", "ed.trim_split": "Разрезать", "ed.trim_delete": "Удалить",
+    "ed.trim": "Обрезать", "ed.trim_split": "Разрезать", "ed.trim_delete": "Удалить",
     "ed.trim_restore": "Вернуть", "ed.trim_done": "Готово", "ed.trim_piece": "Кусок {s} с · {t}",
     "ed.trim_piece_cut": "Вырезано {s} с · {t}", "ed.trim_pick": "Нажмите на кусок ленты, чтобы выбрать его",
-    "ed.trim_hint": "Разрежьте по белой линии с обеих сторон фрагмента. Выберите его и нажмите «Удалить».",
+    "ed.trim_hint": "Отметьте начало и конец или разрежьте ленту. Исходный ролик сохранится.",
+    "ed.trim_start": "Начало, с", "ed.trim_end": "Конец, с", "ed.trim_mark": "Текущая позиция",
+    "ed.trim_range": "Удалить отрезок", "ed.trim_summary": "Останется {left} · вырезано {cut} с",
+    "ed.trim_invalid": "Укажите начало и конец внутри ролика, не короче 0,04 с.",
+    "ed.trim_limit": "До 30 вырезов на версию. Объедините соседние отрезки.",
+    "ed.progress_hint": "Показывать линию вверху готового видео. Изменится после новой сборки.",
     "ed.trim_all": "Так в ролике ничего не останется", "ed.trim_edge": "Здесь уже край куска",
     "ed.zoom_in": "Крупнее", "ed.zoom_out": "Мельче",
     "ed.layout": "Оформление", "ed.layout.backdrop": "Смена фона", "ed.layout.paper": "Белый лист",
@@ -167,7 +172,7 @@ const I18N = {
     "ed.preview": "После сборки", "ed.changed": "изменено", "ed.preview_cut": "вырезано: {w}",
     "ed.hint": "Правок: {n}.",
     "ed.global": "общие настройки для всего ролика",
-    "jobs.edit": "Редактировать", "jobs.version": "{t} · версия {n}",
+    "jobs.edit": "Редактировать", "jobs.trim": "Обрезать видео", "jobs.version": "{t} · версия {n}",
     "jobs.download": "Скачать оригинал", "jobs.download_cover": "Скачать изображение",
     "trial.ready": "Ваш ролик готов",
     "trial.starter": "Стартовый пакет",
@@ -301,11 +306,11 @@ const I18N = {
     "opt.sfx": "Sound effects", "opt.broll": "Media cards", "opt.camera": "Camera movement",
     "opt.studio": "Studio sound", "opt.tracking": "Head tracking", "opt.transitions": "Transitions",
     "opt.grade": "Colour correction", "opt.smooth": "Smooth 60 fps", "opt.visuals": "Graphics and stickers",
-    "opt.title": "Opening title", "opt.progress": "Progress bar", "opt.music": "Background music",
+    "opt.title": "Opening title", "opt.progress": "In-video progress bar", "opt.music": "Background music",
     "opt.captions": "Captions",
     "help.captions": ["Captions", "Your speech as text over the video, in the chosen style. Turn it off and the reel is made without captions: cuts, sound, images and graphics stay."],
     "help.music": ["Background music", "Let AI pick a track from the library or upload your own audio. Adjust its volume."],
-    "help.cut": ["Cutting", "All pauses stay by default. Choose “Cut pauses” to remove pauses longer than 1.2 seconds and drawn-out “umms”. Normal breaths and filler words stay."],
+    "help.cut": ["Cutting", "When enabled, remove extended silence and confidently detected hesitations. Preserve short breaths, phrase boundaries and uncertain speech. You can also trim manually after editing."],
     "help.sfx": ["Sound effects", "A “whoosh” when a media card appears, when the shot size changes and when the frame slides in. Voice loudness is levelled either way."],
     "help.studio": ["Studio sound", "We remove hum and hiss, soften harsh “s” sounds and make the voice clearer and fuller. If you turn it off, we'll only level the loudness and leave the rest of the sound as recorded."],
     "help.tracking": ["Head tracking", "The frame follows you smoothly as you move, keeping your face centred. Turn it off if you shoot on a tripod and want a still frame: it settles on your usual position."],
@@ -366,10 +371,15 @@ const I18N = {
     "ed.position": "Text position", "ed.size": "Text size",
     "ed.pos.auto": "As in the reel", "ed.pos.top": "Top", "ed.pos.center": "Centre", "ed.pos.bottom": "Bottom",
     "ed.size.s": "Small", "ed.size.m": "Medium", "ed.size.l": "Large",
-    "ed.trim": "Cut", "ed.trim_split": "Split", "ed.trim_delete": "Delete",
+    "ed.trim": "Trim", "ed.trim_split": "Split", "ed.trim_delete": "Delete",
     "ed.trim_restore": "Restore", "ed.trim_done": "Done", "ed.trim_piece": "Piece {s} s · {t}",
     "ed.trim_piece_cut": "Cut {s} s · {t}", "ed.trim_pick": "Tap a piece of the strip to select it",
-    "ed.trim_hint": "Split at the white line on both sides of the clip. Select it and tap Delete.",
+    "ed.trim_hint": "Mark start and end, or split the filmstrip. Your original stays saved.",
+    "ed.trim_start": "Start, sec", "ed.trim_end": "End, sec", "ed.trim_mark": "Current position",
+    "ed.trim_range": "Remove range", "ed.trim_summary": "Remaining {left} · removed {cut} s",
+    "ed.trim_invalid": "Choose start and end within the reel, at least 0.04 s apart.",
+    "ed.trim_limit": "Up to 30 cuts per version. Merge adjacent ranges.",
+    "ed.progress_hint": "Show a line at the top of the finished video. Changes after rebuilding.",
     "ed.trim_all": "Nothing would be left in the reel", "ed.trim_edge": "There is already an edge here",
     "ed.zoom_in": "Zoom in", "ed.zoom_out": "Zoom out",
     "ed.layout": "Layout", "ed.layout.backdrop": "New background", "ed.layout.paper": "White sheet",
@@ -403,7 +413,7 @@ const I18N = {
     "ed.preview": "After the build", "ed.changed": "changed", "ed.preview_cut": "cut: {w}",
     "ed.hint": "Edits: {n}.",
     "ed.global": "general settings apply to the whole reel",
-    "jobs.edit": "Edit", "jobs.version": "{t} · version {n}",
+    "jobs.edit": "Edit", "jobs.trim": "Trim video", "jobs.version": "{t} · version {n}",
     "jobs.download": "Download original", "jobs.download_cover": "Download image",
     "trial.ready": "Your reel is ready",
     "trial.starter": "Starter pack",
@@ -2684,6 +2694,9 @@ function openPlayer(j) {
       j.editable ? el("button", {
         class: "btn-soft", type: "button", text: tr("jobs.edit"), onclick: () => openEditor(j.id),
       }) : null,
+      j.editable ? el("button", {
+        class: "btn-soft", type: "button", text: tr("jobs.trim"), onclick: () => openEditor(j.id, {trim: true}),
+      }) : null,
       el("button", {
         class: "btn-soft", type: "button", text: tr(isCover(j) ? "jobs.download_cover" : j.watermarked ? "trial.free_download" : "jobs.download"), onclick: () => downloadJob(j),
       }),
@@ -3114,6 +3127,8 @@ const editor = {
   preset: null,
   accent: null,
   grade: true,
+  progress: true,
+  trimOnOpen: false,
   photoThumbs: new Map(),
   past: [],
   future: [],
@@ -3128,15 +3143,16 @@ const editor = {
   quietUntil: 0,
 };
 
-function openEditor(jobId) {
+function openEditor(jobId, {trim = false} = {}) {
   haptic();
+  editor.trimOnOpen = trim;
   editor.jobId = jobId;
   editor.data = null;
   go("editor");
 }
 
 function edSnapshot() {
-  return JSON.stringify({ edits: editor.edits, preset: editor.preset, accent: editor.accent, grade: editor.grade });
+  return JSON.stringify({ edits: editor.edits, preset: editor.preset, accent: editor.accent, grade: editor.grade, progress: editor.progress });
 }
 function edRestore(raw) {
   const saved = JSON.parse(raw);
@@ -3144,6 +3160,7 @@ function edRestore(raw) {
   editor.preset = saved.preset;
   editor.accent = saved.accent;
   editor.grade = saved.grade;
+  editor.progress = saved.progress !== false;
 }
 // Любая правка идёт через это место: так у неё есть «отменить».
 function edCommit(change) {
@@ -3239,9 +3256,12 @@ async function loadEditor() {
   editor.future = [];
   editor.current = 0;
   editor.photoThumbs = new Map();
+  const openTrim = editor.trimOnOpen;
+  editor.trimOnOpen = false;
   editor.trimMode = false;
   editor.splits = [];
   editor.pick = null;
+  edClearRange();
   renderEdTrim();
   $("#ed-count").textContent = "";
   $("#ed-line").replaceChildren();
@@ -3262,6 +3282,8 @@ async function loadEditor() {
   editor.preset = data.preset;
   editor.accent = data.accent;
   editor.grade = data.grade !== false;
+  editor.progress = data.progress !== false;
+  editor.trimMode = openTrim;
   // Ленту кадров для «Вырезать» сервер снимает при первом запросе (до полуминуты
   // на длинном ролике) — просим её сразу, к нажатию «Вырезать» она уже готова.
   if (data.strip && data.strip.url) new Image().src = data.strip.url;
@@ -3340,7 +3362,8 @@ function edChanges() {
     + edTrims().length + edDropped().length
     + (editor.edits.music || editor.edits.music_track || editor.edits.music_upload || editor.edits.music_auto || editor.edits.music_volume !== undefined ? 1 : 0)
     + (editor.preset !== d.preset ? 1 : 0) + (editor.accent !== d.accent ? 1 : 0)
-    + (editor.grade !== d.grade ? 1 : 0);
+    + (editor.grade !== d.grade ? 1 : 0)
+    + (editor.progress !== (d.progress !== false) ? 1 : 0);
 }
 
 // ------------------------------------------------------------------ оформление сцен
@@ -3454,8 +3477,10 @@ function renderEdLine() {
     editor.trimMode && editor.pick ? el("i", {
       class: "ed-sel", style: `left:${(editor.pick.a / total) * 100}%;width:${((editor.pick.b - editor.pick.a) / total) * 100}%`,
     }) : null,
+    el("i", { class: "ed-range", id: "ed-range-line", hidden: true }),
     el("i", { class: "ed-knob", id: "ed-knob" }),
   ].filter(Boolean));
+  renderEdRange();
   syncEdClock();
 }
 
@@ -3623,6 +3648,7 @@ function edCutSheet(n) {
 // Вырезанное на ленте заштриховано, при просмотре перескакивается. Разрезы —
 // только разметка экрана: на сервер уходят куски.
 const TRIM_MIN = 0.04;
+const TRIM_MAX = 30; // совпадает с ограничением сервера, core/edit.py
 // Масштаб ленты, точек на секунду ролика; кнопки «крупнее» и «мельче».
 const STRIP_ZOOM = [10, 16, 24, 40, 64, 100, 160];
 const STRIP_HEIGHT = 56;
@@ -3643,16 +3669,84 @@ function edClock(sec) {
   return `${m}:${String(s).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
 }
 
-function edSetTrims(spans) {
-  const sorted = spans.map(([a, b]) => [a, b]).sort((x, y) => x[0] - y[0]);
+function edMergedTrims(spans) {
+  const sorted = spans.map(([a, b]) => [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000])
+    .sort((x, y) => x[0] - y[0]);
   const merged = [];
   for (const [a, b] of sorted) {
     const last = merged[merged.length - 1];
     if (last && a <= last[1] + 0.001) last[1] = Math.max(last[1], b);
     else merged.push([a, b]);
   }
-  if (merged.length) editor.edits.trim = merged.map(([a, b]) => [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000]);
-  else delete editor.edits.trim;
+  return merged;
+}
+
+function edRemoved(spans = edTrims()) {
+  return spans.reduce((sum, [a, b]) => sum + b - a, 0);
+}
+
+function edCommitTrims(spans) {
+  const merged = edMergedTrims(spans);
+  if (merged.length > TRIM_MAX) { haptic("warning"); toast(tr("ed.trim_limit")); return false; }
+  if (edTotal() - edRemoved(merged) < 0.5 - 1e-6) { haptic("warning"); toast(tr("ed.trim_all")); return false; }
+  edCommit(() => {
+    if (merged.length) editor.edits.trim = merged;
+    else delete editor.edits.trim;
+  });
+  return true;
+}
+
+// Точные координаты в секундах готового ролика, а не исходника.
+function edRangeValue(input) {
+  const raw = input.value.trim().replace(",", ".");
+  if (!/^\d+(?:\.\d{0,3})?$/.test(raw)) return null;
+  const sec = Number(raw);
+  return Number.isFinite(sec) && sec >= 0 && sec <= edTotal() ? Math.round(sec * 1000) / 1000 : null;
+}
+
+function edDraftRange() {
+  if (!editor.trimMode || !editor.data) return null;
+  const a = edRangeValue($("#ed-trim-start")), b = edRangeValue($("#ed-trim-end"));
+  return a !== null && b !== null && Math.round((b - a) * 1000) >= Math.round(TRIM_MIN * 1000) ? [a, b] : null;
+}
+
+function edClearRange() {
+  $("#ed-trim-start").value = $("#ed-trim-end").value = "";
+}
+
+function renderEdRange() {
+  const range = edDraftRange();
+  const total = editor.data ? edTotal() : 0;
+  const button = $("#ed-trim-range-delete");
+  button.disabled = !range;
+  const line = $("#ed-range-line"), film = $("#ed-range-strip");
+  if (line) {
+    line.hidden = !range;
+    if (range && total) { line.style.left = `${range[0] / total * 100}%`; line.style.width = `${(range[1] - range[0]) / total * 100}%`; }
+  }
+  if (film) {
+    film.hidden = !range;
+    if (range) { film.style.left = `${Math.round($("#ed-strip").clientWidth / 2) + range[0] * edPps()}px`; film.style.width = `${Math.max(2, (range[1] - range[0]) * edPps())}px`; }
+  }
+  if (editor.data && editor.trimMode) {
+    $("#ed-trim-summary").textContent = tr("ed.trim_summary", {left: edClock(Math.max(0, total - edRemoved())), cut: edRemoved().toFixed(2)});
+  }
+}
+
+function edMarkRange(which) {
+  if (!editor.trimMode) return;
+  $("#ed-trim-" + which).value = edStripTime().toFixed(3);
+  haptic();
+  renderEdRange();
+}
+
+function edDeleteRange() {
+  const range = edDraftRange();
+  if (!range) { haptic("warning"); toast(tr("ed.trim_invalid")); return; }
+  if (edCommitTrims([...edTrims(), range])) {
+    edClearRange();
+    renderEdRange();
+  }
 }
 
 // Пока плеер играет, вырезанное перескакивается: ролик звучит так, как соберётся.
@@ -3702,7 +3796,7 @@ function edUncut(a, b) {
     if (x < a - 1e-3) out.push([x, a]);
     if (y > b + 1e-3) out.push([b, y]);
   }
-  return out.filter(([x, y]) => y - x >= TRIM_MIN);
+  return out.filter(([x, y]) => y - x >= TRIM_MIN - 1e-9);
 }
 
 function edPps() {
@@ -3715,6 +3809,7 @@ function edTrimToggle() {
   if (!video.paused) video.pause();
   editor.trimMode = !editor.trimMode;
   editor.pick = null;
+  edClearRange();
   renderEdTrim();
   renderEdLine();
   if (editor.trimMode) edStripFollow(video.currentTime || 0);
@@ -3767,7 +3862,8 @@ function renderEdStrip() {
     style: `left:${pad + p.a * pps}px;width:${Math.max(2, (p.b - p.a) * pps)}px`,
   }));
   const marks = edBounds().slice(1, -1).map((t) => el("i", { class: "ed-strip__split", style: `left:${pad + t * pps}px` }));
-  track.replaceChildren(...frames, ...pieces, ...marks);
+  track.replaceChildren(...frames, ...pieces, ...marks, el("i", {class: "ed-strip__range", id: "ed-range-strip", hidden: true}));
+  renderEdRange();
 }
 
 function renderEdTrimFoot() {
@@ -3817,11 +3913,7 @@ function edTrimSplit() {
 function edTrimDelete() {
   const pick = editor.pick;
   if (!pick) { toast(tr("ed.trim_pick")); return; }
-  if (!pick.cut) {
-    const left = edTotal() - edTrims().reduce((sum, [a, b]) => sum + (b - a), 0) - (pick.b - pick.a);
-    if (left < 0.5) { haptic("warning"); toast(tr("ed.trim_all")); return; }
-  }
-  edCommit(() => edSetTrims(pick.cut ? edUncut(pick.a, pick.b) : [...edTrims(), [pick.a, pick.b]]));
+  edCommitTrims(pick.cut ? edUncut(pick.a, pick.b) : [...edTrims(), [pick.a, pick.b]]);
 }
 
 function edTrimZoom(step) {
@@ -4157,6 +4249,15 @@ function edGeneralSheet() {
   const d = editor.data;
   if (!d) return;
   const parts = [];
+  if (d.progress_available) {
+    const box = el("input", {type: "checkbox", role: "switch", id: "ed-progress-switch", "aria-label": tr("opt.progress"), checked: editor.progress});
+    box.addEventListener("change", () => edCommit(() => { editor.progress = box.checked; }));
+    parts.push(el("div", {class: "toggle-row ed-progress-toggle"}, [
+      el("label", {class: "toggle-row__label", for: "ed-progress-switch"}, [
+        el("b", {text: tr("opt.progress")}), el("span", {class: "muted small", text: tr("ed.progress_hint")}),
+      ]), el("label", {class: "switch"}, [box, el("span")]),
+    ]));
+  }
   if (d.title !== null && d.title !== undefined) {
     const limit = (d.limits && d.limits.title) || 80;
     const input = el("input", { class: "ed-input", type: "text", maxlength: String(limit), enterkeyhint: "done" });
@@ -4226,7 +4327,7 @@ async function edBuild() {
   toast(tr("ed.sending"));
   try {
     const res = await api(`/api/jobs/${editor.jobId}/edit`, {
-      method: "POST", body: { edits: editor.edits, preset: editor.preset, accent: editor.accent, grade: editor.grade },
+      method: "POST", body: { edits: editor.edits, preset: editor.preset, accent: editor.accent, grade: editor.grade, progress: editor.progress },
     });
     haptic("success");
     editor.data = null; // правки ушли в сборку — выходим без вопроса «правки пропадут»
@@ -4357,6 +4458,11 @@ function initEditor() {
   $("#ed-trim-done").addEventListener("click", () => { haptic(); edTrimToggle(); });
   $("#ed-trim-split").addEventListener("click", edTrimSplit);
   $("#ed-trim-del").addEventListener("click", edTrimDelete);
+  for (const which of ["start", "end"]) {
+    $("#ed-trim-" + which).addEventListener("input", renderEdRange);
+    $("#ed-trim-mark-" + which).addEventListener("click", () => edMarkRange(which));
+  }
+  $("#ed-trim-range-delete").addEventListener("click", edDeleteRange);
   $("#ed-zoom-in").addEventListener("click", () => edTrimZoom(1));
   $("#ed-zoom-out").addEventListener("click", () => edTrimZoom(-1));
   // Лента: палец листает её, плеер встаёт на кадр под чертой. Прокрутку,
