@@ -249,6 +249,25 @@ const Chip: React.FC<{ overlay: PlanOverlay; preset: Preset }> = ({ overlay, pre
   const icon = overlay.emoji && overlay.emoji_box > 0 ? overlay.emoji : null;
   const h = overlay.rect.height;
   const size = overlay.font_size;
+  if (overlay.style === "focus_fact") {
+    const values=words.map((word,i)=>/\d/.test(word)?i:-1).filter(i=>i>=0);
+    if (values.length) {
+      const start=values[0], end=values[values.length-1];
+      const qualifier=words.slice(0,start).join(" ");
+      const value=words.slice(start,end+1).join(" ");
+      const units=words.slice(end+1).join(" ");
+      return <div style={{position:"absolute",inset:0,boxSizing:"border-box",display:"flex",
+        flexDirection:"column",alignItems:"center",justifyContent:"center",borderRadius:overlay.radius,
+        background:"rgba(11,22,32,.48)",color:"#F6F7F1",...textFont(overlay,preset),
+        fontSize:size,lineHeight:overlay.line_height,whiteSpace:"nowrap",letterSpacing:`${overlay.letter_spacing}em`}}>
+        <div style={{display:"flex",alignItems:"baseline",justifyContent:"center",gap:size*.13}}>
+          {qualifier && <span style={{fontSize:size*.43,fontWeight:700}}>{qualifier}</span>}
+          <span style={{fontVariantNumeric:"tabular-nums",color:overlay.fill||"#D4F76C"}}>{value}</span>
+        </div>
+        {units && <div style={{fontSize:size*.43,fontWeight:700}}>{units}</div>}
+      </div>;
+    }
+  }
   return (
     <div
       style={{

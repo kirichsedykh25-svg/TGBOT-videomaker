@@ -40,6 +40,7 @@ from src.core.geometry import single_emoji
 from src.core.overlay_models import (
     BACKDROP_PROMPT_MAX,
     CHIP_TEXT_MAX,
+    FOCUS_LAYOUTS,
     OVERLAY_DEFAULT_LIFE,
     OVERLAY_MAX,
     OVERLAY_MAX_VISIBLE,
@@ -59,6 +60,7 @@ from src.core.overlay_models import (
     ChipStyle,
     DecorGlyph,
     Overlay,
+    scene_window,
     OverlayKind,
     Scene,
     SceneItem,
@@ -99,7 +101,7 @@ LEXICON_PATH = Path(__file__).with_name("visuals_lexicon.json")
 # появляется… не понимаю вообще, зачем она, её нужно убрать»). Из типа листа он
 # не уходит — старые ролики с ним обязаны пересобираться, — но модели его не
 # предлагают, а пришедший из ответа снимается.
-RETIRED_LAYOUTS = frozenset({"paper"})
+RETIRED_LAYOUTS = frozenset({"paper"}) | FOCUS_LAYOUTS  # Focus is local-only, not an LLM option
 
 
 def planned_layouts() -> list[str]:
@@ -1000,6 +1002,203 @@ def fallback_visuals(edl: EDL) -> Visuals:
     return _number_seeds(sheet)
 
 
+# --------------------------------------------------------------------------- Focus: local semantic visual beats
+
+_FOCUS_LABELS = {
+    "focus_fact": ("Ключевая цифра", "Key figure"),
+    "focus_turn": ("Другой ракурс", "Another angle"),
+    "focus_example": ("На примере", "In practice"),
+    "focus_question": ("Вопрос", "The question"),
+}
+_FOCUS_TURNS = {"но", "однако", "зато", "вместо", "but", "however", "instead", "whereas"}
+_FOCUS_EXAMPLES = {("например",), ("к", "примеру"), ("for", "example"), ("for", "instance")}
+# Only explicit countable units. Keep the ASR's own number formatting and
+# modifiers such as “nearly”, “over”, “at least” rather than changing the fact.
+_FOCUS_COUNT = re.compile(r"^[+-]?\d+(?:[,.]\d+)*(?:%)?$", re.UNICODE)
+_FOCUS_UNITS = {"participant", "participants", "article", "articles", "event", "events",
+                "project", "projects", "team", "teams", "country", "countries"}
+_FOCUS_APPROX = _PREFIXES | {"nearly", "roughly", "approximately", "почти"}
+_FOCUS_STOP = re.compile(r"[.!?…][\"»)”]*$")
+_FOCUS_PLAIN = re.compile(r"[\w\s.,!?…’'\-–—«»“”]+", re.UNICODE)
+
+
+def focus_visuals(edl: EDL) -> Visuals:
+    """Up to three grounded hero beats, no extra model, asset or network calls.
+
+    Facts are the same conservative amount/unit extraction the ordinary planner
+    uses. A quote must be a complete short sentence that has *finished* before
+    the held scene begins; the viewer reads it as a quote, not duplicate live
+    captions. A question, contrast or example has an explicitly spoken cue;
+    their labels name the rhetorical device, not a purported fact. No made-up
+    data, graphs, or unsupported summaries. Empty/unsafe material stays plain.
+    """
+    window_of = window_of_edl(edl)
+    duration = edl.timeline().duration
+    kept = [(w, win) for w in edl.words if (win := window_of(w.idx)) is not None]
+    if edl.split_until is not None or not kept or duration < 9:
+        return fallback_visuals(edl)
+    words = [w for w, _ in kept]
+    norm = [normalize_word(w.text) for w in words]
+    blocked = [span for _, span in busy_windows(edl)]
+    latin = sum(ch.isascii() and ch.isalpha() for w in words for ch in w.text)
+    cyr = sum("\u0400" <= ch <= "\u04ff" for w in words for ch in w.text)
+    lang = 1 if latin > cyr else 0
+    candidates: list[tuple[int, float, float, Scene]] = []
+
+    def candidate(pos: int, kind: str, rank: int, *, heading: str | None = None,
+                  items: list[SceneItem] | None = None) -> None:
+        first, (start, _) = kept[pos]
+        if start < SCENE_HEAD or start > duration - SCENE_TAIL - 3.8 or first.prob < .72:
+            return
+        stop = None
+        last_end = start
+        # Only a contiguous passage on the *output* timeline (hooks can reorder words).
+        for last in range(pos, len(kept)):
+            w, (a, b) = kept[last]
+            if w.idx < first.idx or a + .04 < last_end or a - last_end > 1.1:
+                break
+            if b > min(start + 5.4, duration - SCENE_TAIL) + 1e-6:
+                break
+            if b - start >= 3.8:
+                stop = last
+                if b - start >= 4.65 or _FOCUS_STOP.search(w.text.strip()):
+                    break
+            last_end = b
+        if stop is None:
+            return
+        end_word, (_, end) = kept[stop]
+        if any(start < b and end > a for a, b in blocked):
+            return
+        # Do not keep a purported previous quote over a repeated identical passage.
+        if kind == "focus_quote" and heading:
+            quote = heading.strip('«»“”').casefold().rstrip('.!?…')
+            live = ' '.join(w.text for w, _ in kept[pos:stop+1]).casefold()
+            if quote in live:
+                return
+        scene = Scene(layout=kind, word_from=first.idx, word_to=end_word.idx,
+                      heading=heading or _FOCUS_LABELS[kind][lang],
+                      items=[item for item in (items or []) if first.idx <= item.word_idx <= end_word.idx])
+        if scene_window(scene, window_of, duration) is not None:
+            candidates.append((rank, start, end, scene))
+
+    by_idx = {w.idx: i for i, w in enumerate(words)}
+    # Explicit amount+unit spans. Whisper can split an English comma-grouped
+    # integer into "4" and ",000"; fuse only adjacent contiguous groups, never
+    # turn separate integers into a larger one. Preserve qualifiers verbatim.
+    facts: list[Overlay] = []
+    occupied_num: set[int] = set()
+    for i, word in enumerate(words[:-1]):
+        value = word.text.strip().rstrip('.,:;!?')
+        if i in occupied_num or not _FOCUS_COUNT.fullmatch(value) or _clause_end(word.text):
+            continue
+        j=i+1
+        while (j<len(words) and re.fullmatch(r',\d{3}',words[j].text.strip())
+               and words[j].idx == words[j-1].idx+1
+               and kept[j][1][0] <= kept[j-1][1][1]+.3 and words[j].prob >= .72):
+            value+=words[j].text.strip(); occupied_num.add(j); j+=1
+        if len(re.sub(r'\D','',value))>=PHONE_DIGITS or j>=len(words):
+            continue
+        unit=normalize_word(words[j].text)
+        has_unit = unit in _FOCUS_UNITS or _is_unit(unit)
+        if not has_unit and not value.endswith('%'):
+            continue
+        if has_unit and (words[j].idx != words[j-1].idx+1 or kept[j][1][0] > kept[j-1][1][1]+.5):
+            continue
+        end=j+1 if has_unit else j
+        start=i
+        if i and norm[i-1] in _FOCUS_APPROX and words[i-1].idx == word.idx-1:
+            start=i-1
+        elif i>=2 and tuple(norm[i-2:i]) in {('at','least'),('at','most'),('no','more')}:
+            start=i-2
+        prefix=' '.join(w.text.strip().rstrip('.,:;!?') for w in words[start:i])
+        text=' '.join(v for v in (prefix,value,words[j].text.strip().rstrip('.,:;!?') if has_unit else '') if v)
+        if len(text)<=CHIP_TEXT_MAX and all(w.prob>=.72 for w in words[start:end]):
+            facts.append(Overlay(kind="chip",word_idx=word.idx,text=text))
+    # Existing parser handles currency symbols and exact Russian magnitudes.
+    # Avoid a normalized duplicate of the literal Focus card and never omit a
+    # qualifying approximation that the user actually said.
+    existing={f.word_idx for f in facts}
+    for f in number_chips(words):
+        i=by_idx[f.word_idx]
+        if f.word_idx in existing or i in occupied_num or not f.text:
+            continue
+        if i and norm[i-1] in _FOCUS_APPROX and not f.text.casefold().startswith(norm[i-1]+' '):
+            text=words[i-1].text.strip()+' '+f.text
+            if len(text)>CHIP_TEXT_MAX:
+                continue
+            f=f.model_copy(update={"text":text})
+        facts.append(f)
+    facts.sort(key=lambda f: f.word_idx)
+    for fact in facts:
+        i = by_idx[fact.word_idx]
+        if not fact.text or any(w.prob < .72 for w in words[i:min(i+2, len(words))]):
+            continue
+        # The fact itself remains a glyph-sized exact value with unit, not an invented chart.
+        # Bring the stage in just before the spoken count; the dresser reveals
+        # the card after that live caption, within the same scene.
+        begin = max(0,i-1)
+        # A single large card leaves the speaker readable and the fact enough
+        # screen time. Do not shift later numbers earlier simply to fit.
+        more = [SceneItem(kind="chip", word_idx=fact.word_idx, text=fact.text)]
+        candidate(begin, "focus_fact", 0, items=more)
+
+    # Verbatim complete sentence, with an explicit boundary at its beginning.
+    for left, right, punctuation in _sentences(words):
+        if left > 0 and not _FOCUS_STOP.search(words[left-1].text.strip()):
+            continue
+        if right + 1 >= len(words):
+            continue
+        sentence = words[left:right+1]
+        text = ' '.join(w.text.strip() for w in sentence).strip()
+        whole = (3 <= len(sentence) <= 8 and len(text) <= SCENE_HEADING_MAX-2
+                 and punctuation and _FOCUS_PLAIN.fullmatch(text)
+                 and not any(ch.isdigit() for ch in text)
+                 and all(w.prob >= .78 for w in sentence)
+                 and all(b.idx == a.idx+1 for a,b in zip(sentence,sentence[1:])))
+        if whole and not text.endswith('?'):
+            candidate(right+1, "focus_quote", 1, heading=f'«{text}»')
+        if punctuation and '?' in punctuation:
+            candidate(left, "focus_question", 2)
+
+    for pos, token in enumerate(norm):
+        if token in _FOCUS_TURNS:
+            # Ignore a contrast marker at the beginning of a fragment where no
+            # prior context has yet been heard.
+            if pos >= 3:
+                candidate(pos, "focus_turn", 3)
+        if any(tuple(norm[pos:pos+len(cue)]) == cue for cue in (
+            ("main","work","focuses"), ("the","main","goal"), ("our","goal","is"),
+            ("главная","задача"), ("основная","цель"), ("наша","цель"),
+        )):
+            candidate(pos, "focus_example", 1, heading=("Главная цель", "The goal")[lang])
+        if any(tuple(norm[pos:pos+len(cue)]) == cue for cue in _FOCUS_EXAMPLES):
+            candidate(pos, "focus_example", 2)
+
+    # Keep a generous gap. Prefer actual facts/complete quotes over rhetorical
+    # turns, then earlier beats, without forcing a fixed count on every clip.
+    selected: list[tuple[float,float,Scene]] = []
+    used: set[str] = set()
+    cap = min(3, scene_cap(duration))
+    for _, start, end, scene in sorted(candidates, key=lambda x:(x[0],x[1])):
+        key = scene.heading or ''
+        if key in used or any(start < b+SCENE_MIN_GAP and end > a-SCENE_MIN_GAP
+                              for a,b,_ in selected):
+            continue
+        selected.append((start,end,scene)); used.add(key)
+        if len(selected) >= cap:
+            break
+    if not selected:
+        return fallback_visuals(edl)
+    sheet = sanitize_visuals(Visuals(
+        # No redundant sticker confetti beside the hero graphic. Keep verified
+        # facts/explicit actions outside the hero windows (validator excludes overlaps).
+        overlays=[*facts, *social_calls(words)],
+        scenes=[scene for _,_,scene in sorted(selected,key=lambda x:x[0])],
+        transitions=fallback_transitions(edl),
+    ), edl)
+    sheet = sheet.model_copy(update={"scenes":[s for s in sheet.scenes if s.layout != 'focus_fact' or s.items]})
+    return _number_seeds(sheet)
+
 # --------------------------------------------------------------------------- вызов модели
 
 
@@ -1809,6 +2008,9 @@ async def plan_visuals(
     try:
         if not edl.words:
             return Visuals()
+        if edl.preset == "focus":
+            # Opt-in and deterministic: absolutely no additional visual provider calls.
+            return focus_visuals(edl)
         sheet: Visuals | None = None
         if llm is not None and llm.ready and getattr(cfg, "visuals_llm", False):
             sheet = await _ask(edl, llm, cfg)

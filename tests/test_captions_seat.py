@@ -670,7 +670,7 @@ def test_an_old_track_without_people_still_loads():
 # ------------------------------------------------------- место у говорящего по темам
 
 SEATED_THEMES = (
-    "spotlight boardwalk bold chisel cursive deco_line editorial feather heavyweight "
+    "spotlight boardwalk bold chisel cursive deco_line editorial feather focus heavyweight "
     "mariable marker modernist nouveau script silk slant"
 ).split()
 HOME_THEMES = "glass invitation notebook press pulse widescreen".split()

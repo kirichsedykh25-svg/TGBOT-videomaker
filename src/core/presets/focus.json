@@ -1,0 +1,97 @@
+{
+  "name": "focus",
+  "title": "Focus",
+  "order": 1,
+  "font": {
+    "family": "Golos Text",
+    "file": "GolosText-Bold.ttf",
+    "weight": 700,
+    "size": 62,
+    "uppercase": false,
+    "letter_spacing": 0
+  },
+  "accent_font": {
+    "family": "Unbounded ExtraBold",
+    "file": "Unbounded-ExtraBold.ttf",
+    "weight": 800,
+    "scale": 0.92
+  },
+  "colors": {
+    "active": "#F5F5EB",
+    "past": "#F5F5EB",
+    "ghost": "#F5F5EB",
+    "past_opacity": 1.0,
+    "ghost_opacity": 0.0,
+    "accent": "#D4F76C",
+    "shout": "#D4F76C",
+    "outline": "#05070A",
+    "shadow": "#000000"
+  },
+  "panel": {
+    "enabled": false,
+    "color": "#0B0F14",
+    "opacity": 0.0,
+    "blur": 0,
+    "radius": 0,
+    "padding_x": 0,
+    "padding_y": 0,
+    "border_color": "#FFFFFF",
+    "border_opacity": 0.0,
+    "border_width": 0,
+    "glass_color": "#FFFFFF",
+    "glass_opacity": 0.0
+  },
+  "caption": {
+    "position": "bottom",
+    "margin": 335,
+    "line_height": 1.04,
+    "align": "center",
+    "max_lines": 2,
+    "min_word_scale": 0.48,
+    "fill_max_scale": 1.0,
+    "pinned": true,
+    "shadow_strength": 1.8,
+    "follow_speaker": true,
+    "accent_glow": 0.11
+  },
+  "geometry": {
+    "max_line_width_ratio": 0.78
+  },
+  "contrast": {
+    "enabled": false,
+    "min_ratio": 4.5,
+    "luma_dark": 0.2,
+    "luma_light": 0.8,
+    "panel_opacity_dark": 0.0,
+    "panel_opacity_light": 0.0,
+    "text_dark": "#FDFAF2",
+    "text_light": "#FDFAF2"
+  },
+  "animation": {
+    "pop_scale": 1.0,
+    "pop_ms": 260,
+    "block_in_ms": 300,
+    "block_out_ms": 200,
+    "block_gap_ms": 60,
+    "block_in_zoom": 0.0,
+    "block_shift_px": 7,
+    "block_leave_px": 12,
+    "block_leave_scale": 0.98,
+    "accent_scale": 1.38,
+    "shout_scale": 1.65,
+    "shout_rotate": 0.0,
+    "word_in_ms": 160,
+    "word_lead_ms": 100,
+    "word_rise_px": 18,
+    "word_blur_px": 0,
+    "number_type_ms": 45,
+    "block_out_sweep": 0
+  },
+  "grade": {
+    "enabled": true,
+    "contrast": 1.05,
+    "saturation": 1.02,
+    "gamma": 0.99,
+    "vignette": 0.12
+  }
+}

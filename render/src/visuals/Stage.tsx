@@ -109,13 +109,45 @@ const backdropStyle = (bg: PlanSceneBg): React.CSSProperties => {
   return { backgroundColor: bg.color, backgroundImage: bg.kind === "board" ? GLOW : undefined };
 };
 
+/** Original abstract editorial motif, never a fake chart, UI counter or claim.
+ * It lives in the measured board above the portrait, not over the speaker or
+ * subtitles. Actual words and numeric facts are composed by Overlays from the
+ * validated EDL; this adds only unlabelled SVG visual structure. */
+const FocusBoard: React.FC<{ scene: PlanScene; accent: string }> = ({ scene, accent }) => {
+  const {width: W, height: H} = useVideoConfig();
+  const top = H * .054, left = W*.065, wide = W*.87;
+  const tall = scene.window.y-top-H*.014;
+  if (!scene.layout.startsWith("focus_") || tall <= 0 || !scene.heading) return null;
+  const remaining = top+tall-(scene.heading.rect.y+scene.heading.rect.height)-H*.021;
+  const motifH = Math.max(0, Math.min(H*.10, remaining));
+  const motifW = Math.min(wide*.38, motifH*2.7);
+  const stroke = accent || "#D4F76C";
+  return <div style={{position:"absolute",left,top,width:wide,height:tall,borderRadius:W*.032,
+    boxSizing:"border-box",border:`${Math.max(1,W*.002)}px solid rgba(220,241,247,.22)`,
+    backgroundImage:"radial-gradient(ellipse at 20% 5%,rgba(204,244,126,.13),transparent 58%),linear-gradient(145deg,#172A38,#0C1722)",
+    boxShadow:`0 ${H*.009}px ${H*.023}px #0005`,overflow:"hidden"}}>
+      <div style={{position:"absolute",top:0,left:W*.032,width:wide*.22,height:Math.max(2,H*.003),background:stroke,borderBottomLeftRadius:3,borderBottomRightRadius:3}} />
+      <div style={{position:"absolute",inset:0,opacity:.09,backgroundSize:`${W*.06}px ${W*.06}px`,backgroundImage:"linear-gradient(to right,#A2B5C3 1px,transparent 1px),linear-gradient(to bottom,#A2B5C3 1px,transparent 1px)"}} />
+      {scene.items.length === 0 && motifH>=H*.035 ?
+        <svg aria-hidden="true" viewBox="0 0 180 72" width={motifW} height={motifH} style={{position:"absolute",left:(wide-motifW)/2,bottom:H*.012}}>
+          {scene.layout === "focus_turn" ? <g fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="12" y="14" width="64" height="42" rx="8" opacity=".55" fill="#234150"/><rect x="103" y="14" width="64" height="42" rx="8" fill="#233D35"/><path d="M59 35H119M109 26l10 9-10 9" strokeWidth="4"/><path d="M25 25h23m-23 10h14m80-10h28m-28 10h19" opacity=".55"/>
+          </g> : scene.layout === "focus_example" ? <g fill="none" stroke={stroke} strokeWidth="3" strokeLinejoin="round">
+            <rect x="40" y="5" width="74" height="46" rx="8" opacity=".42"/><rect x="62" y="21" width="78" height="46" rx="8" fill="#143441"/><path d="M81 44l9 9 23-22" strokeLinecap="round" strokeWidth="4"/>
+          </g> : scene.layout === "focus_question" ? <g fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round">
+            <circle cx="90" cy="36" r="29" fill="#233D35"/><path d="M76 26c0-15 28-15 28 0 0 10-14 9-14 20m0 9v1" strokeWidth="5"/>
+          </g> : <g fill={stroke}><path d="M55 38H41c2-13 9-19 18-21v-8C39 12 27 26 27 47v12h28zM109 38H95c2-13 9-19 18-21v-8C93 12 81 26 81 47v12h28z" opacity=".76"/></g>}
+        </svg> : null}
+    </div>;
+};
+
 /**
  * Фон одной сцены. Узел есть всегда, виден — только пока идёт его сцена:
  * картинка `still` грузится один раз в начале рендера, а не на первом кадре
  * сцены, а спрятанный узел браузер не рисует.
  */
-const Backdrop: React.FC<{ bg: PlanSceneBg; shown: boolean; prefix: string }> = React.memo(
-  ({ bg, shown, prefix }) => (
+const Backdrop: React.FC<{ bg: PlanSceneBg; scene: PlanScene; shown: boolean; prefix: string; accent: string }> = React.memo(
+  ({ bg, scene, shown, prefix, accent }) => (
     <div
       style={{
         position: "absolute",
@@ -133,6 +165,7 @@ const Backdrop: React.FC<{ bg: PlanSceneBg; shown: boolean; prefix: string }> = 
       {bg.kind === "still" && bg.asset ? (
         <Picture src={assetUrl(prefix, bg.asset)} fit="cover" />
       ) : null}
+      {scene.layout.startsWith("focus_") && <FocusBoard scene={scene} accent={accent}/>}
     </div>
   ),
 );
@@ -204,7 +237,7 @@ export const Stage: React.FC<{ plan: RenderPlan; children: React.ReactNode }> = 
   return (
     <AbsoluteFill>
       {scenes.map((item, i) => (
-        <Backdrop key={i} bg={item.bg} shown={i === index && p > 0} prefix={prefix} />
+        <Backdrop key={i} bg={item.bg} scene={item} shown={i === index && p > 0} prefix={prefix} accent={plan.preset.colors.accent}/>
       ))}
 
       {/* Каркас: окно со всей рамкой наклоняется как одно целое, вокруг центра окна. */}

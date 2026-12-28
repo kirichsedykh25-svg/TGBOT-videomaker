@@ -676,6 +676,21 @@ def _examine_scene(
 
     issues: list[Issue] = []
     said = ruler.said(source.word_from, source.word_to)
+    if source.layout.startswith("focus_"):
+        # The local Focus planner can join ASR comma-grouped integers, not
+        # neighboring separate numbers. Revalidate each contiguous heard group.
+        for idx in range(source.word_from, source.word_to+1):
+            w=ruler.words.get(idx)
+            if w is None or ruler.window_of(idx) is None or not re.fullmatch(r"\d{1,3}",w.text.strip()):
+                continue
+            fields=[w.text.strip()]; prev=ruler.window_of(idx)[1]
+            for k in range(idx+1,min(idx+4,source.word_to+1)):
+                next_word=ruler.words.get(k); win=ruler.window_of(k)
+                if next_word is None or win is None or win[0]-prev>.3 or not re.fullmatch(r",\d{3}",next_word.text.strip()):
+                    break
+                fields.append(next_word.text.strip()); prev=win[1]
+            if len(fields)>1:
+                said.update(digit_groups(''.join(fields)))
     heading = _clean_text(source.heading)
     if heading is not None:
         invented = invented_numbers(heading, said)

@@ -1,0 +1,51 @@
+name: Focus render smoke (no deploy)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/focus-render-smoke.yml"
+      - "src/core/presets/focus.json"
+      - "src/core/overlays.py"
+      - "src/core/overlay_rules.py"
+      - "src/core/overlay_models.py"
+      - "src/pipeline/visuals.py"
+      - "render/src/visuals/**"
+      - "tests/test_focus*.py"
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-h264:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: render/package-lock.json
+      - name: Local media dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends ffmpeg libegl1 libgl1
+          pip install -e ".[dev]"
+          npm ci --prefix render --no-audit --no-fund
+      - name: Browser and types
+        run: |
+          node render/render.mjs --ensure-browser
+          cd render
+          npx tsc --noEmit -p .
+      - name: Focus unit tests and synthetic fixture preflight
+        run: python -m pytest -q tests/test_focus_visuals.py tests/test_focus_render_smoke.py tests/test_looks.py tests/test_captions_seat.py tests/test_options.py
+      - name: Actual H.264 render (no API calls)
+        run: python -m pytest -q -m slow -s tests/test_focus_render_smoke.py

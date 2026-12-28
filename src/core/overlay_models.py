@@ -121,7 +121,9 @@ DecorGlyph = Literal["question", "exclaim", "sparkle", "arrow", "confetti"]
 Slot = Literal[
     "auto", "above_head", "beside_left", "beside_right", "top_left", "top_right", "chest"
 ]
-SceneLayout = Literal["card_top", "paper", "phone", "backdrop"]
+# Focus layouts are made only by the local transcript-grounded planner, never by the LLM.
+FOCUS_LAYOUTS = frozenset({"focus_fact", "focus_quote", "focus_turn", "focus_example", "focus_question"})
+SceneLayout = Literal["card_top", "paper", "phone", "backdrop", "focus_fact", "focus_quote", "focus_turn", "focus_example", "focus_question"]
 # Знаков в описании фона сцены `backdrop` — столько уходит в запрос картинки.
 BACKDROP_PROMPT_MAX = 200
 SceneItemKind = Literal["photo", "map", "chip", "sticker"]
