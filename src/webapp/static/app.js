@@ -107,16 +107,14 @@ const I18N = {
     "split.top_role": "Сверху · без звука", "split.bottom_role": "Снизу · со звуком",
     "cta.topup": "Пополнить баланс", "cta.missing": "на ролик не хватает {n}", "clips.stashed": "Ещё {n} видео в режиме «На весь экран».", "cta.one_in_flight": "Следующий монтаж — после текущего. Загрузка продолжится.",
     "file.too_big": "Файл больше {mb} МБ. Выберите видео поменьше", "cover.missing": "на обложку не хватает {n}",
-    "cta.free": "бесплатно для владельца", "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "К списанию: {c}",
+    "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "К списанию: {c}",
     "cta.uploading": "Загрузка {p}%", "cta.checking": "Проверяю видео…", "cta.keep_open": "не закрывайте приложение до 100%",
     "up.progress": "загружено {p}%", "up.done": "загружено ✓", "up.retry": "загрузка прервалась, повторим",
     "chat.no_music": "Музыка по ссылке добавляется только при загрузке в приложении",
     "upload.lost": "Связь оборвалась во время загрузки. Попробуйте ещё раз.",
     "toast.queued": "Ролик в очереди. Результат придёт в чат.",
     "err.title": "Не получилось",
-    "balance.unlimited": "без ограничений",
     "balance.note": "Монтаж: {c}. При сбое токены вернутся.",
-    "balance.note_admin": "Монтаж без списаний.",
     "status.queued": "в очереди", "status.running": "монтируется", "status.done": "готов", "status.failed": "не получилось", "status.cancelled": "отменён",
     "jobs.all": "Все",
     "jobs.empty": "Роликов пока нет", "jobs.empty_hint": "Смонтируйте первый ролик.",
@@ -182,6 +180,7 @@ const I18N = {
     "trial.free_download": "Скачать с водяным знаком",
     "trial.unlocked": "Ролик без водяного знака доступен",
     "trial.pay_hint": "Первая покупка пакета открывает скачивание сохранённых роликов без водяного знака. Токены пакета остаются на балансе.",
+    "trial.tariff_hint": "Первая покупка откроет скачивание роликов без водяного знака.",
     "trial.back": "Вернуться к ролику",
     "pay.back_edit": "Вернуться к монтажу", "pay.choose_pack": "Выбрать пакет",
     "trial.missing": "Этот ролик больше недоступен. Остальные — в «Результатах».",
@@ -197,8 +196,8 @@ const I18N = {
     "cover.started": "Обложка в работе. Результат придёт в чат.", "cover.ready": "Обложка готова",
     "jobs.reels": "Ролики", "jobs.covers": "Обложки",
     "tariffs.balance": "Баланс", "tariffs.history": "История", "tariffs.package": "Пакет", "tariffs.method": "Способ оплаты",
-    "pkg.per": "до {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "популярный", "pkg.save": "выгода −{n}%",
-    "pay.button": "Оплатить {n} ⭐", "pay.button_rub": "К оплате в браузере · {n} ₽", "pay.sub": "{n} {w} на баланс",
+    "pkg.per": "до {n} {w}", "pkg.popular": "популярный", "pkg.save": "выгода −{n}%",
+    "pay.button": "Оплатить {n} ⭐", "pay.button_rub": "Оплатить {n} ₽", "pay.sub": "{n} {w} на баланс",
     "method.applepay": "Apple Pay", "method.googlepay": "Google Pay",
     "method.card": "Visa / Mastercard (Европа) 🌍", "method.sbp": "СБП в браузере", "method.crypto": "Криптовалюта 🪙",
     "method.stars": "Telegram Stars ⭐", "method.from": "от {n} ₽",
@@ -252,7 +251,6 @@ const I18N = {
     "profile.invite": "Пригласить друга", "profile.invite_sub": "{p}% от купленных друзьями токенов",
     "profile.channel": "Официальный канал", "profile.support": "Поддержка",
     "profile.offer": "Публичная оферта", "profile.privacy": "Политика конфиденциальности",
-    "profile.hint_admin": "Вы в списке владельцев: монтаж без списаний. Чтобы проверить оплату как обычный пользователь, уберите свой id из ADMIN_IDS.",
     "blocker.title": "Откройте из Telegram", "blocker.text": "Нажмите «Открыть» в чате с ботом.",
     "blocker.failed": "Не получилось открыть",
     "blocker.legacy": "Кнопка устарела",
@@ -356,16 +354,14 @@ const I18N = {
     "split.top_role": "Top · muted", "split.bottom_role": "Bottom · with sound",
     "cta.topup": "Top up balance", "cta.missing": "{n} short of a reel", "clips.stashed": "{n} more videos are saved in Full screen mode.", "cta.one_in_flight": "Start another edit when this one is done. Uploading will continue.",
     "file.too_big": "The file is over {mb} MB. Pick a smaller video", "cover.missing": "{n} short of a cover",
-    "cta.free": "free for the owner", "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "Cost: {c}",
+    "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "Cost: {c}",
     "cta.uploading": "Uploading {p}%", "cta.checking": "Checking the video…", "cta.keep_open": "don't close the app until 100%",
     "up.progress": "uploaded {p}%", "up.done": "uploaded ✓", "up.retry": "upload interrupted; we'll retry",
     "chat.no_music": "Music from a link is added only when uploading in the app",
     "upload.lost": "The connection dropped during upload. Please try again.",
     "toast.queued": "Reel queued. It will arrive in chat.",
     "err.title": "Something went wrong",
-    "balance.unlimited": "unlimited",
     "balance.note": "Edit: {c}. Tokens are returned if editing fails.",
-    "balance.note_admin": "Editing is not charged.",
     "status.queued": "queued", "status.running": "editing", "status.done": "ready", "status.failed": "failed", "status.cancelled": "cancelled",
     "jobs.all": "All",
     "jobs.empty": "No videos yet", "jobs.empty_hint": "Edit your first reel.",
@@ -431,6 +427,7 @@ const I18N = {
     "trial.free_download": "Download with watermark",
     "trial.unlocked": "Watermark-free reel available",
     "trial.pay_hint": "Your first pack purchase unlocks watermark-free downloads of saved reels. The pack’s tokens stay in your balance.",
+    "trial.tariff_hint": "Your first purchase unlocks watermark-free downloads.",
     "trial.back": "Back to reel",
     "pay.back_edit": "Back to editing", "pay.choose_pack": "Choose a pack",
     "trial.missing": "This reel is no longer available. Check Results for other reels.",
@@ -446,8 +443,8 @@ const I18N = {
     "cover.started": "Cover queued. It will arrive in chat.", "cover.ready": "Your cover is ready",
     "jobs.reels": "Reels", "jobs.covers": "Covers",
     "tariffs.balance": "Balance", "tariffs.history": "History", "tariffs.package": "Package", "tariffs.method": "Payment method",
-    "pkg.per": "up to {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "popular", "pkg.save": "save {n}%",
-    "pay.button": "Pay {n} ⭐", "pay.button_rub": "Continue in browser · {n} ₽", "pay.sub": "{n} {w} to your balance",
+    "pkg.per": "up to {n} {w}", "pkg.popular": "popular", "pkg.save": "save {n}%",
+    "pay.button": "Pay {n} ⭐", "pay.button_rub": "Pay {n} ₽", "pay.sub": "{n} {w} to your balance",
     "method.applepay": "Apple Pay", "method.googlepay": "Google Pay",
     "method.card": "Visa / Mastercard (Europe) 🌍", "method.sbp": "SBP in browser", "method.crypto": "Crypto 🪙",
     "method.stars": "Telegram Stars ⭐", "method.from": "from {n} ₽",
@@ -501,7 +498,6 @@ const I18N = {
     "profile.invite": "Invite a friend", "profile.invite_sub": "{p}% of the tokens your friends buy",
     "profile.channel": "Official channel", "profile.support": "Support",
     "profile.offer": "Public offer", "profile.privacy": "Privacy policy",
-    "profile.hint_admin": "You're on the owners list: editing is free. To test payments as a regular user, remove your id from ADMIN_IDS.",
     "blocker.title": "Open from Telegram", "blocker.text": "Tap Open in the bot chat.",
     "blocker.failed": "Couldn't open the app",
     "blocker.legacy": "This button is out of date",
@@ -2073,10 +2069,9 @@ function initMusic() {
   renderMusic();
 }
 
-// Платит ли пользователь за ролик. Владельцы не платят никогда, остальные —
-// пока не включён бесплатный режим (`free` в bootstrap, FREE_VIDEOS на сервере).
-function pays(u) {
-  return !u.is_admin && !(state.boot && state.boot.free);
+// `free` в bootstrap отражает общий режим, а не роль пользователя.
+function pays() {
+  return !state.boot?.free;
 }
 
 function renderCta(progressText, share) {
@@ -2099,19 +2094,16 @@ function renderCta(progressText, share) {
   if (wish.busy) {
     title.textContent = tr("wish.busy");
     sub.textContent = "";
-  } else if (pays(u) && u.balance < videoCost()) {
+  } else if (pays() && u.balance < videoCost()) {
     title.textContent = tr("pay.choose_pack");
     sub.textContent = tr("cta.missing", { n: tokensText(videoCost() - u.balance) });
   } else {
     // Пока файла нет, нажатие открывает выбор файла, а не запускает монтаж —
     // так кнопка и должна называться.
     title.textContent = tr(ready() ? "cta.edit" : "cta.choose");
-    // Владельцу — что монтаж ему ничего не стоит; остальным в бесплатном режиме —
-    // нейтральная подсказка, без «бесплатно»: продукт выглядит готовым к продаже.
-    const free = u.is_admin ? "cta.free" : "cta.ready";
     sub.textContent = !ready()
       ? tr(state.layout === "split" ? "split.need_both" : "cta.pick")
-      : (pays(u) ? tr("cta.charge", { c: tokensText(videoCost()) }) : tr(free));
+      : (pays() ? tr("cta.charge", { c: tokensText(videoCost()) }) : tr("cta.ready"));
     // Видео ещё едет на сервер в фоне — пусть это будет видно и здесь.
     const jobs = ready() ? wantedFiles().map((f) => uploads.get(f)).filter(Boolean) : [];
     const share = jobs.length ? uploadShare() : 1;
@@ -2126,7 +2118,7 @@ function renderCta(progressText, share) {
 async function onCta() {
   if (state.busy || wish.busy) return;
   const u = state.boot.user;
-  if (pays(u) && u.balance < videoCost()) { go("tariffs"); return; }
+  if (pays() && u.balance < videoCost()) { go("tariffs"); return; }
   if (!ready()) { haptic("warning"); missingInput().click(); return; }
   if (!musicReadyToStart()) {
     selectMode("sound");
@@ -2615,7 +2607,7 @@ function downloadJob(j) {
 // A single honest, dismissible offer, based on the actual package catalogue.
 function cheapestTrialPackage() {
   const packs = packageFacts();
-  const methods = state.boot.pay_methods || [];
+  const methods = payMethods();
   const usable = packs.flatMap((p) => methods.filter((m) => canPayFor(m, p)).map((m) => ({ p, m })));
   // Prefer the user's chosen method, then the cheapest package in each
   // currency. Do not compare different currencies as if they were equivalent.
@@ -2855,7 +2847,7 @@ function jobRow(j) {
     more.push(el("div", { class: "bar" }, [el("i", { style: `width:${Math.round((j.progress || 0) * 100)}%` })]));
   } else if (j.status === "failed") {
     if (j.error) more.push(el("div", { class: "muted", text: j.error }));
-    if (pays(state.boot.user)) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
+    if (pays()) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
   } else if (j.purged) {
     more.push(el("div", { class: "muted", text: tr("jobs.purged") }));
   }
@@ -2899,7 +2891,7 @@ function openNotifications() {
   }
   openSheet(tr("notif.title"), items.map((j) => {
     const failed = j.status === "failed";
-    const when = [fmtWhen(j.created_at), failed && pays(state.boot.user) ? tr("notif.failed_sub") : null].filter(Boolean).join(" · ");
+    const when = [fmtWhen(j.created_at), failed && pays() ? tr("notif.failed_sub") : null].filter(Boolean).join(" · ");
     return el("button", {
       class: "history-row", type: "button",
       onclick: () => { closeSheet(); openJob(j); },
@@ -2967,11 +2959,15 @@ function packagePrice(method, pack) {
   return method.kind === "stars" ? `${pack.stars} ⭐` : `${fmtRub(pack.rub)} ₽`;
 }
 
+function payMethods() {
+  return state.boot.pay_methods || [{ key: "stars", kind: "stars" }];
+}
+
 function renderTariffs() {
   const focus = document.activeElement?.dataset.checkoutOption;
   const hint = $("#trial-tariff-hint");
   hint.hidden = state.boot.user.clean_export_unlocked;
-  hint.textContent = tr("trial.pay_hint");
+  hint.textContent = tr("trial.tariff_hint");
   const facts = packageFacts();
   if (state.pkg === null || !facts.some((p) => p.tokens === state.pkg)) {
     const pop = facts.find((p) => p.starter) || facts.find((p) => p.popular) || facts[0];
@@ -2979,10 +2975,14 @@ function renderTariffs() {
   }
   const chosen = facts.find((p) => p.tokens === state.pkg);
   const method = renderPayMethods(chosen);
-  const methods = state.boot.pay_methods || [];
+  const methods = payMethods();
+  const savingsInRubles = facts.filter((p) => !p.starter).every((p) => p.rub > 0);
   $("#packages").replaceChildren(...facts.map((p) => {
     const on = p.tokens === state.pkg;
-    const shown = method && canPayFor(method, p) ? method : methods.find((m) => canPayFor(m, p));
+    const available = methods.filter((m) => canPayFor(m, p));
+    const primary = available.find((m) => p.starter ? m.key === method?.key : m.kind === "stars") || available[0];
+    const secondary = available.find((m) => m !== primary);
+    const showSavings = p.save > 0 && available.some((m) => (m.kind !== "stars") === savingsInRubles);
     return el("button", {
       class: "package", type: "button", role: "radio", "aria-checked": on ? "true" : "false",
       tabindex: on ? 0 : -1, "data-checkout-option": `pack-${p.tokens}`,
@@ -2997,7 +2997,9 @@ function renderTariffs() {
           tr("pkg.per", { n: p.videos, w: videosWord(p.videos) }) }),
       ]),
       el("span", { class: "package__price" }, [
-        shown ? el("b", { text: packagePrice(shown, p) }) : null,
+        primary ? el("b", { text: packagePrice(primary, p) }) : null,
+        secondary ? el("span", { class: "muted", text: packagePrice(secondary, p) }) : null,
+        showSavings ? el("span", { class: "package__save", text: tr("pkg.save", { n: p.save }) }) : null,
       ]),
     ]);
   }));
@@ -3020,7 +3022,7 @@ function renderTariffs() {
 // Способ с порогом выше цены пакета виден, но выбрать его нельзя — подпись
 // «от N ₽» объясняет почему. → выбранный способ или null.
 function renderPayMethods(pkg) {
-  const list = state.boot.pay_methods || [{ key: "stars", kind: "stars", min_rub: 0 }];
+  const list = payMethods();
   const usable = (m) => pkg && canPayFor(m, pkg);
   if (!list.some((m) => m.key === state.payMethod && usable(m))) {
     const first = list.find(usable);
@@ -5044,12 +5046,7 @@ function renderUser() {
 }
 
 function renderProfile() {
-  const u = state.boot.user;
   const links = state.boot.links || {};
-  $("#profile-topup").hidden = u.is_admin;
-  const hint = $("#profile-hint");
-  hint.hidden = !u.is_admin;
-  hint.textContent = u.is_admin ? tr("profile.hint_admin") : "";
   // Канал и оферта — только с адресом: строка в никуда хуже отсутствующей.
   $("#open-channel").hidden = !links.channel;
   $("#open-offer").hidden = !links.offer;
@@ -5061,15 +5058,12 @@ function renderBalance() {
   const n = u.balance;
   // Разряды, как у цен: «999 954», а не «999954».
   const shown = Number(n).toLocaleString(locale());
-  for (const node of $$("[data-balance-value]")) node.textContent = u.is_admin ? "∞" : shown;
-  for (const node of $$("[data-balance-unit]")) node.textContent = u.is_admin ? tr("balance.unlimited") : tokensWord(n);
-  for (const node of $$("[data-balance-count]")) node.textContent = u.is_admin ? "∞" : shown;
-  $("#balance-note").textContent = tr(
-    u.is_admin ? "balance.note_admin" : "balance.note",
-    { c: tokensText(videoCost()) },
-  );
+  for (const node of $$("[data-balance-value], [data-balance-count]")) node.textContent = shown;
+  for (const node of $$("[data-balance-unit]")) node.textContent = tokensWord(n);
+  $("#balance-note").hidden = !pays();
+  $("#balance-note").textContent = tr("balance.note", { c: tokensText(videoCost()) });
   const notice = $("#trial-edit-notice");
-  notice.hidden = u.clean_export_unlocked || (pays(u) && n < videoCost());
+  notice.hidden = u.clean_export_unlocked || (pays() && n < videoCost());
   if (!notice.hidden) notice.textContent = tr("trial.preupload");
   renderCta();
   if (state.screen === "cover") renderCoverCta();

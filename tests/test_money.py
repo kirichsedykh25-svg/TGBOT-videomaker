@@ -70,7 +70,7 @@ async def test_a_job_costs_exactly_one_reel(user):
     assert job.status == JobStatus.QUEUED
 
 
-async def test_an_owner_pays_nothing(user):
+async def test_an_uncharged_job_does_not_spend_tokens(user):
     job = await repo.create_job(1001, **job_args(charge=False))
     assert await balance_of() == 3 * COST
     assert job.charged is False

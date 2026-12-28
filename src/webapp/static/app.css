@@ -1201,6 +1201,7 @@ html.is-editor .screens { padding-left: 0; padding-right: 0; }
 .package__main .muted { font-size: 13px; }
 .package__price { text-align: right; display: flex; flex-direction: column; gap: 3px; }
 .package__price b { font-size: 16px; white-space: nowrap; }
+.package__save { font-size: 12px; font-weight: 700; color: var(--ok); }
 .badge {
   align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
   padding: 3px 8px; border-radius: 6px; background: var(--grad); color: #fff;
@@ -1228,7 +1229,6 @@ button.history-row { min-height: 72px; }
 .profile-card__who { display: flex; align-items: center; gap: 14px; }
 .profile-card__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .profile-card__name { font-family: var(--display); font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-hint { padding: 0 4px; }
 #open-offer { font-size: 13px; font-weight: 600; }
 
 /* ---------------------------------------------------------------- нижняя панель */
@@ -1835,19 +1835,3 @@ video.player { min-height: 120px; }
 .payment-status:empty { margin: 0; }
 .payment-status:not(:empty) { margin: 0 0 8px; }
 .payment-links { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.pricing-scroll .balance-box { margin-top: 14px; }
-@media (max-width: 719px) {
-  .main:has(> .screens > [data-screen="tariffs"]:not([hidden])) { padding-bottom: 0; }
-  [data-screen="tariffs"] {
-    display: flex; flex-direction: column;
-    height: calc(var(--view-h, 100dvh) - var(--top-h) - var(--tabbar-h, 72px) - var(--safe-bottom) - 36px);
-  }
-  .pricing-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  [data-screen="tariffs"] .balance-box { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; }
-  [data-screen="tariffs"] .balance-box__head { display: contents; }
-  [data-screen="tariffs"] .balance-box__value { grid-row: 1; grid-column: 2; }
-  [data-screen="tariffs"] .balance-box__value b { font-size: 24px; }
-  #history-open { grid-column: 3; }
-  #balance-note { grid-column: 1 / -1; }
-  .payment-actions { flex: none; padding-top: 6px; border-top: 1px solid var(--line); }
-}

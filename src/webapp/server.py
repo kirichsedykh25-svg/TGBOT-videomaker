@@ -829,9 +829,9 @@ async def bootstrap(request: web.Request) -> web.Response:
             "retention_days": cfg.storage_retention_days,
             "admin_media_notice": cfg.notify_admin_media,
             # Экран «Обложка»: стили, цена, предел длины надписи.
-            "cover": _cover_view(cfg, is_admin=user.is_admin, lang=lang),
+            "cover": _cover_view(cfg, lang=lang),
             # Цена версии ролика из редактора сцен (ноль — бесплатно).
-            "edit_cost": cfg.tokens_per_edit if cfg.charges(is_admin=user.is_admin) else 0,
+            "edit_cost": cfg.tokens_per_edit if cfg.charges() else 0,
             # Куда ведут строки профиля: канал, поддержка, оферта. Пустая
             # ссылка — строки нет: кнопка в никуда хуже отсутствующей.
             "links": await _links(cfg),
@@ -1527,7 +1527,7 @@ async def upload_finish(request: web.Request) -> web.Response:
                 preset=preset,
                 chat_id=user.id,
                 options=options.model_dump(),
-                charge=cfg.charges(is_admin=user.is_admin),
+                charge=cfg.charges(),
                 queue_limit=cfg.queue_max_size,
             )
         except repo.QueueFull:
@@ -1649,7 +1649,7 @@ async def job_send(request: web.Request) -> web.Response:
 # ------------------------------------------------------------------ обложки
 
 
-def _cover_view(cfg: Settings, *, is_admin: bool, lang: str) -> dict[str, Any]:
+def _cover_view(cfg: Settings, *, lang: str) -> dict[str, Any]:
     """Что приложению нужно для экрана «Обложка»: стили, цена, предел надписи."""
     from src.pipeline.cover import MAX_TEXT, STYLES
 
@@ -1658,7 +1658,7 @@ def _cover_view(cfg: Settings, *, is_admin: bool, lang: str) -> dict[str, Any]:
             {"key": s.key, "title": s.title.get(lang) or s.title["ru"], "preview": f"/static/covers/{s.key}.jpg"}
             for s in STYLES
         ],
-        "cost": cfg.tokens_per_cover if cfg.charges(is_admin=is_admin) else 0,
+        "cost": cfg.tokens_per_cover if cfg.charges() else 0,
         "max_text": MAX_TEXT,
     }
 
@@ -1728,7 +1728,7 @@ async def cover_create(request: web.Request) -> web.Response:
             preset=preset,
             chat_id=user.id,
             options={"cover": spec},
-            charge=cfg.charges(is_admin=user.is_admin) and cfg.tokens_per_cover > 0,
+            charge=cfg.charges() and cfg.tokens_per_cover > 0,
             cost=cfg.tokens_per_cover,
             queue_limit=cfg.queue_max_size,
             kind="cover",
@@ -2052,8 +2052,8 @@ async def job_scenes(request: web.Request) -> web.Response:
             "preset": job.preset,
             "accent": options.accent,
             "title": edl.title,
-            # Сколько спишется за сборку версии; владельцу и в бесплатном режиме — ноль.
-            "cost": cfg.tokens_per_edit if cfg.charges(is_admin=user.is_admin) else 0,
+            # Сколько спишется за сборку версии; в бесплатном режиме — ноль.
+            "cost": cfg.tokens_per_edit if cfg.charges() else 0,
             "limits": {"text": MAX_SCENE_TEXT, "title": MAX_TITLE, "photos": MAX_SCENE_PHOTOS},
         }
     )
@@ -2258,7 +2258,7 @@ async def job_edit(request: web.Request) -> web.Response:
             preset=preset,
             chat_id=user.id,
             options=fresh.model_dump(),
-            charge=cfg.charges(is_admin=user.is_admin) and cfg.tokens_per_edit > 0,
+            charge=cfg.charges() and cfg.tokens_per_edit > 0,
             cost=cfg.tokens_per_edit,
             queue_limit=cfg.queue_max_size,
             root_id=root,

@@ -55,6 +55,15 @@ async def action(request_id):
         return await session.get(AdminAction, request_id)
 
 
+async def test_admin_starting_balance_is_only_granted_on_creation(db):
+    assert (await repo.upsert_user(42, is_admin=True)).balance == 1000
+    await admin.grant_tokens(42, 123, actor_id=42, request_id="self-grant")
+    assert (await repo.upsert_user(42, is_admin=True)).balance == 1123
+
+    await repo.upsert_user(43)
+    assert (await repo.upsert_user(43, is_admin=True)).balance == 0
+
+
 async def test_grant_is_atomic_idempotent_and_survives_first_start(db, monkeypatch):
     monkeypatch.setattr(repo.default_settings, "trial_videos", 1)
     request = {"actor_id": 9, "request_id": "manual-credit", "create_missing": True}
@@ -171,7 +180,7 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         await send("/admin")
         assert "Админка ClipLy" in requests[-1].text
         assert [button.text for row in requests[-1].reply_markup.inline_keyboard for button in row] == [
-            "Пользователи", "Ролики", "Очередь · 1", "Воронка", "Отчёты",
+            "Пользователи", "Ролики", "Очередь · 1", "Воронка", "Отчёты", "Начислить себе +1\xa0000",
         ]
         await click(control("Ролики"))
         assert "0:21 · v2" in requests[-1].text and "№2" not in str(requests[-1].reply_markup)
@@ -273,6 +282,16 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         assert "Журнал админов" in requests[-1].text
         assert "Личное сообщение: отправлено" in requests[-1].text
         assert "Привет" not in requests[-1].text
+
+        await click("adm:home:0")
+        await click(control("Начислить себе +1\xa0000"))
+        assert (await repo.get_user(9)).balance == 1000
+        own_grant = control("Начислить токены")
+        await click(own_grant)
+        await click(own_grant)
+        assert (await repo.get_user(9)).balance == 2000
+        assert (await repo.get_user(42)).balance == 1500
+        assert not await repo.user_payments(9)
 
         entered = asyncio.Event()
         release = asyncio.Event()

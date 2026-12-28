@@ -25,7 +25,7 @@ from aiogram.types import CallbackQuery, ForceReply, InlineKeyboardButton, Messa
 from src.bot import admin_views as views, stats
 from src.bot.admin_views import AdminNav, UserNav
 from src.core import erasure_gate
-from src.core.config import settings
+from src.core.config import ADMIN_START_TOKENS, settings
 from src.db import admin, erasure, repo
 from src.db.models import User
 
@@ -133,6 +133,7 @@ async def navigate(callback: CallbackQuery, callback_data: AdminNav, state: FSMC
         or (action == "funnel" and value not in (0, 7, 30))
         or action not in _USER_ACTIONS | _ANALYTICS | _REEL_ACTIONS | {
             "home", "search", "users", "older", "newer", "queue", "audit", "reports_more", "reels", "funnel",
+            "grant_self",
         }
     ):
         await callback.answer("Кнопка устарела. Откройте /admin.", show_alert=True)
@@ -165,6 +166,13 @@ async def _navigate(
     try:
         if action == "home":
             screen = await views.home()
+        elif action == "grant_self":
+            actor = callback.from_user
+            user = await repo.get_user(actor.id)
+            if user is None:
+                user = await repo.upsert_user(actor.id, username=actor.username, first_name=actor.first_name,
+                                              language_code=actor.language_code, is_admin=True)
+            screen = await _confirm_grant(state, None, user.id, views.label(user), ADMIN_START_TOKENS)
         elif action == "search":
             panel_id = await _show(message, views.search_prompt(origin), edit=True)
             await state.set_data({"panel_id": panel_id, "origin": origin.model_dump() if origin else None})
@@ -336,12 +344,7 @@ async def handle_reply(message: Message, bot: Bot, state: FSMContext) -> None:
         if not text.isascii() or not text.isdecimal() or len(text) > 10 or not 0 < int(text) <= admin.MAX_BALANCE:
             await message.answer("Введите положительное целое число токенов.", parse_mode=None)
             return
-        amount = int(text)
-        detail = f"На баланс будет зачислено <b>{stats.num(amount)}</b> токенов."
-        screen = await _prepare_confirmation(
-            state, origin, action, uid, "Начислить токены?", detail, "Начислить токены",
-            name=data["name"], request_id=request_id, amount=amount,
-        )
+        screen = await _confirm_grant(state, origin, uid, data["name"], int(text), request_id=request_id)
     else:
         if len(text.encode("utf-16-le")) > 8192:
             await message.answer("Сообщение слишком длинное. Сократите текст и ответьте ещё раз.", parse_mode=None)
@@ -352,6 +355,17 @@ async def handle_reply(message: Message, bot: Bot, state: FSMContext) -> None:
             name=data["name"], request_id=request_id, text=text,
         )
     await _show(message, screen)
+
+
+async def _confirm_grant(
+    state: FSMContext, origin: UserNav | None, uid: int, name: str, amount: int,
+    *, request_id: str | None = None,
+) -> views.Screen:
+    return await _prepare_confirmation(
+        state, origin, "grant", uid, "Начислить токены?",
+        f"На баланс будет зачислено <b>{stats.num(amount)}</b> токенов.", "Начислить токены",
+        name=name, request_id=request_id, amount=amount,
+    )
 
 
 async def _prepare_confirmation(

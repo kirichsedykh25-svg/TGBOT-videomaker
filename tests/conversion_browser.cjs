@@ -5,7 +5,7 @@ const root=path.join(__dirname,"../src/webapp/static");
 const boot=JSON.parse(fs.readFileSync(process.env.CLIPLY_CONVERSION_BOOT,"utf8"));
 const id="11111111-1111-4111-8111-111111111111", link="https://payment.wata.pro/pay-form/mock";
 let submitted, reel;
-let owner=42,lang="ru",created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[];
+let owner=42,lang="ru",created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[],isAdmin=false;
 function status() {
  const now=new Date(),expires=new Date(+now+(["live","declined"].includes(mode)?3600000:-1000));
  return {tokens:23,server_now:now.toISOString(),expires_at:expires.toISOString(),
@@ -43,9 +43,10 @@ function status() {
       return r.fulfill({path:f,...(contentType?{contentType}:{})});
     }
     if(p==="/api/bootstrap" && r.request().headers().authorization === "tma invalid") return json({error:"unauthorized"},401);
-    const unlocked=mode==="paid"&&(owner===42||owner===44);
-    if(p==="/api/bootstrap")return json({...boot,user:{...boot.user,id:owner,balance:23,videos_done:0,lang,clean_export_unlocked:unlocked}});
-    if(p==="/api/jobs")return json({jobs:reel&&owner!==43?[reel.video_url?{...reel,watermarked:!unlocked,video_url:"/media/fixture.mp4?t=stub&v="+(unlocked?"clean":"trial")}:reel]:[],balance:23,clean_export_unlocked:unlocked});
+    const unlocked=isAdmin || mode==="paid"&&(owner===42||owner===44);
+    const balance=isAdmin?1000:23;
+    if(p==="/api/bootstrap")return json({...boot,user:{...boot.user,id:owner,balance,videos_done:0,lang,is_admin:isAdmin,clean_export_unlocked:unlocked}});
+    if(p==="/api/jobs")return json({jobs:reel&&owner!==43?[reel.video_url?{...reel,watermarked:!unlocked,video_url:"/media/fixture.mp4?t=stub&v="+(unlocked?"clean":"trial")}:reel]:[],balance,clean_export_unlocked:unlocked});
     if(p==="/media/fixture.mp4")return r.fulfill({path:process.env.CLIPLY_CONVERSION_VIDEO,contentType:"video/mp4"});
     if(p==="/api/wata/orders"&&m==="POST"){
       created++;
@@ -227,11 +228,14 @@ function status() {
   await page.getByRole("button",{name:/Choose a pack/}).click();
   await page.locator("#pay:not([hidden])").waitFor();
   assert.equal(await page.locator("#pay-back").innerText(),"Back to reel");
-  assert(await page.locator("#pay").evaluate(el => {
-    const pay = el.getBoundingClientRect();
-    return pay.bottom <= innerHeight
-      && document.querySelector(".pricing-scroll").getBoundingClientRect().bottom <= pay.top;
+  assert(await page.locator('[data-screen="tariffs"]').evaluate(el => {
+    const y = (selector) => el.querySelector(selector).getBoundingClientRect().top;
+    return y(".balance-box") < y("#packages") && y("#packages") < y("#pay-methods")
+      && y("#pay-methods") < y("#pay");
   }));
+  const regularPrice=page.locator('[data-checkout-option="pack-240"] .package__price');
+  assert.match(await regularPrice.innerText(), /879 ⭐/);
+  assert.match(await regularPrice.innerText(), /1\s290 ₽/);
   const method=page.getByRole("radiogroup",{name:"Payment method"});
   await method.locator('[aria-checked="true"]').focus();
   await page.keyboard.press("ArrowDown");
@@ -276,7 +280,7 @@ function status() {
   await page.setViewportSize({width:390,height:844});
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
   await page.getByRole("button",{name:/Выбрать пакет · от 199 ₽/}).click();
-  const buyInBrowser=page.getByRole("button",{name:/К оплате в браузере · 199 ₽/});
+  const buyInBrowser=page.getByRole("button",{name:/Оплатить 199 ₽/});
   await buyInBrowser.click();
   await page.getByRole("button",{name:"Вернуться к оплате"}).waitFor();
   assert(await page.locator('[data-screen="tariffs"]').isVisible());
@@ -285,6 +289,16 @@ function status() {
   await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
   await page.getByRole("button",{name:"Скачать без водяного знака"}).waitFor();
   assert.match(await page.locator("#sheet video").getAttribute("src"), /v=clean/);
+
+  // Administrator: exactly the same token vocabulary, balance and top-up link.
+  isAdmin=true; owner=45;
+  await page.goto("https://fixture.invalid/?screen=tariffs");
+  await page.locator("#pay:visible").waitFor();
+  assert.match(await page.locator(".balance-box__value").innerText(), /1\s000\s+токенов/);
+  assert.match(await page.locator("#balance-note").innerText(), /Монтаж: 23 токена/);
+  await page.locator('.tabbar [data-nav="profile"]').click();
+  assert(await page.getByRole("button", {name:"Пополнить баланс"}).isVisible());
+  assert(!/ADMIN_IDS|монтаж без списаний/.test(await page.locator('[data-screen="profile"]').innerText()));
   assert.deepEqual(errors,[]);
   console.log("PASS: upload, keyboard checkout at 320px, WATA decline/resume/confirmation, Stars cancellation/failure/delay, exact clean reel in RU and EN; no real network");
  } finally {await browser.close();}

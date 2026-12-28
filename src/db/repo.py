@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import aliased
 
-from src.core.config import Settings, STARTER_RUB, STARTER_TOKENS, settings as default_settings
+from src.core.config import ADMIN_START_TOKENS, Settings, STARTER_RUB, STARTER_TOKENS, settings as default_settings
 from src.core.i18n import DEFAULT_LANG, LANGS, lang_of
 from src.db.models import Base, Job, JobStatus, LLMCall, Payment, User, WataOrder
 from src.db import audit
@@ -109,7 +109,7 @@ def upsert_user_stmt(
             language_code=language_code,
             is_admin=is_admin,
             preset=preset,
-            balance=max(0, int(trial)),
+            balance=ADMIN_START_TOKENS if is_admin else max(0, int(trial)),
             created_at=now,
             last_seen_at=now,
         )

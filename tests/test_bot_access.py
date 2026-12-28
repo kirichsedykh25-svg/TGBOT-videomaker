@@ -494,22 +494,21 @@ async def test_a_dead_polling_connection_is_noticed_in_seconds(monkeypatch):
 # ------------------------------------------------------------------ бесплатный режим
 
 
-def test_free_mode_charges_nobody_and_paid_mode_charges_all_but_owners():
+def test_only_free_mode_skips_charging():
     """Решение «списывать ли ролик» одно на оба входа — чат и приложение."""
     from src.core.config import Settings
 
     paid = Settings(_env_file=None, free_videos=False)
     free = Settings(_env_file=None, free_videos=True)
-    assert paid.charges(is_admin=False) and not paid.charges(is_admin=True)
-    assert not free.charges(is_admin=False) and not free.charges(is_admin=True)
+    assert paid.charges()
+    assert not free.charges()
 
 
-async def test_free_mode_lets_an_empty_balance_send_a_video_from_the_chat(monkeypatch):
-    """Ролик из чата в бесплатном режиме ставится без списания — иначе
-    пустой баланс упирался бы в пейволл, которого сейчас нет."""
+@pytest.mark.parametrize("is_admin,free", [(False, True), (True, True), (True, False)])
+async def test_charge_in_chat_depends_on_free_mode_not_admin(monkeypatch, is_admin, free):
     async def upsert_user(*a, **kw):
         return SimpleNamespace(
-            is_blocked=False, is_admin=False, lang="ru", language_code="ru",
+            is_blocked=False, is_admin=is_admin, lang="ru", language_code="ru",
             preset="glass", settings=None, balance=0,
         )
 
@@ -528,7 +527,7 @@ async def test_free_mode_lets_an_empty_balance_send_a_video_from_the_chat(monkey
     monkeypatch.setattr(video.repo, "upsert_user", upsert_user)
     monkeypatch.setattr(video.repo, "active_jobs_count", no_jobs)
     monkeypatch.setattr(video.repo, "create_job", create_job)
-    monkeypatch.setattr(video.settings, "free_videos", True)
+    monkeypatch.setattr(video.settings, "free_videos", free)
 
     async def answer(text, **kw):
         return SimpleNamespace(message_id=1)
@@ -541,7 +540,7 @@ async def test_free_mode_lets_an_empty_balance_send_a_video_from_the_chat(monkey
     )
     with pytest.raises(Stop):
         await video.on_video(msg, Boom())
-    assert seen["charge"] is False
+    assert seen["charge"] is not free
 
 
 @pytest.mark.parametrize("message_fields, expected", [({}, None), ({"message_id": 721}, "bot:5:upload:721:rejected")])

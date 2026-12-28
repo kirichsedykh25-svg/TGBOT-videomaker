@@ -961,6 +961,18 @@ async def test_bootstrap_sells_token_packages(booted):
     assert [p["save"] for p in packs] == [0, 6, 13]
 
 
+async def test_bootstrap_reports_the_same_token_costs_to_admins(booted):
+    from src.webapp.server import CFG_KEY
+
+    regular = await (await booted.get("/api/bootstrap", headers=auth())).json()
+    booted.server.app[CFG_KEY].admin_ids = [42]
+    owner = await (await booted.get("/api/bootstrap", headers=auth())).json()
+    assert owner["user"]["is_admin"] and not regular["user"]["is_admin"]
+    assert owner["video_cost"] == regular["video_cost"] > 0
+    assert owner["edit_cost"] == regular["edit_cost"] > 0
+    assert owner["cover"]["cost"] == regular["cover"]["cost"] > 0
+
+
 async def test_an_invoice_is_for_tokens_at_the_current_price(booted, monkeypatch):
     from src.db import repo
     from src.webapp import server as mod

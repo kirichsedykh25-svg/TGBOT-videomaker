@@ -132,6 +132,7 @@ class TokenPackage(BaseModel):
 STARTER_TOKENS = 23
 STARTER_RUB = 199
 STARTER_STARS = 136  # Same approximate RUB/Stars convention as existing packs.
+ADMIN_START_TOKENS = 1000
 
 
 def starter_package() -> TokenPackage:
@@ -197,10 +198,10 @@ class Settings(BaseSettings):
     # Адрес (@username) отсюда не меняется — только руками в @BotFather.
     brand_name: str = "Reelmaker"
 
-    def charges(self, *, is_admin: bool) -> bool:
+    def charges(self) -> bool:
         """Списывать ли ролик за задачу. Одно решение на оба входа: иначе
         бесплатность в приложении обходилась бы пейволлом в чате и наоборот."""
-        return not (is_admin or self.free_videos)
+        return not self.free_videos
 
     # ------------------------------------------------------------------ инфраструктура
     postgres_dsn: str = "postgresql+asyncpg://reelbot:reelbot@localhost:5432/reelbot"

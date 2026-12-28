@@ -213,8 +213,7 @@ async def on_video(message: Message, bot: Bot) -> None:
     options, preset, understood = await caption_wish(getattr(message, "caption", None), db_user)
 
     # Пейволл один на оба входа: иначе оплату в приложении обходили бы простой
-    # отправкой файла в чат. Владельцы из ADMIN_IDS не платят, а в бесплатном
-    # режиме (`FREE_VIDEOS`) не платит никто.
+    # отправкой файла в чат. В бесплатном режиме (`FREE_VIDEOS`) не платит никто.
     try:
         job = await repo.create_job(
             user.id,
@@ -229,7 +228,7 @@ async def on_video(message: Message, bot: Bot) -> None:
             # до сих пор молча сбрасывался на умолчание. Шрифт задаёт тема.
             # Подпись к видео поверх этого выбора — только для этого ролика.
             options=options.model_dump(),
-            charge=settings.charges(is_admin=db_user.is_admin),
+            charge=settings.charges(),
             queue_limit=settings.queue_max_size,
         )
     except repo.QueueFull:

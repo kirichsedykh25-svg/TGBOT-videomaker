@@ -73,7 +73,7 @@ def offer_pack(lang: str) -> str:
 async def can_try_first_reel(db_user: DbUser) -> bool:
     """Показывать пробу до первого ролика, если для монтажа не нужно пополнение."""
     return settings.trial_videos > 0 and db_user.videos_done == 0 and (
-        db_user.balance >= settings.tokens_per_video or not settings.charges(is_admin=db_user.is_admin)
+        db_user.balance >= settings.tokens_per_video or not settings.charges()
     ) and not await repo.clean_export_unlocked(db_user.id)
 
 

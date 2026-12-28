@@ -8,7 +8,7 @@ from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.bot import stats
-from src.core.config import settings
+from src.core.config import ADMIN_START_TOKENS, settings
 from src.db import admin, repo
 from src.db.models import Job, JobStatus, User
 
@@ -68,6 +68,7 @@ async def home() -> Screen:
             [button("Пользователи", "users"), button("Ролики", "reels")],
             [button(f"Очередь{active}", "queue", 1 if running else 0), button("Воронка", "funnel")],
             [button("Отчёты", "stats")],
+            [button(f"Начислить себе +{stats.num(ADMIN_START_TOKENS)}", "grant_self")],
         ),
     )
 
