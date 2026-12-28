@@ -2950,7 +2950,7 @@ function renderTariffs() {
       ]),
       el("span", { class: "package__price" }, [
         el("b", { text: rubFirst ? `${fmtRub(p.rub)} ₽` : `${p.stars} ⭐` }),
-        rubFirst ? el("span", { class: "muted", text: `${p.stars} ⭐` })
+        rubFirst ? el("span", { class: "muted package__stars", text: `${p.stars} ⭐` })
           : (!p.starter && p.rub ? el("span", { class: "muted", text: tr("pkg.rub", { n: fmtRub(p.rub) }) }) : null),
         p.save > 0 ? el("span", { class: "package__save", text: tr("pkg.save", { n: p.save }) }) : null,
       ]),
