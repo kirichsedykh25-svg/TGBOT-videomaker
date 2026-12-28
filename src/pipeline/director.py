@@ -81,7 +81,11 @@ FRAMING_MIN_SEGMENT = 0.8
 # --------------------------------------------------------------------------- нарезка
 
 FILLER_JOIN = 0.08  # почти слитные «э-э, эм» — одна заминка и один рез
-MIN_PAUSE_REMOVAL = 0.20  # не делать скачок ради нескольких кадров
+MIN_PAUSE_REMOVAL = 0.20  # короткая тишина на краю файла
+MIN_INTERNAL_PAUSE_REMOVAL = 0.27  # внутри фразы не делать скачок ради нескольких кадров
+SENTENCE_BREATH_PAD = 0.15  # законченная мысль: сохранить естественный ритм
+CLAUSE_BREATH_PAD = 0.07
+UNCLEAR_EDGE_PAD = 0.10  # пограничная метка ASR не должна съесть тихий слог
 SPEECH_GUARD = 0.05  # поверх уже добавленного Silero запаса в 100 мс
 FILLER_VAD_MARGIN = 0.20  # короткий запас VAD вокруг самой заминки, а не отдельная реплика
 
@@ -258,7 +262,7 @@ LAST_WORD_SHOW = 0.6
 
 
 def _pauses_in_gap(
-    start: float, end: float, speech: Sequence[tuple[float, float]]
+    start: float, end: float, speech: Sequence[tuple[float, float]], *, minimum: float = MIN_PAUSE_REMOVAL
 ) -> Iterable[Cut]:
     """Из зазора между словами берём только достаточно длинные тихие участки."""
     cursor = start
@@ -267,10 +271,10 @@ def _pauses_in_gap(
             continue
         if voiced_in >= end:
             break
-        if voiced_in - cursor >= MIN_PAUSE_REMOVAL:
+        if voiced_in - cursor + EPS >= minimum:
             yield Cut(src_in=cursor, src_out=voiced_in, reason="drop_silence")
         cursor = voiced_out
-    if end - cursor >= MIN_PAUSE_REMOVAL:
+    if end - cursor + EPS >= minimum:
         yield Cut(src_in=cursor, src_out=end, reason="drop_silence")
 
 
@@ -302,6 +306,38 @@ def build_cuts(
     previous: Word | None = None
     pending: list[Word] = []
 
+    def quiet_gap(prev: Word | None, following: Word | None, left_edge: float, right_edge: float) -> None:
+        start = left_edge + cfg.cut_pad_after if prev is not None else 0.0
+        end = right_edge - cfg.cut_pad_before if following is not None else right_edge
+        internal = prev is not None and following is not None
+        if internal:
+            if right_edge - left_edge <= cfg.cut_max_gap:
+                return
+            # Между предложениями оставляем немного больше воздуха, а короткий
+            # вдох внутри речи и неуверенные края не превращаем в jump-cut.
+            if SENTENCE_END.search(prev.text.rstrip()):
+                start += SENTENCE_BREATH_PAD
+            elif prev.text.rstrip('»" )').endswith((",", ";", ":")):
+                start += CLAUSE_BREATH_PAD
+        if prev is not None and prev.prob < UNCLEAR_PROB:
+            start += UNCLEAR_EDGE_PAD
+        if following is not None and following.prob < UNCLEAR_PROB:
+            end -= UNCLEAR_EDGE_PAD
+        if following is None and prev is not None:
+            start = max(start, prev.start + LAST_WORD_SHOW)
+        candidates.extend(_pauses_in_gap(
+            start, end, speech, minimum=MIN_INTERNAL_PAUSE_REMOVAL if internal else MIN_PAUSE_REMOVAL,
+        ))
+
+    def keep_pending(following: Word | None, right: float) -> None:
+        # Сомнительная заминка остаётся речью. Это не повод оставлять длинную
+        # подтверждённую тишину до и после неё: режем каждый зазор независимо.
+        edge, prev = left, previous
+        for item in pending:
+            quiet_gap(prev, item, edge, item.start)
+            edge, prev = max(edge, item.end), item
+        quiet_gap(prev, following, edge, right)
+
     def add_gap(following: Word | None) -> None:
         right = following.start if following is not None else source_duration
         start = left + cfg.cut_pad_after if previous is not None else 0.0
@@ -312,33 +348,41 @@ def build_cuts(
         if pending:
             first = pending[0].start
             last = max(w.end for w in pending)
-            if left <= first < last <= right:
-                # Несколько предложенных на выброс слов могут обрамлять
-                # реплику, которую ASR не распознал. Не удаляем такой кусок.
-                for p, q in zip(pending, pending[1:]):
-                    if any(
-                        min(q.start - FILLER_VAD_MARGIN, b) > max(p.end + FILLER_VAD_MARGIN, a)
-                        for a, b in speech
-                    ):
-                        return
-                # Паддинг не оставляет слышимый хвост заминки. Голос далеко
-                # за границами заминки — не она: не захватываем его с паузой.
-                a, b = min(start, first), max(end, last)
-                # VAD расширяет и саму заминку; не считаем её короткий запас
-                # самостоятельной речью. Тем не менее целиком берём только
-                # интервал, который не пересекается с соседними словами.
-                for voiced_in, voiced_out in speech:
-                    # Весь голосовой отрезок — отклонённый дубль. Конец VAD
-                    # включает затухание слога и запас, а не начало новой речи.
-                    if (first - FILLER_VAD_MARGIN <= voiced_in <= first
-                            and last <= voiced_out <= last + FILLER_VAD_MARGIN + SPEECH_GUARD + 0.1
-                            and left <= voiced_in and voiced_out <= right):
-                        continue
-                    if voiced_in < first - FILLER_VAD_MARGIN and voiced_out > a:
-                        a = min(first, voiced_out)
-                    if voiced_out > last + FILLER_VAD_MARGIN and voiced_in < b:
-                        b = max(last, voiced_in)
-                candidates.append(Cut(src_in=a, src_out=b, reason="drop_filler"))
+            if not left <= first < last <= right:
+                keep_pending(following, right)
+                return
+            # Несколько предложенных на выброс слов могут обрамлять
+            # реплику, которую ASR не распознал. Не удаляем такой кусок.
+            for p, q in zip(pending, pending[1:]):
+                if any(
+                    min(q.start - FILLER_VAD_MARGIN, b) > max(p.end + FILLER_VAD_MARGIN, a)
+                    for a, b in speech
+                ):
+                    keep_pending(following, right)
+                    return
+            # Низкая уверенность ASR сама по себе не доказывает заминку.
+            # Без отдельного голосового островка рискуем вырезать тихое слово.
+            if any(w.prob < UNCLEAR_PROB for w in pending) and not any(
+                first - FILLER_VAD_MARGIN <= a <= first and last <= b <= last + FILLER_VAD_MARGIN + SPEECH_GUARD + 0.1
+                and left <= a and b <= right for a, b in speech
+            ):
+                keep_pending(following, right)
+                return
+            # Паддинг не оставляет слышимый хвост заминки. Голос далеко
+            # за границами заминки — не она: не захватываем его с паузой.
+            a, b = min(start, first), max(end, last)
+            for voiced_in, voiced_out in speech:
+                # Весь голосовой отрезок — отклонённый дубль. Конец VAD
+                # включает затухание слога и запас, а не начало новой речи.
+                if (first - FILLER_VAD_MARGIN <= voiced_in <= first
+                        and last <= voiced_out <= last + FILLER_VAD_MARGIN + SPEECH_GUARD + 0.1
+                        and left <= voiced_in and voiced_out <= right):
+                    continue
+                if voiced_in < first - FILLER_VAD_MARGIN and voiced_out > a:
+                    a = min(first, voiced_out)
+                if voiced_out > last + FILLER_VAD_MARGIN and voiced_in < b:
+                    b = max(last, voiced_in)
+            candidates.append(Cut(src_in=a, src_out=b, reason="drop_filler"))
             return
 
         # Только между сохранёнными словами. Метка VAD на самой заминке
@@ -347,9 +391,7 @@ def build_cuts(
         if confirmed:
             candidates.extend(Cut(src_in=a, src_out=b, reason="drop_filler") for a, b in confirmed)
             return
-        if previous is not None and following is not None and right - left <= cfg.cut_max_gap:
-            return
-        candidates.extend(_pauses_in_gap(start, end, speech))
+        quiet_gap(previous, following, left, right)
 
     for w in words:
         if w.idx in drop_set:
