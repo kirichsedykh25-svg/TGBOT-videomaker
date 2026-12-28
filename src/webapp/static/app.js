@@ -520,6 +520,7 @@ function tr(key, params) {
 }
 
 function applyStaticTexts() {
+  guide.relabel();
   document.documentElement.lang = currentLang();
   for (const node of $$("[data-i18n]")) node.textContent = tr(node.dataset.i18n);
   for (const node of $$("[data-i18n-aria]")) node.setAttribute("aria-label", tr(node.dataset.i18nAria));
@@ -4695,6 +4696,7 @@ function initCover() {
 let sheetReturnFocus = null;
 const sheetBackground = () => $$("#app > .sidebar, #app > .main, #app > .tabbar");
 function openSheet(title, body) {
+  guide.interrupt();
   if ($("#sheet").hidden) sheetReturnFocus = document.activeElement;
   $("#sheet-title").textContent = title;
   $("#sheet-body").replaceChildren(...[].concat(body).filter(Boolean));
@@ -5113,6 +5115,7 @@ function canGoBack() {
 }
 
 function goBack() {
+  if (guide.active()) { guide.finish("skipped"); return; }
   if (closeSheet()) return;
   if ($(".design.is-expanded")) { expandPreview(false); return; }
   if (state.screen === "edit" && state.step === 2) { setStep(1); return; }
@@ -5150,6 +5153,7 @@ function renderScreen(screen) {
 }
 
 function go(screen, { push = true, replace = false } = {}) {
+  guide.interrupt();
   screen = SCREEN_ALIASES[screen] || screen;
   if (!SCREENS.includes(screen)) screen = "home";
   if (screen === "invite" && !state.boot.referral) { shareInvite(); return; }
@@ -5398,6 +5402,205 @@ async function main() {
   });
   go(query.get("screen") || (state.trialTarget && state.boot.user.clean_export_unlocked ? "videos" : "home"), { push: false });
   if (!["home", "videos", "studio", "cover"].includes(state.screen)) loadJobs();
+  guide.init(query);
 }
+
+// ------------------------------------------------------------------ обзор интерфейса
+// This is an optional, local UI guide, not onboarding state or a payment gate.
+// Only authenticated bootstrap IDs are used, so accounts on the same device
+// never inherit each other's completion. Explicit deep links never auto-start.
+const guide = (() => {
+  const copy = {
+    ru: {
+      badge: "Быстрый обзор", next: "Далее", back: "Назад", skip: "Пропустить", done: "Готово", replay: "Обзор приложения",
+      home: ["Первый ролик", "Загрузите видео, и ClipLy поможет смонтировать его для Reels."],
+      studio: ["Ваша студия", "Здесь начинайте монтаж или создавайте обложки и баннеры."],
+      upload: ["Выберите видео", "Добавьте один или несколько клипов. Подойдёт и горизонтальное видео."],
+      cut: ["Уберите лишние паузы", "Включите нарезку, если хотите сократить тишину между фразами."],
+      style: ["Выберите оформление", "После загрузки выбирайте шаблон, субтитры, эффекты и музыку. Пример покажет результат."],
+      videos: ["Ваши результаты", "Открывайте готовые ролики, скачивайте их и редактируйте монтаж."],
+      profile: ["Баланс токенов", "Здесь видно, сколько токенов осталось. Пополнить баланс можно рядом."],
+      tariffs: ["Тарифы", "Сравните пакеты. Пополнение — только по вашему желанию."],
+      invite: ["Приглашайте друзей", "Поделитесь своей ссылкой, чтобы получать бонусы за покупки друзей."],
+    },
+    en: {
+      badge: "Quick tour", next: "Next", back: "Back", skip: "Skip", done: "Done", replay: "App tour",
+      home: ["Your first reel", "Upload a video and ClipLy will help edit it for Reels."],
+      studio: ["Your studio", "Start editing or create covers and banners here."],
+      upload: ["Choose a video", "Add one or more clips. Landscape videos work too."],
+      cut: ["Remove extra pauses", "Turn on pause cutting to shorten silence between phrases."],
+      style: ["Choose a look", "After uploading, choose a template, captions, effects and music. The preview shows the look."],
+      videos: ["Your results", "Open, download and edit your finished reels here."],
+      profile: ["Token balance", "See how many tokens you have left. Top up next to your balance."],
+      tariffs: ["Pricing", "Compare packs. Top up only when you are ready."],
+      invite: ["Invite friends", "Share your link to earn rewards from friends' purchases."],
+    },
+  };
+  const steps = [
+    { id: "home", screen: "home", selector: ".hero__cta" },
+    { id: "studio", screen: "studio", selector: ".studio-hero .pill-btn" },
+    { id: "upload", screen: "edit", step: 1, selector: "#drop-empty-title" },
+    { id: "cut", screen: "edit", step: 1, selector: "#cut-seg" },
+    { id: "style", screen: "edit", step: 2, selector: "#mode-seg" },
+    { id: "videos", screen: "videos", selector: "#jobs-filter" },
+    { id: "profile", screen: "profile", selector: ".profile-token-balance" },
+    { id: "tariffs", screen: "tariffs", selector: "#packages [aria-checked='true'] .package__price" },
+    { id: "invite", screen: "invite", selector: "#invite-link" },
+  ];
+  let active = null, moving = false, frame = 0;
+  let completedInPage = false;
+  const layer = () => $("#guide");
+  const card = () => $("#guide-card");
+  const words = () => copy[currentLang()] || copy.en;
+  const key = () => `cliply-guide-v1:${state.boot.user.id}`;
+  function seen() {
+    try { return completedInPage || !!localStorage.getItem(key()); }
+    catch (_) { return completedInPage; }
+  }
+  function remember(status) {
+    completedInPage = true;
+    try { localStorage.setItem(key(), status); } catch (_) { /* storage disabled */ }
+  }
+  function visibleRect(target) {
+    if (!target || !target.getClientRects().length || getComputedStyle(target).visibility !== "visible") return null;
+    const r = target.getBoundingClientRect();
+    const topbar = $(".topbar").getBoundingClientRect();
+    const tabbar = $(".tabbar");
+    const bottom = tabbar.getClientRects().length ? Math.min(innerHeight, tabbar.getBoundingClientRect().top - 6) : innerHeight;
+    const left = Math.max(6, r.left), top = Math.max(topbar.bottom + 5, r.top);
+    const right = Math.min(innerWidth - 6, r.right), end = Math.min(bottom, r.bottom);
+    if (right-left < 12 || end-top < 12) return null;
+    return { left, top, right, bottom: end, width: right-left, height: end-top };
+  }
+  const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), Math.max(lo, hi));
+  function place() {
+    if (!active) return false;
+    const target = $(active.steps[active.index].selector);
+    if (!$("#sheet").hidden || !$("#blocker").hidden) { finish("skipped", false, false); return false; }
+    const r = visibleRect(target);
+    if (!r) { layer().hidden = true; return false; }
+    layer().hidden = false;
+    const panel = card(), ring = $("#guide-ring");
+    panel.style.width = `${Math.min(306, innerWidth-24)}px`;
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    const topbarBottom = $(".topbar").getBoundingClientRect().bottom;
+    const tb = $(".tabbar"), bottom = tb.getClientRects().length ? Math.min(innerHeight, tb.getBoundingClientRect().top-10) : innerHeight-12;
+    const top = Math.max(12, topbarBottom+8);
+    const gap = 17, centerX = (r.left+r.right)/2, centerY = (r.top+r.bottom)/2;
+    const x = clamp(centerX-w/2, 12, innerWidth-w-12);
+    const y = clamp(centerY-h/2, top, bottom-h);
+    const candidates = [
+      { side: "top", x, y: r.bottom+gap, fits: r.bottom+gap+h <= bottom },
+      { side: "bottom", x, y: r.top-h-gap, fits: r.top-h-gap >= top },
+      { side: "left", x: r.right+gap, y, fits: r.right+gap+w <= innerWidth-12 && y+h<=bottom },
+      { side: "right", x: r.left-w-gap, y, fits: r.left-w-gap >= 12 && y+h<=bottom },
+    ];
+    // Never place a card on its own target or over the bottom navigation.
+    const pos = candidates.find(p => p.fits);
+    if (!pos) { layer().hidden = true; return false; }
+    ring.style.cssText = `left:${r.left-3}px;top:${r.top-3}px;width:${r.width+6}px;height:${r.height+6}px`;
+    panel.style.left = `${pos.x}px`; panel.style.top = `${pos.y}px`;
+    panel.dataset.arrow = pos.side;
+    panel.style.setProperty("--guide-arrow", `${["top","bottom"].includes(pos.side) ? clamp(centerX-pos.x, 18, w-18) : clamp(centerY-pos.y, 18, h-18)}px`);
+    return true;
+  }
+  function repaint() {
+    if (!active || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (active && !place()) finish("skipped", false, false);
+    });
+  }
+  function render(direction = 1) {
+    if (!active) return;
+    // Unavailable targets (e.g. referral disabled, no visible packages or
+    // short WebView) are skipped safely, not hallucinated as clickable controls.
+    while (active && active.index >= 0 && active.index < active.steps.length) {
+      const item = active.steps[active.index], t = words();
+      if (item.screen !== "edit" && state.screen === "edit" && !ready() && state.step === 2) setStep(1);
+      moving = true;
+      try {
+        if (state.screen !== item.screen) go(item.screen, { push: false });
+        if (item.step && state.step !== item.step) setStep(item.step);
+      } finally { moving = false; }
+      if (!active) return;
+      const target = $(item.selector);
+      if (target && target.getClientRects().length) {
+        $("#guide-step").textContent = `${t.badge} · ${active.index+1}/${active.steps.length}`;
+        $("#guide-title").textContent = t[item.id][0]; $("#guide-description").textContent = t[item.id][1];
+        $("#guide-skip").textContent = t.skip; $("#guide-back").textContent = t.back;
+        $("#guide-back").hidden = active.index === 0;
+        $("#guide-next").textContent = active.index === active.steps.length-1 ? t.done : t.next;
+        try { target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); }
+        catch (_) { target.scrollIntoView(); }
+        if (place()) {
+          layer().dataset.guideStep = item.id;
+          $("#guide-next").focus({preventScroll:true});
+          return;
+        }
+      }
+      active.index += direction;
+    }
+    finish(direction > 0 ? "completed" : "skipped");
+  }
+  function finish(status, restore = true, focus = true) {
+    if (!active) return;
+    const origin = active.origin, originalStep = active.originalStep, history = active.history;
+    active = null;
+    layer().hidden = true;
+    delete layer().dataset.guideStep;
+    remember(status);
+    if (restore) {
+      moving = true;
+      try {
+        if (state.step !== originalStep) setStep(originalStep);
+        if (state.screen !== origin) go(origin, { push: false });
+        state.history = history;
+        syncBackButton();
+      } finally { moving = false; }
+      if (focus) {
+        const to = origin === "profile" ? $("#guide-replay") : origin === "home" ? $(".hero__cta") : null;
+        to?.focus({preventScroll:true});
+      }
+    }
+  }
+  function interrupt() {
+    if (active && !moving) finish("skipped", false, false);
+  }
+  function start() {
+    if (active || !state.boot?.user?.id || !$("#sheet").hidden || state.busy) return;
+    const items = steps.filter(s => s.id !== "invite" || !!state.boot.referral);
+    active = { steps: items, index: 0, origin: state.screen, originalStep: state.step, history: [...state.history] };
+    render();
+  }
+  function init(query) {
+    $("#guide-replay-label").textContent = words().replay;
+    $("#guide-replay").addEventListener("click", start);
+    $("#guide-next").addEventListener("click", () => { if (active) { active.index++; render(); } });
+    $("#guide-back").addEventListener("click", () => { if (active && active.index > 0) { active.index--; render(-1); } });
+    $("#guide-skip").addEventListener("click", () => finish("skipped"));
+    // The guide is non-modal: ordinary links, inputs and buttons immediately
+    // resume the real workflow, including direct upload and checkout.
+    document.addEventListener("click", ev => {
+      if (active && !layer().contains(ev.target) && ev.target.closest("button,a,input,label,[role=button]")) interrupt();
+    }, true);
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape" && active) { ev.preventDefault(); ev.stopImmediatePropagation(); finish("skipped"); }
+    }, true);
+    addEventListener("scroll", repaint, { passive: true, capture: true });
+    addEventListener("resize", repaint, { passive: true });
+    window.visualViewport?.addEventListener("resize", repaint, { passive: true });
+    if (document.fonts) document.fonts.ready.then(repaint);
+    // New users on the ordinary home screen only. Existing customers, task
+    // deep links and unlock/checkout flows must not be interrupted.
+    const user = state.boot.user;
+    if (!query.has("screen") && !query.has("unlock_job") && !state.trialTarget &&
+        state.screen === "home" && !user.videos_done && !user.clean_export_unlocked && !user.is_admin && !seen()) start();
+  }
+  return { init, interrupt, finish, active: () => !!active, relabel: () => {
+    $("#guide-replay-label").textContent = words().replay;
+    if (active) render();
+  }};
+})();
 
 main();

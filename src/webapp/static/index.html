@@ -798,6 +798,11 @@
               <span class="list-row__text"><b data-i18n="profile.channel">Официальный канал</b></span>
               <svg width="18" height="18" class="chev"><use href="#i-chevron"/></svg>
             </button>
+            <button class="list-row" type="button" id="guide-replay">
+              <span class="tile tile--plain"><svg width="20" height="20" aria-hidden="true"><use href="#i-info"/></svg></span>
+              <span class="list-row__text"><b id="guide-replay-label">Обзор приложения</b></span>
+              <svg width="18" height="18" class="chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
             <button class="list-row" type="button" id="open-support">
               <span class="tile tile--plain"><svg width="20" height="20"><use href="#i-buoy"/></svg></span>
               <span class="list-row__text"><b data-i18n="profile.support">Поддержка</b></span>
@@ -821,6 +826,25 @@
       <button class="tabbar__item" data-nav="invite" type="button" data-needs="referral"><svg width="22" height="22"><use href="#i-invite"/></svg><span data-i18n="nav.invite">Рефералка</span></button>
       <button class="tabbar__item" data-nav="profile" type="button"><svg width="22" height="22"><use href="#i-user"/></svg><span data-i18n="nav.profile">Профиль</span></button>
     </nav>
+
+    <!-- Не модальное окно: подсказка не перекрывает настоящие действия. -->
+    <div id="guide" class="guide" hidden>
+      <div id="guide-ring" class="guide__ring" aria-hidden="true"></div>
+      <section id="guide-card" class="guide__card" role="region" aria-labelledby="guide-title" aria-describedby="guide-description">
+        <div class="guide__head">
+          <span id="guide-step" class="guide__badge"></span>
+          <button type="button" id="guide-skip" class="guide__skip">Пропустить</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 id="guide-title"></h3>
+          <p id="guide-description"></p>
+        </div>
+        <div class="guide__actions">
+          <button type="button" id="guide-back" class="guide__back" hidden>Назад</button>
+          <button type="button" id="guide-next" class="guide__next">Далее</button>
+        </div>
+      </section>
+    </div>
 
     <div class="sheet" id="sheet" hidden>
       <div class="sheet__backdrop" data-sheet-close></div>
