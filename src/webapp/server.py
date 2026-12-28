@@ -2045,10 +2045,13 @@ async def job_scenes(request: web.Request) -> web.Response:
                 for t in tracks
             ],
             "grade": options.grade,
+            # This controls the line baked into the video, not playback UI.
+            "progress": options.progress,
+            "progress_available": cfg.progress_bar and cfg.render_backend != "ass" and edl.split_until is None,
             "strip": strip,
             # Длина того же таймлайна, на котором стоят сцены: ролик «без
             # нарезки» идёт целиком, и сумма резов здесь была бы короче видео.
-            "duration": round(float(edl.out_duration if options.cut else edl.source_duration), 2),
+            "duration": round(float(edl.out_duration if options.cut else edl.source_duration), 3),
             "preset": job.preset,
             "accent": options.accent,
             "title": edl.title,
@@ -2214,14 +2217,21 @@ async def job_edit(request: web.Request) -> web.Response:
         if any(key not in known and not _own_media_key(user.id, key) for key in item.photo_keys):
             return await _fail(request, 400, "api.edit_bad")
 
-    # Цветокоррекция включается и выключается и после сборки (Кирилл 11.12.2026).
+    # Эти настройки относятся к создаваемой версии; исходный ролик не меняется.
     grade = body["grade"] if isinstance(body.get("grade"), bool) else options.grade
-    if uploaded is None and not changed(edl, new) and preset == job.preset and accent == options.accent and grade == options.grade:
+    if "progress" in body and not isinstance(body["progress"], bool):
+        return await _fail(request, 400, "api.edit_bad")
+    progress = body.get("progress", options.progress)
+    progress_available = cfg.progress_bar and cfg.render_backend != "ass" and edl.split_until is None
+    if progress != options.progress and not progress_available:
+        return await _fail(request, 400, "api.edit_bad")
+    if (uploaded is None and not changed(edl, new) and preset == job.preset and accent == options.accent
+            and grade == options.grade and progress == options.progress):
         log.warning("редактор: в правках ролика %s ничего не меняется: %s", job.id, json.dumps(asked, ensure_ascii=False)[:400])
         return await _fail(request, 400, "api.edit_nothing")
     new.preset = preset
     fresh = options.model_copy(update={
-        "cut": cut_on, "accent": accent, "grade": grade,
+        "cut": cut_on, "accent": accent, "grade": grade, "progress": progress,
         "music": new.music is not None and new.music.source == "asset",
         "music_volume": new.music.volume if new.music is not None else None,
     })
