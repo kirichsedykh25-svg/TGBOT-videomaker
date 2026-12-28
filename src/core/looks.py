@@ -79,6 +79,20 @@ LOOKS: dict[str, Look] = {
             swatch=("#17110F", "#FF3B30"),
         ),
         Look(
+            key="focus",
+            title={"ru": "Фокус", "en": "Focus"},
+            blurb={
+                "ru": "Чистая типографика, короткие смысловые сцены и цифры из речи",
+                "en": "Clean typography, brief editorial scenes and spoken facts",
+            },
+            preset="focus",
+            accent="theme",
+            switches=_switches(broll=False, backdrop=False, transitions=False, title=False, sfx=False),
+            picture="fine-art editorial photograph, documentary detail, neutral colors, no text",
+            note="Естественный темп, разборчивые короткие фразы, редкие выразительные акценты. Не выдумывай факты.",
+            swatch=("#101B24", "#D4F76C"),
+        ),
+        Look(
             key="expert",
             title={"ru": "Эксперт", "en": "Expert"},
             blurb={

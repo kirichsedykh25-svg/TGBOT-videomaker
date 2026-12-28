@@ -55,9 +55,9 @@ export type OverlayAnim =
   | "stamp"
   | "wipe";
 export type OverlayLayer = "front" | "behind";
-export type ChipStyle = "pill" | "tag" | "label" | "marker" | "heading";
+export type ChipStyle = "pill" | "tag" | "label" | "marker" | "heading" | "focus_heading" | "focus_label" | "focus_fact";
 export type DecorGlyph = "question" | "exclaim" | "sparkle" | "arrow" | "confetti";
-export type SceneLayout = "card_top" | "paper" | "phone";
+export type SceneLayout = "card_top" | "paper" | "phone" | "backdrop" | "focus_fact" | "focus_quote" | "focus_turn" | "focus_example" | "focus_question";
 export type SceneBgKind = "paper" | "board" | "gradient" | "still";
 export type SceneChrome = "none" | "phone" | "polaroid";
 

@@ -192,6 +192,10 @@ CHIP_STYLES: dict[str, ChipStyle] = {
     # Заголовок сцены: текст без коробки, поэтому полей нет, а ужимать его
     # можно сильнее — тридцать два знака кеглем 92 шире кадра.
     "heading": ChipStyle(92, 0.0, 0.0, 0.0, upper=True, floor=0.45),
+    # Focus visual hierarchy is intentionally different from karaoke captions.
+    "focus_heading": ChipStyle(92, 0.0, 0.0, 0.0, upper=False, floor=0.57),
+    "focus_label": ChipStyle(52, 0.0, 0.0, 0.0, upper=True, floor=0.62),
+    "focus_fact": ChipStyle(136, 0.22, 0.10, 0.18, floor=0.48),
 }
 
 # --------------------------------------------------------------------------- стикеры
@@ -899,7 +903,7 @@ def measure_chip(
     words = chip_text(text, metrics.advances, upper=spec.upper or preset.font.uppercase).split()
     if not words:
         return None
-    icon = single_emoji(emoji) if style != "heading" else None
+    icon = single_emoji(emoji) if style not in ("heading", "focus_heading", "focus_label") else None
     ruler.caption.line_height = CHIP_LINE_HEIGHT
     k = frame_height / 1920
 
@@ -915,6 +919,21 @@ def measure_chip(
             word_spacing=ruler.font.word_spacing,
         )
         text_h = line_box_height([float(size)], ruler, metrics=metrics)
+        if style == "focus_fact":
+            # The value is the hero, not another pill-shaped subtitle. Keep
+            # qualifiers visibly adjoining the number and units below it.
+            numeric = [i for i,w in enumerate(words) if any(c.isdigit() for c in w)]
+            if numeric:
+                first,last=numeric[0],numeric[-1]
+                minor=size*.43
+                top=[(w,minor if i<first else float(size)) for i,w in enumerate(words[:last+1])]
+                bottom=[(w,minor) for w in words[last+1:]]
+                text_w=max(measure_line(top,metrics=metrics,letter_spacing=ruler.font.letter_spacing,
+                                        base_size=float(size),word_spacing=ruler.font.word_spacing),
+                           measure_line(bottom,metrics=metrics,letter_spacing=ruler.font.letter_spacing,
+                                        base_size=float(size),word_spacing=ruler.font.word_spacing) if bottom else 0)
+                if bottom:
+                    text_h+=line_box_height([minor],ruler,metrics=metrics)
         pad_x, pad_y = round(size * spec.pad_x), round(size * spec.pad_y)
         # Окошко значка — добавка к левому полю, как у плашки пункта: ширина
         # коробки от настоящей ширины глифа не зависит.
@@ -928,6 +947,8 @@ def measure_chip(
                 3,
             )
         width = text_w + box + gap + 2 * pad_x
+        if style == "focus_fact":
+            width=max(width,min(max_width,frame_height*.37))
         height = text_h + 2 * pad_y
         if width <= max_width and height <= max_height:
             break
@@ -935,7 +956,7 @@ def measure_chip(
     else:
         return None
 
-    boxed = style != "heading"
+    boxed = style not in ("heading", "focus_heading", "focus_label")
     return _Chip(
         width=width,
         height=height,
@@ -1068,6 +1089,7 @@ class _Palette:
     accent: str
     heading: str
     luma: Callable[[Rect], float] | None  # яркость фона под блоком; `None` — видео
+    focus: bool = False
 
 
 # --------------------------------------------------------------------------- сборка
@@ -1831,6 +1853,10 @@ class _Dresser:
                 heading=PAPER_INK,
                 luma=lambda rect: luminance(PAPER_COLOR),
             )
+        if layout.startswith("focus_"):
+            dark = "#0D1721"
+            return _Palette(accent=_accent_on(dark, accent, "#D4F76C"),
+                            heading="#F6F7F1", luma=lambda rect: luminance(dark), focus=True)
         if layout == "card_top":
             return _Palette(
                 accent=_accent_on(BOARD_BOTTOM, accent, INK_LIGHT),
@@ -1905,7 +1931,7 @@ class _Dresser:
             fill = palette.accent
             chip = measure_chip(
                 item.source.text or "",
-                "pill",
+                "focus_fact" if palette.focus else "pill",
                 self.ps,
                 height,
                 emoji=item.source.emoji,
@@ -2185,6 +2211,34 @@ class _Dresser:
             groups=[_Group(items, region, "row")] if items else [],
         )
 
+    def _focus_board(self, caption_top: float, heading: _Chip | None,
+                     items: list[_Item]) -> _Layout | None:
+        """Top editorial card / lower speaker / lower caption seat. No overlapping UI.
+
+        The speaker remains real and large enough; unlike a floating title over
+        a close-up, this gives typography a separate physical region. The same
+        window geometry drives the browser and the fast renderer.
+        """
+        width, height = self.frame
+        if width >= height or heading is None:
+            return None
+        top = round(height * .32)
+        bottom = min(caption_top - 2*self.gap, round(height * .715))
+        if bottom-top < .28*height:
+            return None
+        wide = round(width*.74)
+        window = Rect((width-wide)/2, float(top), wide, bottom-top)
+        heading_top = self.sy + self.tight*2
+        heading_at = (self.sx+(self.safe.width-heading.width)/2, heading_top)
+        band_top = heading_top + heading.height + self.gap
+        band_bottom = top - 2*self.gap
+        if band_bottom <= band_top:
+            return None
+        region = Rect(self.sx+2*self.tight,band_top,self.safe.width-4*self.tight,band_bottom-band_top)
+        return _Layout(window=window,radius=round(width*.032),tilt=0.0,
+            bg=PlanSceneBg(kind="gradient",color="#172838",color2="#080F18"),
+            heading_at=heading_at,groups=[_Group(items,region,"column")] if items else [])
+
     def _paper(
         self, index: int, caption_top: float, heading: _Chip | None, items: list[_Item]
     ) -> _Layout:
@@ -2366,7 +2420,7 @@ class _Dresser:
         heading = (
             measure_chip(
                 scene.heading,
-                "heading",
+                ("focus_label" if scene.layout == "focus_fact" else "focus_heading") if palette.focus else "heading",
                 self.ps,
                 self.height,
                 color=palette.heading,
@@ -2376,7 +2430,11 @@ class _Dresser:
             else None
         )
         items = self.scene_items(index, scene)
-        if scene.layout == "card_top":
+        if palette.focus:
+            layout = self._focus_board(caption_top, heading, items)
+            if layout is None:
+                return None
+        elif scene.layout == "card_top":
             layout = self._card_top(caption_top, heading, items)
         elif scene.layout == "paper":
             layout = self._paper(index, caption_top, heading, items)
@@ -2390,6 +2448,30 @@ class _Dresser:
         # было до округления, — иначе между ними остаётся щель в ту же сотую.
         window = layout.window.rounded()
         scale, tx, ty = self.video_in(window, face_at(self.track, start, end, self.frame))
+        if palette.focus:
+            face = face_at(self.track,start,end,self.frame)
+            # Never crop an untracked or moving real face below the safe eye-to-chin box.
+            # A large selfie won't fit this split layout and should simply stay full-screen.
+            guard = face.box
+            edge=self.tight
+            # The normal window follows the median face. Focus instead fits
+            # the union over the entire scene so a nod cannot lose the chin.
+            low_x=max(window.width-scale*self.width,edge-guard.x*scale)
+            high_x=min(0.0,window.width-edge-guard.right*scale)
+            low_y=max(window.height-scale*self.height,edge-guard.y*scale)
+            high_y=min(0.0,window.height-edge-guard.bottom*scale)
+            if low_x > high_x or low_y > high_y:
+                return None
+            tx=min(max(tx,low_x),high_x)
+            ty=min(max(ty,low_y),high_y)
+            x1,y1=tx+guard.x*scale,ty+guard.y*scale
+            x2,y2=tx+guard.right*scale,ty+guard.bottom*scale
+            samples = ([self.track.at(round((start+(end-start)*k/8)*self.track.fps))
+                        for k in range(9)] if self.track is not None and not self.track.group else [])
+            reliable = sum(p is not None and p.conf >= FACE_MIN_CONF for p in samples)
+            if reliable < 8 or not face.seen or x1 < edge-1e-6 or y1 < edge-1e-6 or x2 > window.width-edge+1e-6 or y2 > window.height-edge+1e-6:
+                log.info("focus scene skipped: no safe speaker window")
+                return None
         made = PlanScene(
             layout=scene.layout,
             start=start,
@@ -2457,7 +2539,21 @@ class _Dresser:
                 if spoken is None:
                     log.info("пункт сцены %d выпал: его слово вырезано", index)
                     continue
-                placed.append((item, spot, max(self.frame_of(spoken[0]), rest_from)))
+                wish = max(self.frame_of(spoken[0]), rest_from)
+                if scene.layout == "focus_fact":
+                    # Retain the complete spoken caption first, then hold the
+                    # fact on the independent board over the following phrase.
+                    # Never display the same numeric caption simultaneously.
+                    fact_words = set(re.findall(r"\w+",(item.source.text or "").casefold()))
+                    def same_fact(word):
+                        return (item.source.word_idx == word.word_idx or
+                                item.source.word_idx < word.word_idx <= item.source.word_idx+4 and
+                                bool(fact_words.intersection(re.findall(r"\w+",word.text.casefold()))))
+                    caption_end=max((block.end for block in self.plan.blocks
+                                     if any(same_fact(word) for line in block.lines for word in line)),
+                                    default=spoken[1])
+                    wish=max(wish,math.ceil(caption_end*fps+1e-6)+1)
+                placed.append((item, spot, wish))
         # Время — в порядке листа: раскладка по областям порядок перемешивает.
         placed.sort(key=lambda entry: entry[0].seed)
         # Вход на своём слове, но не позже, чем пункту останется простоять своё.
@@ -2477,7 +2573,12 @@ class _Dresser:
         # тем же шагом, пока это не отнимает у последнего его срок.
         for n in range(1, len(starts)):
             starts[n] = min(latest, max(starts[n], starts[n - 1] + stagger))
-        for (item, spot, _), at in zip(placed, starts):
+        for (item, spot, wish), at in zip(placed, starts):
+            if palette.focus:
+                # The local fact must never be shown ahead of the spoken number.
+                at = wish
+                if rest_to-at < need:
+                    continue
             times = timing(at, rest_to)
             if times is None:
                 continue
@@ -2490,6 +2591,10 @@ class _Dresser:
             # соседям достаточно обойти карту.
             solid.append(hit_box(parts[0].rect, parts[0].rotate, parts[0].float_px))
             solid.extend(p.rect for p in parts[1:] if item.kind != "map")
+        # A Focus graphic must have the intended hero text or fact. If caption
+        # and safe-area constraints remove it, do not show an empty board.
+        if palette.focus and (made.heading is None or (scene.layout == "focus_fact" and not made.items)):
+            return None
         return made
 
 
@@ -2601,6 +2706,14 @@ def dressed_plan(
         if built is not None:
             made.scenes.append(built)
             staged_scenes[index] = (built, dresser.palette(scene.layout))
+    rejected_focus = {index for index, scene, _ in scenes
+                      if scene.layout.startswith("focus_") and index not in staged_scenes}
+    if rejected_focus:
+        # Avoid leaving captions in an artificial seat when a scene was dropped.
+        # Reuse the original input args rather than retaining rejected home spans.
+        clean = sheet.model_copy(update={"scenes":[sc for i,sc in enumerate(sheet.scenes) if i not in rejected_focus]})
+        return dressed_plan(build_plan, edl, video_path, track=track, visuals=clean,
+                            **{k:v for k,v in plan_args.items() if k != "home_spans"})
     made.overlays = dresser.overlays(overlays)
 
     # Яркость фона под блоками сцены — уже не яркость видео: под ними лежит

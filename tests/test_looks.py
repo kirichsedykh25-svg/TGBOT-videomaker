@@ -16,7 +16,7 @@ def cfg(**kw) -> Settings:
 
 
 def test_there_are_a_handful_of_templates_and_they_do_not_look_alike():
-    assert 3 <= len(looks.LOOKS) <= 5
+    assert 3 <= len(looks.LOOKS) <= 6
     for field in ("preset", "accent", "picture", "note"):
         values = [getattr(look, field) for look in looks.LOOKS.values()]
         assert len(set(values)) == len(values), f"{field} повторяется: {values}"
