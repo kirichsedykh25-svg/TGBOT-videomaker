@@ -78,7 +78,7 @@
         <button class="side-nav__item" data-nav="invite" type="button" data-needs="referral"><svg width="20" height="20"><use href="#i-invite"/></svg><span data-i18n="nav.invite">Рефералка</span></button>
         <button class="side-nav__item" data-nav="studio" type="button"><svg width="20" height="20" class="spark"><use href="#i-spark"/></svg><span data-i18n="nav.studio">Студия</span></button>
         <button class="side-nav__item" data-nav="videos" type="button"><svg width="20" height="20"><use href="#i-results"/></svg><span data-i18n="nav.videos">Результаты</span><i class="dot" data-active-dot hidden></i></button>
-        <button class="side-nav__item" data-nav="tariffs" type="button"><svg width="20" height="20"><use href="#i-coins"/></svg><span data-i18n="nav.tariffs">Тарифы</span><b class="count" data-balance-count>0</b></button>
+        <button class="side-nav__item" data-nav="tariffs" type="button"><svg width="20" height="20"><use href="#i-coins"/></svg><span data-i18n="nav.tariffs">Тарифы</span></button>
         <button class="side-nav__item" data-nav="profile" type="button"><svg width="20" height="20"><use href="#i-user"/></svg><span data-i18n="nav.profile">Профиль</span></button>
       </nav>
 
@@ -117,9 +117,13 @@
           <svg width="20" height="20"><use href="#i-bell"/></svg>
           <i class="bell-dot" id="bell-dot" hidden></i>
         </button>
-        <button class="balance-pill" type="button" data-nav="tariffs" data-i18n-aria="tariffs.balance">
-          <svg width="20" height="20"><use href="#i-token"/></svg><b data-balance-count>0</b>
-        </button>
+        <div class="topbar-wallet">
+          <div class="token-balance" role="status" aria-live="polite">
+            <svg width="17" height="17" aria-hidden="true"><use href="#i-token"/></svg>
+            <span class="token-balance__text"><b data-balance-count>0</b><span data-balance-unit>токенов</span></span>
+          </div>
+          <button class="balance-pill tariff-pill" type="button" data-nav="tariffs" data-i18n="nav.tariffs">Тарифы</button>
+        </div>
         <!-- В редакторе сцен на месте баланса — «Собрать»: горит, когда есть правки. -->
         <button class="build-btn" type="button" id="ed-build" data-i18n="ed.build" hidden>Собрать</button>
         <div class="garland" id="garland" aria-hidden="true"></div>
@@ -743,6 +747,10 @@
             <div class="profile-card__who">
               <span class="avatar avatar--lg" data-avatar>?</span>
               <div class="profile-card__text"><b class="profile-card__name" data-user-name>…</b><div class="muted" data-user-handle></div></div>
+            </div>
+            <div class="profile-token-balance">
+              <span class="muted" data-i18n="tariffs.balance">Баланс</span>
+              <span><b data-balance-value>0</b> <span data-balance-unit>токенов</span></span>
             </div>
             <button class="cta cta--slim" type="button" data-nav="tariffs" id="profile-topup"><span class="cta__title" data-i18n="cta.topup">Пополнить баланс</span></button>
           </div>
