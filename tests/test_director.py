@@ -830,3 +830,71 @@ def test_the_clip_does_not_end_before_a_short_last_word_is_seen():
     # Исходник кончился раньше — дальше него ролик не уходит.
     ws = mk([("чётко,", 0.5, 0.9), ("да?", 1.0, 1.2)])
     assert build_cuts(ws, 1.3, cfg=cfg())[-1].src_out == pytest.approx(1.3)
+
+
+def test_a_rejected_filler_does_not_veto_the_real_silence_around_it():
+    # Неточная граница заминки пересекает последнее нормальное слово.
+    # Сохраняем оба, но тишина до следующей реплики не должна остаться целиком.
+    ws = mk([("первое", 0.1, 0.8), ("эээ", 0.7, 1.2), ("второе", 4.0, 4.5)])
+    cuts = build_cuts(ws, 5.2, drop=[1], speech_spans=[(0.05, 1.3), (3.8, 4.6)], cfg=cfg())
+    assert all(c.reason != "drop_filler" for c in cuts)
+    assert [(c.src_in, c.src_out) for c in cuts if c.reason == "drop_silence" and c.src_in > 0 and c.src_out < 5.2] == [(1.45, 3.75)]
+    assert all(any(c.kept and c.src_in <= w.mid < c.src_out for c in cuts) for w in ws)
+
+
+def test_unclear_filler_in_continuous_voice_is_preserved_but_quiet_gap_is_cut():
+    ws = mk([("я", 0.2, 0.7), ("эээ", 0.8, 1.4), ("говорю", 3.2, 3.6)])
+    ws[1].prob = 0.15
+    cuts = build_cuts(ws, 4.2, drop=[1], speech_spans=[(0.05, 1.55), (3.1, 3.7)], cfg=cfg())
+    assert not any(c.reason == "drop_filler" for c in cuts)
+    assert any(c.reason == "drop_silence" and c.src_in == pytest.approx(1.75) and c.src_out == pytest.approx(3.05) for c in cuts)
+    # Изолированную, достаточную по длительности заминку по-прежнему можно резать.
+    ws = mk([("я", 0.2, 0.6), ("эээ", 1.0, 1.6), ("говорю", 2.2, 2.7)])
+    ws[1].prob = 0.15
+    isolated = build_cuts(ws, 3.2, drop=[1], speech_spans=[(0.1, 0.65), (0.95, 1.7), (2.1, 2.8)], cfg=cfg())
+    assert any(c.reason == "drop_filler" and c.src_in <= 1.3 < c.src_out for c in isolated)
+
+
+def test_pause_rhythm_preserves_sentence_breath_and_avoids_micro_jumpcuts():
+    def gap(text, delay):
+        ws = mk([(text, 0.4, 1.0), ("следующее", 1.0 + delay, 1.5 + delay)])
+        return [c for c in build_cuts(ws, 3.5, cfg=Settings()) if not c.kept and c.src_in > 1 and c.src_out < 3.5]
+    plain = gap("раз", 0.95)
+    sentence = gap("Готово.", 0.95)
+    assert len(plain) == len(sentence) == 1
+    assert plain[0].duration == pytest.approx(0.55)
+    assert sentence[0].duration == pytest.approx(0.40)
+    assert gap("Готово.", 0.80) == []  # выигрыш всего 250 мс, а скачок виден
+    assert gap("вдох", 0.55) == []
+
+
+def test_synthetic_audio_with_untranscribed_voice_is_never_cut(tmp_path):
+    """Сигнал с известными границами: тон вместо речи + тишина; не тест ASR-модели."""
+    import wave
+    import numpy as np
+    from src.pipeline.asr import speech_edges
+
+    sr, duration = 16000, 8.0
+    audible = [(0.3, 0.8), (1.25, 1.65), (2.7, 3.1), (6.2, 6.7)]
+    audio = np.zeros(int(sr * duration), dtype=np.int16)
+    mask = np.zeros(len(audio), dtype=bool)
+    for a, b in audible:
+        start, end = round(a * sr), round(b * sr)
+        n = np.arange(end - start)
+        audio[start:end] = (8000 * np.sin(n * 2 * np.pi * 220 / sr)).astype(np.int16)
+        mask[start:end] = True
+    wav = tmp_path / "synthetic.wav"
+    with wave.open(str(wav), "wb") as out:
+        out.setparams((1, 2, sr, len(audio), "NONE", ""))
+        out.writeframes(audio.tobytes())
+    # VAD сообщает голосовые островки с запасом. Третий не был распознан ASR.
+    vad = [(a - 0.1, b + 0.1) for a, b in audible]
+    measured = speech_edges(wav, vad)
+    assert len(measured) == len(audible)
+    assert all(abs(ma - a) <= 0.05 and abs(mb - b) <= 0.05 for (ma, mb), (a, b) in zip(measured, audible))
+    ws = mk([("первое", 0.3, 0.8), ("слово.", 1.25, 1.65), ("последнее", 6.2, 6.7)])
+    edl = deterministic_edl(ws, duration, cfg=Settings(), speech_spans=vad)
+    removed = [c for c in edl.cuts if not c.kept]
+    assert sum(c.duration for c in removed) > 3.5
+    assert not any(mask[round(c.src_in * sr):round(c.src_out * sr)].any() for c in removed)
+    assert validate_edl(edl) == []

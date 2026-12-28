@@ -802,3 +802,47 @@ async def test_editor_link_and_auto_music_keep_absolute_volume(stand, tmp_path, 
     assert r.status == 200, await r.text()
     assert log.created[-1]["edl"]["music"]["source"] == "asset"
     assert log.created[-1]["edl"]["music"]["volume"] == 50
+
+
+async def test_progress_bar_is_an_independent_persisted_version_option(stand):
+    client, log = stand
+    original = log.jobs[JOB_ID]
+    original.options.update({"progress": True, "grade": False, "tracking": False})
+    raw_edl = json.loads(json.dumps(original.edl))
+    endpoint = f"/api/jobs/{JOB_ID}"
+    data = await (await client.get(endpoint + "/scenes", headers=auth())).json()
+    assert data["progress"] is True and data["progress_available"] is True
+    response = await client.post(endpoint + "/edit", json={"edits": {}, "progress": False}, headers=auth())
+    assert response.status == 200, await response.text()
+    made = log.jobs[(await response.json())["job"]["id"]]
+    assert made.options["progress"] is False and made.options["grade"] is False and made.options["tracking"] is False
+    assert original.options["progress"] is True and original.edl == raw_edl
+    assert log.created[0]["root_id"] == original.id and log.created[0]["charge"] is True
+    assert (await client.get(f"/api/jobs/{made.id}/scenes", headers=auth(77))).status == 404
+    made.status = JobStatus.DONE
+    edited = f"/api/jobs/{made.id}"
+    reloaded = await (await client.get(edited + "/scenes", headers=auth())).json()
+    assert reloaded["progress"] is False
+    response = await client.post(edited + "/edit", json={"edits": {}, "progress": True}, headers=auth())
+    assert response.status == 200, await response.text()
+    assert log.created[-1]["options"]["progress"] is True
+    assert log.created[-1]["root_id"] == original.id
+    assert len(log.created) == 2
+
+
+async def test_invalid_or_unavailable_progress_edit_does_not_create_a_job(stand):
+    from src.webapp.server import CFG_KEY
+
+    client, log = stand
+    endpoint = f"/api/jobs/{JOB_ID}"
+    for value in ("false", 1, None):
+        r = await client.post(endpoint + "/edit", json={"edits": {}, "progress": value}, headers=auth())
+        assert r.status == 400
+    # Same setting is not a paid version.
+    assert (await client.post(endpoint + "/edit", json={"edits": {}, "progress": True}, headers=auth())).status == 400
+    cfg = client.server.app[CFG_KEY]
+    cfg.progress_bar = False
+    data = await (await client.get(endpoint + "/scenes", headers=auth())).json()
+    assert data["progress_available"] is False
+    assert (await client.post(endpoint + "/edit", json={"edits": {}, "progress": False}, headers=auth())).status == 400
+    assert log.created == [] and log.queued == []
