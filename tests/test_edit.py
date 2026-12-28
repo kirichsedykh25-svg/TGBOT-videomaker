@@ -651,3 +651,10 @@ def test_absolute_music_volume_persists_and_is_not_cumulative(source, base):
 def test_music_volume_input_is_strict(invalid):
     with pytest.raises(EditError):
         apply_edits(_with_music(), {"music_volume": invalid}, apply_cuts=True)
+
+
+def test_exact_40ms_trim_is_accepted_despite_binary_rounding():
+    edl = edl9(cuts=[Cut(src_in=0.0, src_out=4.9, reason="keep")])
+    new, cut_on = apply_edits(edl, {"trim": [[1.36, 1.4]]}, apply_cuts=True)
+    assert cut_on and new.out_duration == pytest.approx(4.86)
+    assert edl.out_duration == pytest.approx(4.9)
