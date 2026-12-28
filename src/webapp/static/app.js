@@ -3301,20 +3301,23 @@ function renderEditor() {
   renderEdBuild();
   const d = editor.data;
   if (!d) return;
-  if (!d.scenes.length) {
-    $("#ed-cards").replaceChildren(el("div", { class: "card ed-card empty" }, [el("b", { text: tr("ed.no_scenes") })]));
-    renderEdPreview();
-    return;
-  }
-  editor.current = Math.min(editor.current, d.scenes.length - 1);
   const box = $("#ed-cards");
-  // Цвет выделенного слова на карточках — тот же, что в ролике.
-  box.style.setProperty("--ed-accent", edAccentColor());
-  box.replaceChildren(...d.scenes.map((_, n) => edCard(n)));
-  // Лента встаёт на текущую карточку, а не на прежнюю прокрутку: у скрытой
-  // ленты (экран тарифов) прокрутка обнуляется.
-  const card = box.children[editor.current];
-  jumpTo(box, card ? card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2 : 0);
+  if (!d.scenes.length) {
+    editor.current = 0;
+    box.replaceChildren(el("div", { class: "card ed-card empty" }, [el("b", { text: tr("ed.no_scenes") })]));
+  } else {
+    editor.current = Math.min(editor.current, d.scenes.length - 1);
+    // Цвет выделенного слова на карточках — тот же, что в ролике.
+    box.style.setProperty("--ed-accent", edAccentColor());
+    box.replaceChildren(...d.scenes.map((_, n) => edCard(n)));
+    // Центрируем карточку мгновенно, не полагаясь на helper старого интерфейса.
+    const card = box.children[editor.current];
+    const was = box.style.scrollBehavior;
+    box.style.scrollBehavior = "auto";
+    box.scrollLeft = card ? card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2 : 0;
+    box.style.scrollBehavior = was;
+  }
+  // Даже без субтитров/сцен остаются видео, шкала и ручная нарезка.
   renderEdLine();
   renderEdCount();
   renderEdTrim();
