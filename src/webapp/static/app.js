@@ -4987,7 +4987,7 @@ function renderHeader() {
   // Редактор сцен занимает весь экран: вместо баланса «Собрать», нижней панели нет.
   const editing = state.screen === "editor";
   document.documentElement.classList.toggle("is-editor", editing);
-  $(".balance-pill").hidden = editing;
+  $(".topbar-wallet").hidden = editing;
   $("#ed-build").hidden = !editing;
   $("#topbar-title").hidden = root;
   for (const n of $$("[data-root-only]")) n.hidden = !root;
