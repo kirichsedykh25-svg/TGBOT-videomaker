@@ -217,12 +217,15 @@ function status() {
       && y("#pay-methods") < y("#pay");
   }));
   const regularPrice=page.getByRole('radio',{name:/240 tokens/}).locator('.package__price');
-  assert.match(await regularPrice.innerText(), /879 ⭐/);
-  assert.match(await regularPrice.innerText(), /1\s290 ₽/);
+  assert.match(await regularPrice.locator("b").innerText(), /^1\s290 ₽$/);
+  assert.match(await regularPrice.locator(".muted").innerText(), /^879 ⭐$/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(), /^199 ₽$/);
   const method=page.getByRole("radiogroup",{name:"Payment method"});
   await method.getByRole("radio",{name:/Telegram Stars/}).click();
   assert.match(await method.locator('[aria-checked="true"]').innerText(), /Stars/);
-  assert.match(await page.locator('#packages [aria-checked="true"] .package__price').innerText(),/136 ⭐/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(),/^199 ₽$/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price .muted').innerText(),/^136 ⭐$/);
+  assert.match(await page.locator("#pay-title").innerText(),/136 ⭐/);
   await page.locator("#pay").click();
   await page.waitForFunction(()=>typeof window.invoiceResult === "function");
   await page.evaluate(()=>window.invoiceResult("cancelled"));
