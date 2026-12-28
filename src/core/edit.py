@@ -51,6 +51,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from difflib import SequenceMatcher
 from typing import Any
@@ -430,10 +431,15 @@ def _trims(raw: Any, duration: float) -> list[tuple[float, float]]:
             isinstance(v, (int, float)) and not isinstance(v, bool) for v in pair
         ):
             raise EditError("edit_bad", f"кусок {item!r}")
-        a, b = max(0.0, float(pair[0])), min(duration, float(pair[1]))
-        if not (a == a and b == b) or b - a < TRIM_MIN:  # NaN или пустой кусок
+        a, b = float(pair[0]), float(pair[1])
+        if not (math.isfinite(a) and math.isfinite(b)):
+            raise EditError("edit_bad", f"кусок {item!r}")
+        a, b = round(max(0.0, a), 3), round(min(duration, b), 3)
+        # 40 мс — допустимый ровно один кадр. Двоичное округление 1.4−1.36
+        # не должно случайно отклонять такой точный вырез.
+        if b - a < TRIM_MIN - 1e-9:
             raise EditError("edit_trim_short", f"кусок {item!r} короче {TRIM_MIN} с")
-        spans.append((round(a, 3), round(b, 3)))
+        spans.append((a, b))
     spans.sort()
     merged: list[tuple[float, float]] = []
     for a, b in spans:
