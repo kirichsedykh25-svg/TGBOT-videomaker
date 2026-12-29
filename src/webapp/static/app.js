@@ -3315,7 +3315,9 @@ function edTime(sec) {
 function renderEdBuild() {
   const btn = $("#ed-build");
   btn.classList.toggle("is-on", edDirty() && !editor.busy);
-  btn.disabled = editor.busy;
+  btn.disabled = !editor.data || editor.busy;
+  $("#ed-trim").disabled = !editor.data;
+  $("#ed-general").disabled = !editor.data;
   $("#ed-undo").disabled = !editor.past.length;
   $("#ed-redo").disabled = !editor.future.length;
 }
@@ -3822,12 +3824,17 @@ function edStripTime() {
   return Math.min(edTotal(), Math.max(0, (strip.scrollLeft || 0) / edPps()));
 }
 
-// Плеер → лента. Эту прокрутку обработчик ленты пальцем не считает.
+// Браузер округляет и ограничивает scrollLeft. Запоминаем фактическую
+// позицию, чтобы отличить прокрутку плеера от ручной даже на соседних кадрах.
+function edPositionStrip(strip, time) {
+  strip.scrollLeft = Math.max(0, time) * edPps();
+  editor.autoStripLeft = strip.scrollLeft;
+}
+
 function edStripFollow(t) {
   const strip = $("#ed-strip");
   if (!editor.trimMode || !strip || editor.stripTouch) return;
-  editor.stripQuiet = Date.now() + 150;
-  strip.scrollLeft = Math.max(0, t) * edPps();
+  edPositionStrip(strip, t);
   renderEdTrimFoot();
 }
 
@@ -3890,8 +3897,7 @@ function renderEdTrim() {
   editor.pick = edPieces().find((p) => samePiece(p, editor.pick)) || null;
   const keep = edStripTime();
   renderEdStrip();
-  editor.stripQuiet = Date.now() + 150;
-  $("#ed-strip").scrollLeft = keep * edPps();
+  edPositionStrip($("#ed-strip"), keep);
   renderEdTrimFoot();
 }
 
@@ -3924,8 +3930,7 @@ function edTrimZoom(step) {
   editor.zoom = next;
   haptic();
   renderEdStrip();
-  editor.stripQuiet = Date.now() + 150;
-  $("#ed-strip").scrollLeft = t * edPps();
+  edPositionStrip($("#ed-strip"), t);
 }
 
 function edChoiceSheet(n, field, values, prefix) {
@@ -4473,7 +4478,8 @@ function initEditor() {
   let settleStrip = null;
   let frameAsked = false;
   strip.addEventListener("scroll", () => {
-    if (!editor.trimMode || !editor.data || Date.now() < (editor.stripQuiet || 0)) return;
+    if (!editor.trimMode || !editor.data || strip.scrollLeft === editor.autoStripLeft) return;
+    editor.autoStripLeft = null;
     editor.stripTouch = true;
     clearTimeout(settleStrip);
     settleStrip = setTimeout(() => {

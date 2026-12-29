@@ -1,5 +1,12 @@
-name: Conversion draft browser smoke (no deploy)
+name: Mini App browser smoke (no deploy)
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/conversion-draft-smoke.yml"
+      - "src/webapp/**"
+      - "tests/*_browser.cjs"
+      - "tests/test_webapp_server.py"
   push:
     branches: [cliply/conversion-draft]
   workflow_dispatch:
@@ -7,7 +14,7 @@ permissions:
   contents: read
 jobs:
   mocked-browser:
-    if: github.ref == 'refs/heads/cliply/conversion-draft'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/cliply/conversion-draft'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -37,4 +44,6 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/conversion-node/node_modules"
           export CLIPLY_CONVERSION_BOOT="$RUNNER_TEMP/conversion-boot.json"
           export CLIPLY_CONVERSION_VIDEO="$RUNNER_TEMP/conversion.mp4"
+          node tests/editor_scrubber_browser.cjs
+          node tests/tutorial_browser.cjs
           node tests/conversion_browser.cjs

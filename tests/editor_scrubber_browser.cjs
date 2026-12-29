@@ -89,7 +89,22 @@ let scenes = initialScenes;
       assert(Math.abs(knob - ratio * 100) < 1);
       assert.equal(await page.locator('#ed-time').innerText(), `0:${Math.floor(ratio * duration)} / 0:47`);
     };
-    await open();
+    // Hold the first scene response so even a fast local API covers loading.
+    let releaseScenes;
+    const pendingScenes = new Promise(resolve => { releaseScenes = resolve; });
+    await page.route('**/api/jobs/stub/scenes', async route => {
+      await pendingScenes;
+      await route.fallback();
+    }, {times: 1});
+    await page.goto('https://fixture.invalid/?screen=editor&job=stub');
+    await page.locator('#ed-cards .skeleton').waitFor({timeout: 5000});
+    const controls = page.locator('#ed-trim, #ed-general, #ed-build');
+    const disabled = () => controls.evaluateAll(buttons => buttons.map(button => button.disabled));
+    const loading = await disabled();
+    releaseScenes();
+    await clock();
+    assert.deepEqual(loading, [true, true, true]);
+    assert.deepEqual(await disabled(), [false, false, false]);
     assert.equal(await page.locator('.ed-seg').count(), 30);
     await visibleRail();
     await seek(0.72);
@@ -108,6 +123,30 @@ let scenes = initialScenes;
     await page.locator('#ed-trim').click();
     assert(await page.locator('#ed-trim-panel').isVisible());
     assert(await page.locator('.ed-strip__frame').count() > 0);
+    // A user scroll during playback must win over the player's own scroll.
+    // Run the two inputs in one turn, as on a continuously updating video.
+    const film = await page.evaluate(async () => {
+      const video = document.querySelector('#ed-video');
+      const strip = document.querySelector('#ed-strip');
+      let paused = false;
+      Object.defineProperty(video, 'paused', {configurable: true, get: () => paused});
+      video.pause = () => { paused = true; };
+      try {
+        video.currentTime = 3;
+        video.dispatchEvent(new Event('timeupdate'));
+        const automatic = strip.scrollLeft;
+        strip.dispatchEvent(new Event('scroll'));
+        const autoPaused = paused;
+        strip.scrollLeft = automatic * 2;
+        strip.dispatchEvent(new Event('scroll'));
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        return {autoPaused, paused, time: video.currentTime};
+      } finally {
+        delete video.paused;
+        delete video.pause;
+      }
+    });
+    assert.deepEqual(film, {autoPaused: false, paused: true, time: 6});
     // Open the existing completed reel, using the new explicit entry point.
     scenes = initialScenes;
     await page.setViewportSize({width: 320, height: 740});
