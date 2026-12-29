@@ -27,7 +27,10 @@ def picture_advances(edl: EDL) -> dict[float, float]:
     out = {}
     for previous, following in pairwise(kept):
         lead = leads.get((previous.src_out, following.src_in), 0.0)
-        if 0 < lead < min(previous.duration, following.src_in - previous.src_out):
+        # Два сдвига не должны съесть весь короткий план между ними.
+        before = previous.duration + out.get(previous.src_in, 0.0)
+        available = before if lead > 0 else following.duration
+        if 0 < abs(lead) < min(available, following.src_in - previous.src_out):
             out[following.src_in] = lead
     return out
 

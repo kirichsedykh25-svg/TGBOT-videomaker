@@ -12,6 +12,7 @@ import math
 import subprocess
 from collections.abc import Iterator, Sequence
 from fractions import Fraction
+from itertools import pairwise
 from pathlib import Path
 
 import av
@@ -256,3 +257,73 @@ def make_join_layer(
         return False
     log.info("локальное выравнивание: %d из %d стыков", written, len(windows))
     return written > 0 and not pending
+
+
+def _fixed_positions(samples: np.ndarray) -> list[tuple[float, float]]:
+    """One translation per shot, jointly fitted to its two actual boundary frames.
+
+    A middle shot cannot pan to satisfy its neighbours. Dynamic programming
+    trades off the two joins and always includes a no-crop solution. Coordinates
+    are fractions of the input frame, not changes to facial landmarks.
+    """
+    h, w = samples.shape[1:]
+    mx, my = max(1, round(w * .025)), max(1, round(h * .025))
+    x, y = np.meshgrid(np.arange(-mx, mx+1), np.arange(-my, my+1))
+    x, y = x.ravel(), y.ravel()
+    dx = x[:, None] - x[None, :]
+    dy = y[:, None] - y[None, :]
+    center = .85 * ((x/mx)**2 + (y/my)**2)
+    distance = center
+    back = []
+    # Exclude the frame borders and the subtitle area below the speaker.
+    top, bottom = h//5, h*3//5
+    x0, x1 = w // 7, w - w // 7
+    for left, right in samples.reshape(-1, 2, h, w):
+        template = right[top:bottom, x0:x1]
+        area = left[top - 2 * my : bottom + 2 * my, x0 - 2 * mx : x1 + 2 * mx]
+        error = cv2.matchTemplate(area, template, cv2.TM_SQDIFF)
+        rms = np.sqrt(np.maximum(error, 0) / template.size)
+        costs = rms[dy + 2 * my, dx + 2 * mx]
+        # Do not spoil an already good join to compensate for another.
+        costs[costs > rms[2 * my, 2 * mx] + 0.6] = np.inf
+        total = distance[:, None] + costs + 0.08 * np.hypot(dx, dy)
+        back.append(total.argmin(axis=0))
+        distance = center + total.min(axis=0)
+    best = [int(distance.argmin())]
+    for states in reversed(back):
+        best.append(int(states[best[-1]]))
+    return [(float(x[i]) / w, float(y[i]) / h) for i in reversed(best)]
+
+
+def fit_positions(
+    src: Path, picture: list[tuple[float, float]], fps: int
+) -> list[tuple[float, float]] | None:
+    """Read the exact last/first frames on the renderer's CFR grid, including VFR inputs."""
+    if not 2 <= len(picture) <= 80:
+        return None
+    ranges = frame_ranges(picture, fps)
+    indices = [k for (_, stop), (start, _) in pairwise(ranges) for k in (stop - 1, start)]
+    select = "+".join(f"eq(n,{i})" for i in indices)
+    cmd = _ffmpeg_cmd(
+        [
+            "-v",
+            "error",
+            "-i",
+            str(src),
+            "-an",
+            "-vf",
+            f"fps={fps},select='{select}',scale=180:320:flags=area,format=gray",
+            "-fps_mode",
+            "passthrough",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ]
+    )
+    try:
+        raw = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, timeout=180)
+        frames = np.frombuffer(raw, np.uint8).reshape(len(indices), 320, 180)
+        return _fixed_positions(frames)
+    except (subprocess.SubprocessError, OSError, ValueError, cv2.error) as exc:
+        log.warning("точное сопоставление стыков пропущено: %s", type(exc).__name__)
+        return None

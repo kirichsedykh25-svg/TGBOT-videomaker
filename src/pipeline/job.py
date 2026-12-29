@@ -34,7 +34,7 @@ from src.core.camera import filmed_plan
 from src.core.render_plan import block_windows
 from src.core.track import load_track
 from src.llm.client import LLMClient
-from src.pipeline import broll as broll_mod
+from src.pipeline import broll as broll_mod, retakes
 from src.pipeline.visuals import plan_visuals, transitions_only, visuals_llm
 from src.pipeline.asr import (
     UNREADABLE_MAX,
@@ -316,6 +316,13 @@ async def process_video(
         asr = await asyncio.to_thread(
             transcribe, src, check_fillers=cfg.cut_min_filler if cut_pauses else None,
         )
+        verified_retakes = []
+        if (cut_pauses and options.cut and cfg.cut_stumbles and asr.meta.get("speech_spans")
+                and info.duration <= LONG_VIDEO_SECONDS):
+            try:
+                verified_retakes = await asyncio.to_thread(retakes.review, src, asr)
+            except Exception as exc:  # noqa: BLE001 — остаётся исходное распознавание
+                log.warning("проверка дублей пропущена: %s", type(exc).__name__)
         mark("asr", t)
         if not asr.words:
             raise JobError("Речь не распознана. Возможно, в ролике только музыка или шум.", "no_speech")
@@ -365,6 +372,7 @@ async def process_video(
             cut_pauses=cut_pauses,
             speech_spans=speech_spans,
             verified_fillers=asr.meta.get("verified_fillers", ()),
+            verified_retakes=verified_retakes,
         )
         mark("direct", t)
         if cut_pauses and speech_spans is None:

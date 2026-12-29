@@ -102,3 +102,15 @@ def test_static_recording_and_scene_change_do_not_warp():
 def test_two_short_joins_cannot_overlay_the_same_frame():
     windows = list(_windows([(0, 40), (65, 77), (110, 160)], [True, True], 30))
     assert windows == [(40, 40, 65, 5), (52, 77, 110, 5)]
+
+
+def test_static_framing_aligns_two_joins_without_moving_the_middle_shot():
+    rng = np.random.default_rng(100)
+    left, right = rng.integers(0, 256, (2, 320, 180), dtype=np.uint8)
+    samples = np.stack([left, np.roll(left, 4, axis=1), right, np.roll(right, -4, axis=1)])
+    positions = np.array(seams._fixed_positions(samples)) * (180, 320)
+    assert positions.shape == (3, 2)
+    assert np.allclose(np.diff(positions[:, 0]), [4, -4])
+    assert np.all(positions[:, 1] == 0)
+    # Static frames need no drift or zoom, even with a lot of texture.
+    assert seams._fixed_positions(np.stack([left, left])) == [(0, 0), (0, 0)]

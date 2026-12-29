@@ -170,6 +170,9 @@ def _hlg_clip(tmp_path: Path) -> Path:
     subprocess.run(
         ["ffmpeg", "-hide_banner", "-v", "error", "-y", "-i", str(plain),
          "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+         # FFmpeg 8.1 может взять неизвестную передачу прямо из кадров,
+         # даже при заданном -color_trc. Помечаем сам тестовый видеоряд.
+         "-vf", "setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc",
          "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc",
          "-c:a", "copy", str(hdr)],
         check=True,

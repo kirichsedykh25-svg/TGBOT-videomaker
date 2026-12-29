@@ -128,13 +128,15 @@ class Cut(BaseModel):
     # зумом внутри куска: оно мотивировано монтажом, не спорит с субтитрами и не
     # требует физики по номеру кадра. Ставит Python по готовым резам, не LLM.
     framing: Literal["wide", "tight"] = "wide"
-    # На вырезе картинка может смениться чуть раньше звука (L-склейка).
+    # Картинка меняется раньше (+, L) или позже (−, J) звука.
     # Таймлайн, слова и субтитры по-прежнему идут по звуку.
-    picture_lead: float = Field(default=0.0, ge=0, le=0.3, exclude_if=lambda v: v == 0)
+    picture_lead: float = Field(default=0.0, ge=-0.18, le=0.35, exclude_if=lambda v: v == 0)
     # Короткий поворот головы внутри выреза вместо первых picture_lead секунд
     # входящего плана. Звук этого фрагмента никогда не возвращается.
     bridge_start: float | None = Field(default=None, ge=0, exclude_if=lambda v: v is None)
-    # Небольшой сдвиг окна по обе стороны склейки, в долях ширины и высоты.
+    # Подходящая пара кадров для выравнивания: двигаем камеру целиком, не части лица.
+    shot_offset: tuple[JoinShift, JoinShift] | None = Field(default=None, exclude_if=lambda v: v is None)
+    # Сохранённые листы до перехода на фиксированное кадрирование (оптический поток).
     match_offset: tuple[JoinShift, JoinShift] | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @property

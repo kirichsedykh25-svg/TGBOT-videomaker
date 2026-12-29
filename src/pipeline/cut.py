@@ -31,11 +31,12 @@ from src.core.edl import EDL, Cut
 from src.core.framing import picture_advances
 from src.core.video_limits import LONG_VIDEO_SECONDS
 from src.core.proc import INTERMEDIATE_PRESET, ffmpeg
+from src.pipeline import motion
 from src.pipeline.audio import loudnorm_filter, measure_loudness
 from src.pipeline.fps import target_fps
 from src.pipeline.lazy import lazy_enabled
 from src.pipeline.probe import MediaInfo, probe
-from src.pipeline.seams import frame_ranges, make_join_layer
+from src.pipeline.seams import fit_positions, frame_ranges, make_join_layer
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ log = logging.getLogger(__name__)
 # Сколько кадров в секунду смотрит детектор лица (`crop.autocrop`, sample_fps).
 ANALYSIS_SAMPLE_FPS = 6.0
 Offset = tuple[float, float]
+ShotCrop = tuple[int, int, int, int, int, int]  # crop width/height, x/y, output width/height
 JOIN_FADE = 0.006  # короткое сглаживание стыка без сдвига звука или картинки
 
 
@@ -79,6 +81,8 @@ class DeferredCut:
     picture: list[tuple[float, float]] | None = None
     offsets: list[Offset] | None = None
     join_layer: str | None = None
+    shot_crops: list[ShotCrop] | None = None
+    moves: list[motion.Shot] | None = None
 
     @property
     def duration(self) -> float:
@@ -92,7 +96,7 @@ class DeferredCut:
         а окна кропа посчитаны по этой.
         """
         fc, _ = _cut_filter(self.segments, has_audio=True, fps=self.fps, picture=self.picture,
-                            offsets=self.offsets, join_layer=self.join_layer)
+                            offsets=self.offsets, join_layer=self.join_layer, shot_crops=self.shot_crops, moves=self.moves)
         fixed = bool(self.picture or self.offsets)
         return f"{fc};[ac]anullsink;[vc]{_grid(self.fps, fixed=fixed)}{video}"
 
@@ -123,6 +127,8 @@ def load_deferred(cut: str | Path) -> DeferredCut | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         data["segments"] = [(float(a), float(b)) for a, b in data["segments"]]
+        if data.get("moves"):
+            data["moves"] = [motion.Shot(**{**m, "view": motion.View(**m["view"])}) for m in data["moves"]]
         found = DeferredCut(**data)
     except (OSError, ValueError, TypeError, KeyError) as e:
         raise RuntimeError(f"описание нарезки не читается: {path} ({e})") from e
@@ -137,7 +143,7 @@ def segments_of(edl: EDL) -> list[Cut]:
 
 
 def _picture_segments(edl: EDL, segments: list[Cut]) -> list[tuple[float, float]] | None:
-    """На L-склейке забираем время у уходящего плана и отдаём входящему."""
+    """Сдвиг картинки в любую сторону, без разрыва хода кадров внутри плана."""
     leads = picture_advances(edl)
     if not leads:
         return None
@@ -186,6 +192,34 @@ def _join_offsets(edl: EDL, segments: list[Cut]) -> list[Offset] | None:
     return [zero, *joins, zero] if any(j != zero for j in joins) else None
 
 
+def _shot_crops(
+    edl: EDL, segments: list[Cut], width: int, height: int, src: Path,
+    picture: list[tuple[float, float]], fps: int,
+) -> list[ShotCrop] | None:
+    """Один неподвижный кроп на каждый план. На всех планах один масштаб."""
+    if not edl.camera or min(width, height) < 128:
+        return None
+    offsets = {(c.src_in, c.src_out): c.shot_offset for c in edl.cuts
+               if not c.kept and c.shot_offset is not None}
+    joins = [offsets.get((a.src_out, b.src_in)) for a, b in pairwise(segments)]
+    if not any(joins):
+        return None
+
+    shifts = fit_positions(src, picture, fps)
+    if shifts is None:
+        return None
+    margin = max(abs(v) for shift in shifts for v in shift)
+    if margin < .003:
+        return None
+    mx, my = (max(2, 2 * round(d * margin / 2)) for d in (width, height))
+    crops = []
+    for dx, dy in shifts:
+        x = min(2 * mx, max(0, mx + 2 * round(dx * width / 2)))
+        y = min(2 * my, max(0, my + 2 * round(dy * height / 2)))
+        crops.append((width - 2 * mx, height - 2 * my, x, y, width, height))
+    return crops
+
+
 def _match_filter(start: Offset, end: Offset, margin: float, count: int, fps: int) -> str:
     """Старые отложенные нарезки: кропу нужен тот же граф, что при замере."""
     # В отличие от целочисленного crop, perspective интерполирует пиксели.
@@ -213,12 +247,14 @@ def build_filter(
     picture: list[tuple[float, float]] | None = None,
     offsets: list[Offset] | None = None,
     join_layer: str | None = None,
+    shot_crops: list[ShotCrop] | None = None,
+    moves: list[motion.Shot] | None = None,
 ) -> tuple[str, list[str]]:
     """filter_complex для нарезки и склейки + имена выходных лейблов."""
     return _cut_filter(
         [(c.src_in, c.src_out) for c in segments],
         has_audio=has_audio, fps=fps, audio_filter=audio_filter, picture=picture, offsets=offsets,
-        join_layer=join_layer,
+        join_layer=join_layer, shot_crops=shot_crops, moves=moves,
     )
 
 
@@ -231,11 +267,15 @@ def _cut_filter(
     picture: list[tuple[float, float]] | None = None,
     offsets: list[Offset] | None = None,
     join_layer: str | None = None,
+    shot_crops: list[ShotCrop] | None = None,
+    moves: list[motion.Shot] | None = None,
 ) -> tuple[str, list[str]]:
     parts: list[str] = []
     if offsets:
         margin = max(abs(v) for point in offsets for v in point)
         picture = picture or segments
+    if moves:
+        picture = [(m.first / fps, m.stop / fps) for m in moves]
     if picture:
         # Одна сетка до нарезки. Вместо копий последнего кадра подбираем
         # первый кадр плана так, чтобы округление не накапливалось.
@@ -243,9 +283,14 @@ def _cut_filter(
         parts.append(f"[0:v]fps={fps},split={len(picture)}{sources}")
         ranges = frame_ranges(picture, fps)
     for i, (src_in, src_out) in enumerate(picture or segments):
-        if picture:
+        if moves:
+            video = f"[src{i}]" + moves[i].filter()
+        elif picture:
             start, stop = ranges[i]
             video = f"[src{i}]trim=start_frame={start}:end_frame={stop},setpts=PTS-STARTPTS"
+            if shot_crops:
+                w, h, x, y, ow, oh = map(int, shot_crops[i])
+                video += f",crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=bicubic,setsar=1"
             if offsets:
                 video += _match_filter(offsets[i], offsets[i + 1], margin, stop - start, fps)
         else:
@@ -353,7 +398,26 @@ def apply_cuts(
     offsets = _join_offsets(edl, segments)
     join_layer = None
     bridges = edl.camera and any(c.bridge_start is not None for c in edl.cuts)
-    if (offsets or bridges) and info.has_audio:
+    shot_crops = None
+    moves = None
+    raw_bridges = bridges and all(c.shot_offset is not None for c in edl.cuts if c.bridge_start is not None)
+    if not offsets and (not bridges or raw_bridges) and info.has_audio:
+        if raw_bridges and picture:
+            _insert_bridges(edl, segments, picture, [False] * (len(segments) - 1))
+        grid = picture or [(c.src_in, c.src_out) for c in segments]
+        if edl.camera and any(c.shot_offset is not None for c in edl.cuts if not c.kept):
+            # Only a silent handle or the end of a real turn may slide.
+            # A discarded spoken take must never slip back into the picture.
+            quiet = {c.src_out - c.picture_lead for c in edl.cuts
+                     if c.reason == "drop_silence" and c.picture_lead >= 0}
+            turns = {c.src_out for c in edl.cuts if c.bridge_start is not None}
+            rolls = {i for i,(a,_) in enumerate(grid) if i and (a in quiet or a in turns)}
+            moves = motion.track(src, frame_ranges(grid, fps), fps, info.width, info.height, rolls)
+        if not moves:
+            shot_crops = _shot_crops(edl, segments, info.width, info.height, src, grid, fps)
+        if moves or shot_crops:
+            picture = grid
+    elif (offsets or bridges) and info.has_audio:
         # Оценку позы берём как разрешение на выравнивание, а не как
         # команду двигать весь кадр. При отказе оптики остаётся прямой рез.
         picture = picture or [(c.src_in, c.src_out) for c in segments]
@@ -385,11 +449,11 @@ def apply_cuts(
                 len(segments), dropped, info.duration,
             )
             _defer(segments, src, dst, info=info, fps=fps, audio_filter=audio_filter,
-                   picture=picture, join_layer=join_layer)
+                   picture=picture, join_layer=join_layer, shot_crops=shot_crops, moves=moves)
             return dst
 
         fc, outputs = build_filter(segments, has_audio=info.has_audio, fps=fps,
-                                   audio_filter=audio_filter, picture=picture, join_layer=join_layer)
+                                   audio_filter=audio_filter, picture=picture, join_layer=join_layer, shot_crops=shot_crops, moves=moves)
 
         args = ["-i", str(src), "-filter_complex", fc]
         for label in outputs:
@@ -427,6 +491,8 @@ def _defer(
     audio_filter: str | None,
     picture: list[tuple[float, float]] | None,
     join_layer: str | None,
+    shot_crops: list[ShotCrop] | None = None,
+    moves: list[motion.Shot] | None = None,
 ) -> None:
     """Звук нарезки и кадры для анализа — за один проход по исходнику."""
     # Локально: кроп тянет OpenCV, а обычной нарезке он не нужен.
@@ -443,7 +509,7 @@ def _defer(
     thumbs = dst.with_name(dst.name + ".thumbs.gray")
 
     fc, outputs = build_filter(segments, has_audio=True, fps=fps, audio_filter=audio_filter,
-                               picture=picture, join_layer=join_layer)
+                               picture=picture, join_layer=join_layer, shot_crops=shot_crops, moves=moves)
     resize = "area" if k < 1.0 else "bicubic"
     fc += (
         f";[vc]{_grid(fps, fixed=bool(picture))},split=2[an_t][an_p]"
@@ -468,7 +534,7 @@ def _defer(
     if frames <= 0:
         raise RuntimeError("нарезка не дала ни одного кадра")
     meta = DeferredCut(
-        picture=picture, join_layer=join_layer,
+        picture=picture, join_layer=join_layer, shot_crops=shot_crops, moves=moves,
         src=str(src), segments=[(c.src_in, c.src_out) for c in segments], fps=fps,
         width=info.width, height=info.height, frames=frames, step=step,
         proxy_w=proxy_w, proxy_h=proxy_h,

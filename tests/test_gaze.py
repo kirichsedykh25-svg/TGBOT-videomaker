@@ -73,6 +73,67 @@ def test_match_prefers_similar_expression_and_stays_in_the_quiet_window():
     assert gaze._match(poses, 2, 3.5, 3.75, 3.7) == (3.7, None)
 
 
+def test_filler_does_not_replay_a_head_turn_from_discarded_footage():
+    from src.core.edl import Cut
+
+    def pose(time, x):
+        return gaze._Pose(time, np.array([x, .4]), np.array([.23, .12]), np.zeros((60, 64), np.uint8))
+
+    gap = Cut(src_in=2, src_out=4, reason="drop_filler")
+    edges = [pose(1.66, .32), pose(1.96, .32), pose(4, .68)]
+    turn = [pose(3 + i / 30, .32 + .045 * i) for i in range(9)]
+    gaze._real_join(gap, [*edges[:2], *turn, edges[-1]], early=0., late=0.)
+    assert (gap.src_in, gap.src_out) == (2, 4)
+    assert gap.bridge_start is None and gap.picture_lead == 0
+    assert gap.match_offset is None and gap.shot_offset is None
+
+
+def test_turn_to_screen_is_covered_without_cutting_the_spoken_tail(monkeypatch, tmp_path):
+    words = [
+        Word(idx=0, text="начало", start=.1, end=1.82),
+        Word(idx=1, text="продолжение", start=4.1, end=5),
+    ]
+    edl = deterministic_edl(words, 5)
+    patch = np.random.default_rng(4).integers(10, 223, (60, 64), dtype=np.uint8)
+
+    def pose(time, yaw):
+        return gaze._Pose(time, np.array([.5, .4]), np.array([.18, .1]), patch, yaw)
+
+    faces = [pose(i / 30, 0 if i < 64 or i >= 125 else .26)
+             for i in [*range(39, 66), *range(117, 135)]]
+    monkeypatch.setattr(gaze, "_scan", lambda src, gaps: ({}, faces))
+    gaze.refine_gaze_cuts(edl, tmp_path / "test.mp4", [(0, 1.88), (4.05, 5)], .3)
+    assert not validate_edl(edl)
+    left, gap, right = EDL.model_validate_json(edl.model_dump_json()).cuts
+    assert left.src_out == gap.src_in >= 1.88
+    assert right.src_in == gap.src_out <= 4.05
+    # Фронтальный кадр появляется после начала реплики. Звук уже играет,
+    # предыдущий план длится ещё несколько кадров. Время речи не изменилось.
+    assert -.18 <= gap.picture_lead < 0
+    assert gap.match_offset is None and gap.bridge_start is None
+    assert framing_spans(edl)[-1][1] == pytest.approx(edl.out_duration)
+    assert cut_times(edl, apply_cuts=True, duration=edl.out_duration) == pytest.approx(
+        [left.duration - gap.picture_lead])
+
+
+def test_retake_can_use_quiet_preroll_but_never_replay_a_spoken_fragment():
+    from src.core.edl import Cut
+
+    patch = np.full((60, 64), 110, np.uint8)
+
+    def face(time, x):
+        return gaze._Pose(time, np.array([x, .4]), np.array([.22, .12]), patch, .01)
+
+    poses = [face(1.82, .5), face(1.98, .44), face(3.85, .5), face(4, .52)]
+    gap = Cut(src_in=2, src_out=4, reason="drop_filler")
+    gaze._match_retake(gap, poses, .16)
+    assert gap.picture_lead == pytest.approx(.15)
+    assert (gap.src_in, gap.src_out) == (2, 4)
+    gap = Cut(src_in=2, src_out=4, reason="drop_filler")
+    gaze._match_retake(gap, poses, .05)
+    assert gap.picture_lead == 0
+
+
 def test_filler_uses_continuous_head_turn_without_changing_audio_boundaries():
     from src.core.edl import Cut
 
@@ -89,3 +150,19 @@ def test_filler_uses_continuous_head_turn_without_changing_audio_boundaries():
     gaze._match_filler(gap, [*edges[:2], *turn, edges[-1]], .3)
     assert (gap.src_in, gap.src_out) == (2, 4)
     assert gap.bridge_start == 3 and gap.picture_lead == .3
+
+
+def test_matching_a_repeated_word_can_wait_for_blink_without_moving_sound(monkeypatch, tmp_path):
+    words = [Word(idx=0, text="пробуйте", start=.2, end=.85),
+             Word(idx=1, text="пробуйте", start=1.23, end=1.9),
+             Word(idx=2, text="и", start=2.14, end=2.24),
+             Word(idx=3, text="смотрите", start=2.25, end=3)]
+    edl = deterministic_edl(words, 3, speech_spans=[(0,3)], verified_retakes=[(1,2)])
+    def pose(t, tone):
+        return gaze._Pose(t, np.array([.5,.5]),np.array([.18,.1]),np.full((60,64),tone,np.uint8),.0)
+    poses = [pose(.97,80),pose(1.10,100),pose(2.,125),pose(2.12,100)]
+    monkeypatch.setattr(gaze, "_scan", lambda *_: ({1:.97},poses))
+    gaze.refine_gaze_cuts(edl,tmp_path/"clip.mp4",[(0,3)],.3)
+    gap=next(c for c in edl.cuts if not c.kept)
+    assert gap.picture_lead == pytest.approx(-.12)
+    assert (gap.src_in,gap.src_out)==(1.,2.)

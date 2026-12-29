@@ -262,3 +262,66 @@ def test_turn_inside_a_filler_replaces_picture_only(monkeypatch, tmp_path):
     fallback = apply_cuts(edl, src, tmp_path / "plain.mp4", normalize_audio=False, defer_video=True)
     assert len(load_deferred(fallback).picture) == 2
     assert audio_md5(fallback) == audio_md5(result)
+
+
+@pytest.mark.parametrize("lead", [-.15, .18])
+def test_real_shots_keep_audio_frame_grid_and_one_fixed_crop(tmp_path, lead, monkeypatch):
+    monkeypatch.setattr("src.pipeline.cut.fit_positions", lambda *_: [(.02,-.01),(-.02,.01)])
+    src = clip(tmp_path)
+    edl = edl_of((0, 1.5), (2.5, 4))
+    original = apply_cuts(edl, src, tmp_path / "base.mp4", normalize_audio=False)
+    edl.cuts.insert(1, Cut(src_in=1.5, src_out=2.5, reason="drop_silence",
+                           picture_lead=lead, shot_offset=(.02, -.01)))
+    result = apply_cuts(edl, src, tmp_path / "turn.mp4", normalize_audio=False)
+    proxy = apply_cuts(edl, src, tmp_path / "proxy.mp4", normalize_audio=False, defer_video=True)
+    note = load_deferred(proxy)
+    assert note.picture == [[0, 1.5 - lead], [2.5 - lead, 4]]
+    assert not note.join_layer and "overlay" not in note.graph()
+    assert note.graph().count("crop=") == 2
+    left, right = note.shot_crops
+    assert left[:2] == right[:2] and left[2] > right[2] and left[3] < right[3]
+    assert note.frames == frames_of(result) == frames_of(original)
+    assert audio_md5(proxy) == audio_md5(result) == audio_md5(original)
+    edl.camera = False
+    unchanged = apply_cuts(edl, src, tmp_path / "still.mp4", normalize_audio=False, defer_video=True)
+    assert load_deferred(unchanged).shot_crops is None
+
+
+def test_continuous_turn_uses_real_frames_without_optical_overlay(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.pipeline.cut.fit_positions", lambda *_: [(.02,0),(0,0),(-.02,0)])
+    src = clip(tmp_path)
+    edl = edl_of((0, 1.5), (2.5, 4))
+    gap = Cut(src_in=1.5, src_out=2.5, reason="drop_filler",
+              picture_lead=.3, bridge_start=1.8, shot_offset=(.015, 0))
+    edl.cuts.insert(1, gap)
+    proxy = apply_cuts(edl, src, tmp_path / "turn.mp4", normalize_audio=False, defer_video=True)
+    note = load_deferred(proxy)
+    assert note.picture == [[0, 1.2], [1.8, 2.1], [2.5, 4]]
+    assert not note.join_layer and "overlay" not in note.graph()
+    assert note.frames == 90 and len(note.shot_crops) == 3
+
+
+def test_camera_path_is_identical_in_deferred_and_direct_video(tmp_path, monkeypatch):
+    from src.pipeline import motion
+    src = clip(tmp_path, size="180x320")
+    edl = edl_of((0, 1.5), (2.5, 4))
+    edl.cuts.insert(1, Cut(src_in=1.5, src_out=2.5, reason="drop_silence",
+                           shot_offset=(.01, .01)))
+    flat = [.04,.04,.96,.04,.04,.96,.96,.96]
+    tilted = [.03,.05,.95,.03,.05,.97,.97,.95]
+    views = [motion.Shot(0, 21, 0, 1, motion.View(flat, tilted)),
+             motion.Shot(23, 45, 1, 0, motion.View(tilted, flat)),
+             motion.Shot(75, 120, 0, 0, motion.View(flat, tilted))]
+    monkeypatch.setattr(motion, "track", lambda *_: views)
+    one = apply_cuts(edl,src,tmp_path/"plain.mp4",normalize_audio=False)
+    two = apply_cuts(edl,src,tmp_path/"later.mp4",normalize_audio=False,defer_video=True)
+    note = load_deferred(two)
+    assert note.moves == views
+    assert note.frames == frames_of(one) == 90
+    assert audio_md5(one) == audio_md5(two)
+    assert "overlay" not in note.graph() and note.graph().count("perspective=") == 3
+    rendered = subprocess.check_output([
+        "ffmpeg","-v","error","-i",str(src),"-filter_complex",note.graph(),"-map","[vcut]",
+        "-fps_mode","passthrough","-pix_fmt","gray","-f","rawvideo","pipe:1",
+    ])
+    assert len(rendered) == 180 * 320 * 90
