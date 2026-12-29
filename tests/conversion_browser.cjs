@@ -8,7 +8,7 @@ let submitted, reel;
 let owner=42,lang="ru",created=0,invoice=0,uploads=0,finishes=0,mode="live",conflict=false,opened=[],isAdmin=false;
 function status() {
  const now=new Date(),expires=new Date(+now+(["live","declined"].includes(mode)?3600000:-1000));
- return {tokens:23,server_now:now.toISOString(),expires_at:expires.toISOString(),
+ return {tokens:46,server_now:now.toISOString(),expires_at:expires.toISOString(),
    status:mode==="paid"?"paid":mode==="final"?"expired":mode==="declined"?"declined":"pending",
    final:mode==="paid"||mode==="final",credited:mode==="paid",link_open:["live","declined"].includes(mode)};
 }
@@ -49,12 +49,14 @@ function status() {
     if(p==="/api/jobs")return json({jobs:reel&&owner!==43?[reel.video_url?{...reel,watermarked:!unlocked,video_url:"/media/fixture.mp4?t=stub&v="+(unlocked?"clean":"trial")}:reel]:[],balance,clean_export_unlocked:unlocked});
     if(p==="/media/fixture.mp4")return r.fulfill({path:process.env.CLIPLY_CONVERSION_VIDEO,contentType:"video/mp4"});
     if(p==="/api/wata/orders"&&m==="POST"){
+      assert.equal(r.request().postDataJSON().tokens,46);
       created++;
       if(conflict)return json({error:"Уже открыта оплата",code:"pay.starter_pending"},409);
-      return json({order_id:id,url:link,tokens:23,...status()});
+      return json({order_id:id,url:link,tokens:46,...status()});
     }
     if(p==="/api/wata/orders/"+id)return owner===42?json(status()):json({error:"Not found"},404);
     if(p==="/api/invoice"){
+      assert.equal(r.request().postDataJSON().tokens,46);
       invoice++;
       if(conflict)return json({code:"pay.starter_pending",error:"Уже открыта оплата"},409);
       return json({link:"https://t.me/$fixture-invoice"});
@@ -205,6 +207,7 @@ function status() {
   await page.setViewportSize({width:320,height:568});
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
   await page.getByRole("dialog",{name:"Your reel is ready"}).waitFor();
+  assert.match(await page.locator("#sheet-body").innerText(), /46 tokens for 2 videos/);
   assert(await page.getByRole("button",{name:"Download with watermark"}).isVisible());
   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute("aria-label")),"Close");
   await page.keyboard.press("Shift+Tab");
@@ -221,13 +224,13 @@ function status() {
   assert.match(await regularPrice.locator(".muted").innerText(), /^879 ⭐$/);
   assert.equal(await regularPrice.locator(".package__stars").evaluate(e=>getComputedStyle(e).fontSize), "11px");
   assert.equal(await regularPrice.locator("b").evaluate(e=>getComputedStyle(e).fontSize), "16px");
-  assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(), /^199 ₽$/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(), /^390 ₽$/);
   const method=page.getByRole("radiogroup",{name:"Payment method"});
   await method.getByRole("radio",{name:/Telegram Stars/}).click();
   assert.match(await method.locator('[aria-checked="true"]').innerText(), /Stars/);
-  assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(),/^199 ₽$/);
-  assert.match(await page.locator('#packages [aria-checked="true"] .package__price .muted').innerText(),/^136 ⭐$/);
-  assert.match(await page.locator("#pay-title").innerText(),/136 ⭐/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price b').innerText(),/^390 ₽$/);
+  assert.match(await page.locator('#packages [aria-checked="true"] .package__price .muted').innerText(),/^266 ⭐$/);
+  assert.match(await page.locator("#pay-title").innerText(),/266 ⭐/);
   await page.locator("#pay").click();
   await page.waitForFunction(()=>typeof window.invoiceResult === "function");
   await page.evaluate(()=>window.invoiceResult("cancelled"));
@@ -265,8 +268,8 @@ function status() {
   await page.evaluate(() => sessionStorage.removeItem("cliply-wata-order:42"));
   await page.setViewportSize({width:390,height:844});
   await page.goto("https://fixture.invalid/?screen=videos&unlock_job=stub");
-  await page.getByRole("button",{name:/Открыть оригинал за 199 ₽/}).click();
-  const buyInBrowser=page.getByRole("button",{name:/Оплатить 199 ₽/});
+  await page.getByRole("button",{name:/Открыть оригинал за 390 ₽/}).click();
+  const buyInBrowser=page.getByRole("button",{name:/Оплатить 390 ₽/});
   await buyInBrowser.click();
   await page.waitForFunction(url=>window.lastOpened === url,link);
   assert(await page.locator('[data-screen="tariffs"]').isVisible());
@@ -304,7 +307,39 @@ function status() {
     await tariff.click();
     await page.locator('[data-screen="tariffs"]:visible').waitFor();
   }
+  // Start at the actual editor, open pricing and submit to both mocked providers.
+  isAdmin=false; owner=42; mode="live"; reel=null;
+  for (const width of [320,390]) for (const language of ["ru","en"]) {
+    lang=language;
+    await page.setViewportSize({width,height:width===320?568:844});
+    await page.goto("https://fixture.invalid/?screen=edit");
+    await page.locator("#file-input").setInputFiles(process.env.CLIPLY_CONVERSION_VIDEO);
+    await page.locator("#next:not(.is-idle)").click();
+    const notice=page.locator("#trial-edit-notice");
+    await notice.waitFor();
+    const videos=lang==="ru"?"2 ролика":"2 videos";
+    assert((await notice.innerText()).includes(videos));
+    await page.locator(".topbar-wallet .tariff-pill").click();
+    const card=page.locator('#packages [aria-checked="true"]');
+    await card.waitFor();
+    const copy=await card.innerText();
+    assert(copy.includes(videos) && copy.includes(lang==="ru"?"Только первая покупка":"First purchase only"));
+    assert.match(copy,/46\s+(токенов|tokens)/);
+    assert.equal(await card.locator(".package__price b").innerText(),"390 ₽");
+    assert.equal(await card.locator(".package__stars").innerText(),"266 ⭐");
+    assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth &&
+      el.querySelector(".package__main").getBoundingClientRect().right<=el.querySelector(".package__price").getBoundingClientRect().left));
+    assert.match(await page.locator("#pay-title").innerText(),/390 ₽/);
+    await page.locator("#pay").click();
+    await page.waitForFunction(url=>window.lastOpened===url,link);
+    await page.locator("#pay-methods").getByRole("radio",{name:/Telegram Stars/}).click();
+    assert.match(await page.locator("#pay-title").innerText(),/266 ⭐/);
+    await page.locator("#pay").click();
+    await page.waitForFunction(()=>typeof window.invoiceResult==="function");
+    await page.evaluate(()=>window.invoiceResult("cancelled"));
+    console.log("PASS starter",lang,width,"46 tokens / 2 videos / 390 RUB / 266 XTR");
+  }
   assert.deepEqual(errors,[]);
-  console.log("PASS: upload, old tariffs at 320px, fresh WATA checkout without resume, Stars cancellation/failure/confirmation, clean reel in RU and EN; no real network");
+  console.log("PASS: upload, starter RU/EN 320/390px SBP + Stars, fresh WATA checkout without resume, Stars cancellation/failure/confirmation, clean reel in RU and EN; no real network");
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

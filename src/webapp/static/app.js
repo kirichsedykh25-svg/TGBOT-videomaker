@@ -177,10 +177,10 @@ const I18N = {
     "trial.ready": "Ваш ролик готов",
     "trial.starter": "Стартовый пакет",
     "trial.starter_package_hint": "Только первая покупка",
-    "trial.starter_terms": "Оригинал без водяного знака + {n} на следующие ролики.",
+    "trial.starter_terms": "Оригинал без водяного знака + {n} на {videos}.",
     "trial.pay_now": "Открыть оригинал за {price}",
     "trial.preupload": "Превью бесплатно, с водяным знаком. Оригинал — после первой оплаты.",
-    "trial.preupload_starter": "Бесплатное превью с водяным знаком. Первая покупка: оригинал + {n} за {price}.",
+    "trial.preupload_starter": "Бесплатное превью с водяным знаком. При первой покупке за {price} вы получите оригинал и {n} на {videos}.",
     "trial.badge": "Пробная версия",
     "trial.subtitle": "Первое пополнение откроет ролик без водяного знака в полном качестве.",
     "trial.unlock": "Открыть оригинал",
@@ -418,10 +418,10 @@ const I18N = {
     "trial.ready": "Your reel is ready",
     "trial.starter": "Starter pack",
     "trial.starter_package_hint": "First purchase only",
-    "trial.starter_terms": "Watermark-free original + {n} for future edits.",
+    "trial.starter_terms": "Watermark-free original + {n} for {videos}.",
     "trial.pay_now": "Unlock original for {price}",
     "trial.preupload": "Free watermarked preview. The first payment unlocks the original.",
-    "trial.preupload_starter": "Free watermarked preview. First purchase: original + {n} for {price}.",
+    "trial.preupload_starter": "Free watermarked preview. Your first purchase of {price} unlocks the original and gives you {n} for {videos}.",
     "trial.badge": "Trial preview",
     "trial.subtitle": "Your first top-up unlocks the full-quality reel without a watermark.",
     "trial.unlock": "Unlock original",
@@ -2593,6 +2593,10 @@ function downloadJob(j) {
   else window.open(url, "_blank");
 }
 
+function packageVideos(p) {
+  return `${p.videos} ${videosWord(p.videos)}`;
+}
+
 // A single honest, dismissible offer, based on the actual package catalogue.
 function cheapestTrialPackage() {
   const packs = packageFacts();
@@ -2623,7 +2627,7 @@ function openTrialUpsell(j) {
     el("div", { class: "trial-offer" }, [
       el("video", { class: "player trial-offer__player", src: current.video_url, controls: true, playsinline: true, preload: "metadata", poster: thumb || "" }),
       el("p", { class: "muted", text: pkg && pkg.p.starter
-        ? tr("trial.starter_terms", { n: tokensText(pkg.p.tokens) }) : tr("trial.subtitle") }),
+        ? tr("trial.starter_terms", { n: tokensText(pkg.p.tokens), videos: packageVideos(pkg.p) }) : tr("trial.subtitle") }),
       el("button", { class: "cta cta--slim trial-offer__cta", type: "button", onclick: () => {
         state.trialTarget = current.id;
         try { localStorage.setItem(trialTargetKey(), current.id); } catch (_) {}
@@ -2959,6 +2963,7 @@ function renderTariffs() {
         p.starter ? el("span", { class: "badge", text: tr("trial.starter") }) :
           p.popular ? el("span", { class: "badge", text: tr("pkg.popular") }) : null,
         el("span", { class: "package__amount" }, [el("b", { text: String(p.tokens) }), el("span", { class: "muted", text: tokensWord(p.tokens) })]),
+        p.starter ? el("span", { text: packageVideos(p) }) : null,
         el("span", { class: "muted", text: p.starter ? tr("trial.starter_package_hint") :
           tr("pkg.per", { n: p.videos, w: videosWord(p.videos) }) }),
       ]),
@@ -5029,7 +5034,7 @@ function renderBalance() {
   if (!notice.hidden) {
     const starter = cheapestTrialPackage();
     notice.textContent = starter && starter.p.starter
-      ? tr("trial.preupload_starter", { n: tokensText(starter.p.tokens), price: starter.label })
+      ? tr("trial.preupload_starter", { n: tokensText(starter.p.tokens), videos: packageVideos(starter.p), price: starter.label })
       : tr("trial.preupload");
   }
   renderCta();

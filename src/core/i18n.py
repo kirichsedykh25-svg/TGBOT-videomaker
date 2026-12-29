@@ -710,8 +710,8 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # ------------------------------------------------------------ приложение (ответы API)
     "btn.unlock_original": {"ru": "Открыть оригинал", "en": "Unlock original"},
-    "video.trial_caption": {"ru": "Превью с водяным знаком. Первое пополнение откроет этот ролик в полном качестве и без знака.\nСтартовый пакет: 23 токена за 136 ⭐ или 199 ₽ через СБП (если доступно).",
-                            "en": "Watermarked preview. Your first top-up unlocks this reel in full quality without the watermark.\nStarter pack: 23 tokens for 136 ⭐ or 199 ₽ via SBP where available."},
+    "video.trial_caption": {"ru": "Превью с водяным знаком. Первое пополнение откроет этот ролик в полном качестве и без знака.\nТолько при первой покупке — {tokens} на {videos} за {rub} ₽ через СБП (если доступно) или {stars} ⭐.",
+                            "en": "Watermarked preview. Your first top-up unlocks this reel in full quality without the watermark.\nFirst purchase only — {tokens} for {videos}. Pay {rub} ₽ via SBP where available or {stars} ⭐."},
     "api.trial_unavailable": {"ru": "Пробная версия пока недоступна. Попробуйте открыть ролик ещё раз.",
                               "en": "The trial preview is not available yet. Please open the video again."},
     "api.empty_file": {"ru": "Пустой файл.", "en": "The file is empty."},

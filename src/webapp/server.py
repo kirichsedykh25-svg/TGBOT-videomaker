@@ -50,7 +50,7 @@ from src.core import erasure_gate
 from src.core.config import CLAIMED_PREFIX, EDIT_MUSIC_PREFIX, MUSIC_PREFIX, UPLOAD_PREFIX, Settings, STARTER_TOKENS, starter_package
 from src.core import looks
 from src.core.geometry import load_metrics, metrics_for, space_width
-from src.core.i18n import LANGS, error_text, lang_of, stage_title, t, tokens_text
+from src.core.i18n import LANGS, error_text, lang_of, stage_title, t, tokens_text, videos_word
 from src.core.options import ACCENTS, FONTS, JobOptions, available_switches, theme_label
 from src.core.preset import available, load_preset
 from src.core.ui_font import unicode_range
@@ -2328,6 +2328,14 @@ async def _wata_return_url(request: web.Request) -> str:
     return f"https://t.me/{me.username}"
 
 
+def _invoice_label(tokens: int, lang: str, cfg: Settings) -> str:
+    label = tokens_text(tokens, lang)
+    if tokens == STARTER_TOKENS:
+        count = tokens // cfg.tokens_per_video
+        return f"{label} · {count} {videos_word(count, lang)}"
+    return label
+
+
 async def wata_order(request: web.Request) -> web.Response:
     """Пакет → заказ у нас → одноразовая ссылка WATA → адрес оплаты.
 
@@ -2368,7 +2376,7 @@ async def wata_order(request: web.Request) -> web.Response:
     try:
         link = await client.create_link(
             order_id=str(order.id), amount_minor=amount,
-            description=f"{cfg.brand_name}: {tokens_text(package.tokens, lang)}",
+            description=f"{cfg.brand_name}: {_invoice_label(package.tokens, lang, cfg)}",
             return_url=await _wata_return_url(request), expires_at=expires_at,
         )
     except wata_mod.WataError as e:
@@ -2516,7 +2524,7 @@ async def invoice(request: web.Request) -> web.Response:
             return await _fail(request, 409, reason, extra={"code": reason})
     if package is None:
         return await _fail(request, 400, "api.unknown_package")
-    amount = tokens_text(tokens, lang)
+    amount = _invoice_label(tokens, lang, cfg)
     link = await bot.create_invoice_link(
         title=t("pay.invoice_title", lang, tokens=amount),
         description=t("pay.invoice_description", lang),

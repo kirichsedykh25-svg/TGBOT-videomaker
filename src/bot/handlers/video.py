@@ -19,10 +19,10 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from src.bot.keyboards import app_keyboard, result_keyboard
 from src.core import erasure_gate
-from src.core.config import settings
+from src.core.config import settings, starter_package
 from src.core.video_limits import long_video_error, long_space_ok
 from src.core.options import JobOptions, theme_label
-from src.core.i18n import error_text, lang_of, stage_title, t, tokens_text
+from src.core.i18n import error_text, lang_of, stage_title, t, tokens_text, videos_word
 from src.core.preset import available
 from src.db import audit, repo
 from src.db.models import JobStatus
@@ -485,7 +485,12 @@ async def _send_video(
     ролик говорит об этом в подписи: полное качество — в приложении.
     """
     if trial:
-        caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t("video.trial_caption", lang)
+        pack = starter_package()
+        count = pack.tokens // settings.tokens_per_video
+        caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t(
+            "video.trial_caption", lang, tokens=tokens_text(pack.tokens, lang),
+            videos=f"{count} {videos_word(count, lang)}", rub=pack.rub, stars=pack.stars,
+        )
     fitted = await fit.for_chat(dst, fit.send_limit_bytes(settings))
     if squeezed or fitted != dst:
         caption = (caption if caption is not None else _caption(job, lang)) + "\n\n" + t(
