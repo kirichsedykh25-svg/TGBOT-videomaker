@@ -25,7 +25,7 @@ const api = async (route, options={}) => {
   if (options.method === 'POST') {
     posts++;
     if (refused) throw Object.assign(Error('Already open'), {status:409});
-    return {order_id:id,url,tokens:23};
+    return {order_id:id,url,tokens:46};
   }
   assert.equal(route, '/api/wata/orders/'+id);
   return {credited, final:credited};
@@ -36,7 +36,7 @@ const api = async (route, options={}) => {
   assert.equal(wataUrl('http://payment.wata.pro/pay-form/foo'),null);
   assert.equal(wataUrl('javascript:alert(1)'),null);
   assert.equal(wataUrl('https://user@payment.wata.pro/pay-form/foo'),null);
-  await buyWata(23);
+  await buyWata(46);
   assert.equal(posts,1);
   assert.deepEqual(opened,[url]);
   assert.equal(refreshes,0);
@@ -47,7 +47,7 @@ const api = async (route, options={}) => {
   await check();
   assert.equal(refreshes,1);
   refused=true;
-  await buyWata(23);
+  await buyWata(46);
   assert.equal(posts,2);
   assert.deepEqual(opened,[url]);
 })().catch(e=>{console.error(e);process.exitCode=1});

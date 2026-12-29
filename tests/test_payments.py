@@ -75,7 +75,8 @@ def test_packages_come_from_a_json_list():
 
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
-async def test_confirmed_stars_payment_is_credited_once(db, lang):
+@pytest.mark.parametrize("count,stars,rub", [(23, 136, 199), (46, 266, 390)])
+async def test_confirmed_stars_payment_is_credited_once(db, lang, count, stars, rub):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
@@ -85,7 +86,7 @@ async def test_confirmed_stars_payment_is_credited_once(db, lang):
 
     message = SimpleNamespace(
         from_user=SimpleNamespace(id=42, username=None, first_name=None, language_code=lang),
-        successful_payment=SimpleNamespace(invoice_payload="tokens:23", total_amount=136,
+        successful_payment=SimpleNamespace(invoice_payload=f"tokens:{count}", total_amount=stars,
                                            telegram_payment_charge_id="test-charge"),
         answer=AsyncMock(), bot=object(),
     )
@@ -93,5 +94,7 @@ async def test_confirmed_stars_payment_is_credited_once(db, lang):
     await payments.on_paid(message)
 
     assert await repo.clean_export_unlocked(42)
-    tokens = tokens_text(23, lang)
+    assert repo.package_rub(count) == rub
+    assert (await repo.get_user(42)).balance == count
+    tokens = tokens_text(count, lang)
     message.answer.assert_awaited_once_with(t("pay.credited", lang, tokens=tokens, balance=tokens))

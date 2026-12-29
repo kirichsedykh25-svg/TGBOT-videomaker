@@ -13,7 +13,10 @@ from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import aliased
 
-from src.core.config import ADMIN_START_TOKENS, Settings, STARTER_RUB, STARTER_TOKENS, settings as default_settings
+from src.core.config import (
+    ADMIN_START_TOKENS, LEGACY_STARTER, STARTER_RUB, STARTER_TOKEN_COUNTS, STARTER_TOKENS,
+    Settings, settings as default_settings,
+)
 from src.core.i18n import DEFAULT_LANG, LANGS, lang_of
 from src.db.models import Base, Job, JobStatus, LLMCall, Payment, User, WataOrder
 from src.db import audit
@@ -696,7 +699,11 @@ async def credit_payment(
 
 def package_rub(tokens: int) -> int:
     """Цена пакета в рублях по числу токенов; 0 — такого пакета больше нет."""
-    return STARTER_RUB if tokens == STARTER_TOKENS else next((p.rub for p in default_settings.token_packages if p.tokens == tokens), 0)
+    if tokens == LEGACY_STARTER.tokens:
+        return LEGACY_STARTER.rub
+    if tokens == STARTER_TOKENS:
+        return STARTER_RUB
+    return next((p.rub for p in default_settings.token_packages if p.tokens == tokens), 0)
 
 
 # ------------------------------------------------------------------ приглашения
@@ -1142,9 +1149,13 @@ async def _starter_reason(s: AsyncSession, user_id: int, *, checkout_id: str | N
     # A live WATA link (including declined-but-retryable bank attempts) is still
     # payable. A short hold protects the gap between order and link creation.
     active_wata = select(WataOrder.id).where(
-        WataOrder.user_id == user_id, WataOrder.tokens == STARTER_TOKENS,
+        WataOrder.user_id == user_id, WataOrder.tokens.in_(STARTER_TOKEN_COUNTS),
         WataOrder.credited.is_(False), WataOrder.status.not_in(("mismatch", "link_failed")),
         or_(WataOrder.expires_at > now - timedelta(minutes=2),
+            # A bank transfer can be pending after link expiry. Keep both
+            # starter versions on hold while that transfer is being polled.
+            and_(WataOrder.status == "pending",
+                 WataOrder.created_at >= now - timedelta(hours=default_settings.wata_order_hours)),
             and_(WataOrder.link_id.is_(None), WataOrder.status == "created",
                  WataOrder.created_at > now - timedelta(minutes=3))),
     ).exists()

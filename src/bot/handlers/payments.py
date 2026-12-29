@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from aiogram import F, Router
 from aiogram.types import Message, PreCheckoutQuery
 
-from src.core.config import STARTER_STARS, STARTER_TOKENS, settings
+from src.core.config import LEGACY_STARTER, STARTER_STARS, STARTER_TOKEN_COUNTS, STARTER_TOKENS, settings
 from src.core.i18n import lang_of, money_text, t, tokens_text
 from src.db import repo
 
@@ -53,6 +53,10 @@ def check_invoice(payload: str, currency: str, amount: int, packages: dict[int, 
         return "pay.bad_payload"
     if currency != "XTR":
         return "pay.stars_only"
+    # Telegram keeps issued invoice links. Honor only the exact old starter
+    # payload and price, under the same first-purchase lock as the new one.
+    if payload == f"tokens:{LEGACY_STARTER.tokens}" and amount == LEGACY_STARTER.stars:
+        return None
     price = packages.get(tokens)
     if price is None or price != amount:
         return "pay.price_changed"
@@ -67,7 +71,7 @@ async def on_pre_checkout(query: PreCheckoutQuery) -> None:
     )
     if db_user is not None and db_user.is_blocked:
         reason = "api.blocked"
-    if reason is None and parse_payload(query.invoice_payload) == STARTER_TOKENS:
+    if reason is None and parse_payload(query.invoice_payload) in STARTER_TOKEN_COUNTS:
         reason = await repo.starter_checkout_reason(query.from_user.id, checkout_id=query.id, reserve=True)
     if reason:
         log.warning("оплата отклонена (%s): %s", query.from_user.id, reason)

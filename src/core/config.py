@@ -129,9 +129,13 @@ class TokenPackage(BaseModel):
     popular: bool = False
 
 
-STARTER_TOKENS = 23
-STARTER_RUB = 199
-STARTER_STARS = 136  # Same approximate RUB/Stars convention as existing packs.
+# Already-issued invoices retain their own payload, price and referral base.
+# Only starter_package() is offered for new purchases.
+LEGACY_STARTER = TokenPackage(tokens=23, rub=199, stars=136)
+STARTER_TOKENS = 46
+STARTER_RUB = 390
+STARTER_STARS = 266  # 390 / 1.47, rounded up as for the original starter.
+STARTER_TOKEN_COUNTS = (LEGACY_STARTER.tokens, STARTER_TOKENS)
 ADMIN_START_TOKENS = 1000
 
 
