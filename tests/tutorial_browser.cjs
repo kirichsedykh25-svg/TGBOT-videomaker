@@ -36,6 +36,20 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
      return json({});
    });
    const tour=page.locator("#guide"), next=page.locator("#guide-next"), skip=page.locator("#guide-skip");
+   const homeGuide=page.locator("#home-guide");
+   const sheet=page.getByRole("dialog",{name:lang==="ru"?"Как пользоваться":"Quick guide"});
+   const proof=async name=>{
+     if(!process.env.CLIPLY_TUTORIAL_PROOF_DIR)return;
+     fs.mkdirSync(process.env.CLIPLY_TUTORIAL_PROOF_DIR,{recursive:true});
+     await page.screenshot({path:path.join(process.env.CLIPLY_TUTORIAL_PROOF_DIR,name+"-"+width+"-"+lang+".png")});
+   };
+   const focused=async id=>assert.equal(await page.evaluate(()=>document.activeElement?.id),id);
+   const fromHome=async()=>{
+     await homeGuide.click();
+     await sheet.getByRole("button",{name:lang==="ru"?"Показать по шагам":"Take the guided tour"}).click();
+     assert(await sheet.isHidden());
+     await assertStep("home");
+   };
    const replay=async()=>{
      await page.locator((width<720?".tabbar":".side-nav")+' [data-nav="profile"]').click();
      await page.locator("#guide-replay").click();
@@ -79,9 +93,41 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
      await next.click();
    }
    await page.locator('[data-screen="profile"]:visible').waitFor();
+   await focused("guide-replay");
    assert(await tour.isHidden());
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:100")),"completed");
    await page.reload(); await page.locator(".hero__cta:visible").waitFor(); assert(await tour.isHidden());
+   // A normal return visit always offers help, without launching a tour.
+   if(width<720)await page.evaluate(()=>document.documentElement.style.setProperty("--tg-safe-area-inset-bottom","24px"));
+   await homeGuide.waitFor();
+   assert(await homeGuide.evaluate(button=>{
+     const r=button.getBoundingClientRect(),nav=document.querySelector(".tabbar");
+     const end=nav.getClientRects().length?nav.getBoundingClientRect().top-20:innerHeight;
+     return r.top>=0&&r.bottom<=end&&r.left>=0&&r.right<=innerWidth&&r.height>=44&&button.scrollWidth<=button.clientWidth;
+   }),JSON.stringify({width,lang}));
+   await proof("card");
+   await homeGuide.focus();
+   await page.keyboard.press("Enter");
+   await sheet.waitFor();
+   assert.equal(await sheet.getByRole("listitem").count(),3);
+   assert((await sheet.innerText()).includes(lang==="ru"?"Результаты":"Results"));
+   assert(await sheet.locator(".quick-replay").evaluate(el=>
+     el.getBoundingClientRect().bottom<=innerHeight-(innerWidth<720?24:0)&&el.scrollWidth<=el.clientWidth));
+   await proof("summary");
+   await page.keyboard.press("Escape");
+   assert(await sheet.isHidden());
+   await focused("home-guide");
+   await fromHome();
+   await next.click();await assertStep("studio");
+   await skip.click();
+   await focused("home-guide");
+   assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:100")),"completed");
+   await fromHome();
+   for(const id of screens){await assertStep(id);await next.click();}
+   assert(await tour.isHidden());
+   await focused("home-guide");
+   await page.reload();await homeGuide.waitFor();assert(await tour.isHidden());
+   await replay();await skip.click();await focused("guide-replay");
    // A second account on the same origin sees its own initial tour.
    owner=101;
    await page.reload(); await assertStep("home");
@@ -99,6 +145,9 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
    // Existing customers won't get an unsolicited tour after deployment.
    old=true;owner=103;await page.goto("https://fixture.invalid/");
    await page.locator(".hero__cta:visible").waitFor();assert(await tour.isHidden());
+   await homeGuide.click();await sheet.waitFor();
+   await sheet.locator("[data-sheet-close]").click();await focused("home-guide");
+   assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:103")),null);
    // Optional missing targets are skipped and Escape closes a replay.
    old=false;referral=false;packs=false;owner=104;
    await page.goto("https://fixture.invalid/");await assertStep("home");await page.keyboard.press("Escape");assert(await tour.isHidden());
@@ -108,7 +157,7 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:104")),"completed");
    assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
    await context.close();
-   console.log("PASS",width,height,lang,"skip/reload/replay/complete, account isolation, deep link, missing target, no mutations");
+   console.log("PASS",width,height,lang,"home card/sheet, safe area, home + profile replay focus on skip/done, reload, account isolation, deep link, missing target, no mutations");
  }
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

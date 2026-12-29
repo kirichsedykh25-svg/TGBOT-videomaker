@@ -20,6 +20,7 @@ const I18N = {
     "hero.title": "Готовый ролик", "hero.title2": "для Reels",
     "hero.sub": "Субтитры, кадр 9:16 и нарезка пауз по желанию.",
     "hero.cta": "Загрузить видео",
+    "home.guide": "Как пользоваться", "home.guide_hint": "Монтаж за 3 шага",
     "home.recent": "Последнее", "home.all": "Все", "home.invite": "Пригласить друзей",
     "home.invite_sub": "Бонус с каждой покупки", "home.invite_bonus": "+{p}% токенов",
     "notif.title": "Уведомления", "notif.empty": "Пока нет уведомлений",
@@ -261,6 +262,7 @@ const I18N = {
     "hero.title": "Your video,", "hero.title2": "ready for Reels",
     "hero.sub": "Captions, 9:16 framing and optional pause trimming.",
     "hero.cta": "Upload video",
+    "home.guide": "Quick guide", "home.guide_hint": "Edit a video in 3 steps",
     "home.recent": "Recent", "home.all": "All", "home.invite": "Invite friends",
     "home.invite_sub": "Earn on each purchase", "home.invite_bonus": "+{p}% tokens",
     "notif.title": "Notifications", "notif.empty": "No notifications yet",
@@ -5424,6 +5426,12 @@ const guide = (() => {
   const copy = {
     ru: {
       badge: "Быстрый обзор", next: "Далее", back: "Назад", skip: "Пропустить", done: "Готово", replay: "Обзор приложения",
+      showTour: "Показать по шагам",
+      summary: [
+        ["Добавьте видео", "Нажмите «Загрузить видео» и выберите один или несколько клипов."],
+        ["Настройте монтаж", "По желанию включите «Вырезать паузы». Выберите оформление и нажмите «Смонтировать»."],
+        ["Сохраните ролик", "Откройте «Результаты». Там можно поправить монтаж и скачать ролик."],
+      ],
       home: ["Первый ролик", "Загрузите видео, и ClipLy поможет смонтировать его для Reels."],
       studio: ["Ваша студия", "Здесь начинайте монтаж или создавайте обложки и баннеры."],
       upload: ["Выберите видео", "Добавьте один или несколько клипов. Подойдёт и горизонтальное видео."],
@@ -5436,6 +5444,12 @@ const guide = (() => {
     },
     en: {
       badge: "Quick tour", next: "Next", back: "Back", skip: "Skip", done: "Done", replay: "App tour",
+      showTour: "Take the guided tour",
+      summary: [
+        ["Add your video", "Tap “Upload video” and select one or more clips."],
+        ["Choose a look", "Turn on “Cut pauses” if you like. Pick a style and tap “Create reel”."],
+        ["Save your reel", "Open “Results” to make final edits and download your reel."],
+      ],
       home: ["Your first reel", "Upload a video and ClipLy will help edit it for Reels."],
       studio: ["Your studio", "Start editing or create covers and banners here."],
       upload: ["Choose a video", "Add one or more clips. Landscape videos work too."],
@@ -5470,7 +5484,10 @@ const guide = (() => {
   }
   function remember(status) {
     completedInPage = true;
-    try { localStorage.setItem(key(), status); } catch (_) { /* storage disabled */ }
+    try {
+      // Skipping a replay must not downgrade an already completed tour.
+      if (localStorage.getItem(key()) !== "completed") localStorage.setItem(key(), status);
+    } catch (_) { /* storage disabled */ }
   }
   function visibleRect(target) {
     if (!target || !target.getClientRects().length || getComputedStyle(target).visibility !== "visible") return null;
@@ -5556,7 +5573,7 @@ const guide = (() => {
   }
   function finish(status, restore = true, focus = true) {
     if (!active) return;
-    const origin = active.origin, originalStep = active.originalStep, history = active.history;
+    const { origin, originalStep, history, trigger } = active;
     active = null;
     layer().hidden = true;
     delete layer().dataset.guideStep;
@@ -5570,23 +5587,38 @@ const guide = (() => {
         syncBackButton();
       } finally { moving = false; }
       if (focus) {
-        const to = origin === "profile" ? $("#guide-replay") : origin === "home" ? $(".hero__cta") : null;
-        to?.focus({preventScroll:true});
+        const to = trigger || $(".hero__cta");
+        to.focus({ preventScroll: true });
+        if (trigger) to.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
     }
   }
   function interrupt() {
     if (active && !moving) finish("skipped", false, false);
   }
-  function start() {
+  function quickGuide(trigger) {
+    const { summary, showTour } = words();
+    const steps = el("ol", { class: "quick-steps", role: "list" }, summary.map(([title, detail]) =>
+      el("li", {}, [el("b", { text: title }), el("p", { text: detail })])
+    ));
+    const replay = el("button", {
+      type: "button", class: "quick-replay", text: showTour,
+      onclick: () => { closeSheet(); start(trigger); },
+    });
+    // Touch taps need not focus buttons in every WebView.
+    trigger.focus({ preventScroll: true });
+    openSheet(tr("home.guide"), [steps, replay]);
+  }
+  function start(trigger = null) {
     if (active || !state.boot?.user?.id || !$("#sheet").hidden || state.busy) return;
     const items = steps.filter(s => s.id !== "invite" || !!state.boot.referral);
-    active = { steps: items, index: 0, origin: state.screen, originalStep: state.step, history: [...state.history] };
+    active = { steps: items, index: 0, trigger, origin: state.screen, originalStep: state.step, history: [...state.history] };
     render();
   }
   function init(query) {
     $("#guide-replay-label").textContent = words().replay;
-    $("#guide-replay").addEventListener("click", start);
+    $("#guide-replay").addEventListener("click", ev => start(ev.currentTarget));
+    $("#home-guide").addEventListener("click", ev => quickGuide(ev.currentTarget));
     $("#guide-next").addEventListener("click", () => { if (active) { active.index++; render(); } });
     $("#guide-back").addEventListener("click", () => { if (active && active.index > 0) { active.index--; render(-1); } });
     $("#guide-skip").addEventListener("click", () => finish("skipped"));
