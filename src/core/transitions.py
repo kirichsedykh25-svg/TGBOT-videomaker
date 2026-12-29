@@ -27,7 +27,7 @@ import logging
 from typing import Any, Sequence
 
 from src.core.edl import EDL, Timeline
-from src.core.framing import SPAN_DRIFT_TOLERANCE, picture_advances
+from src.core.framing import SPAN_DRIFT_TOLERANCE, matched_starts, picture_advances
 from src.core.overlay_models import (
     MIN_ANIM_FRAMES,
     SHOUT_PUNCH_GAP,
@@ -71,6 +71,11 @@ def cut_times(edl: EDL, *, apply_cuts: bool, duration: float) -> list[float]:
         acc += cut.duration
         out.append((acc - advances.get(following.src_in, 0.0)) * k)
     return out
+
+
+def _matched_times(edl: EDL, timeline: Timeline) -> list[float]:
+    leads = picture_advances(edl)
+    return [timeline.map(t) - leads.get(t, 0.0) for t in matched_starts(edl)]
 
 
 def _scene_guards(plan: Any) -> list[tuple[float, float]]:
@@ -157,6 +162,10 @@ def plan_cuts(
         wanted += [(1, at, "punch") for at in _shouts(plan)]
 
     guards = _scene_guards(plan)
+    if apply_cuts:
+        # A slide, flash or shout punch on a matched cut undoes the match.
+        # Protect the first word too when its picture starts before its audio.
+        guards.extend((t - 1 / fps, t + CUT_SNAP + 1 / fps) for t in _matched_times(edl, timeline))
     taken: list[tuple[float, str]] = []
     for _, at, kind in sorted(wanted):
         at = round(at * fps) / fps
@@ -188,4 +197,16 @@ def transition_swishes(edl: EDL, kinds: Sequence[str] = MOVING_KINDS) -> list[in
     sheet = getattr(edl, "visuals", None)
     if sheet is None:
         return []
-    return [t.word_idx for t in sheet.transitions if t.kind in kinds]
+    timeline = edl.timeline()
+    matched = _matched_times(edl, timeline)
+    by_idx = {w.idx: w for w in edl.words}
+    out = []
+    for item in sheet.transitions:
+        if item.kind not in kinds:
+            continue
+        word = by_idx.get(item.word_idx)
+        window = timeline.word_window(word) if word else None
+        if window and any(t - CUT_SECONDS <= window[0] <= t + CUT_SNAP for t in matched):
+            continue
+        out.append(item.word_idx)
+    return out

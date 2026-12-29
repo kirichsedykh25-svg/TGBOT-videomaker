@@ -340,3 +340,15 @@ def test_progress_only_changes_embedded_bar_in_version_plan():
     assert "progress" not in off and on["progress"]["height"] >= 4
     assert {k: v for k, v in on.items() if k != "progress"} == off
     assert cfg.progress_bar is True
+
+
+def test_matched_join_has_no_second_kick_or_orphan_swish():
+    from src.core.transitions import transition_swishes
+
+    edl = talk(cuts=three_pieces())
+    edl.cuts[1].shot_offset = (.01, .01)
+    edl.visuals = Visuals(transitions=[
+        Transition(word_idx=20, kind="slide_left"), Transition(word_idx=42, kind="slide_right")
+    ])
+    assert [c["at"] for c in cuts_of(edl)] == [19.0]
+    assert transition_swishes(edl) == [42]

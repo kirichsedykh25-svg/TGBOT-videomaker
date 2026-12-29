@@ -21,6 +21,7 @@ from src.core.text import strip_punctuation
 from src.pipeline.audio import ASR_SAMPLE_RATE
 
 if TYPE_CHECKING:
+    from src.core.config import Settings
     from src.pipeline.asr import ASRResult
 
 Span = tuple[float, float]
@@ -426,9 +427,11 @@ def _single_restarts(words: list[Word], breaks: list[Boundary], listen: Listen) 
 
 
 def analyze(
-    audio: np.ndarray, original: list[Word], listen: Listen | None = None
+    audio: np.ndarray, original: list[Word], listen: Listen | None = None,
+    *, breaks: list[Boundary] | None = None,
 ) -> tuple[list[Word], list[Span]]:
-    breaks = boundaries(audio, original)
+    if breaks is None:
+        breaks = boundaries(audio, original)
     words = [w.model_copy() for w in original]
     confirmed = _collapsed(words, breaks, listen) if listen else []
     if listen:
@@ -445,17 +448,23 @@ def analyze(
     return words, confirmed
 
 
-def review(src: Path, result: ASRResult) -> list[Span]:
-    """No external requests or loading a second ASR model on the worker."""
+def review(src: Path, result: ASRResult, *, cfg: Settings | None = None) -> list[Span]:
+    """Confirm recording attempts before the director sees a cleaned transcript."""
+    import logging
+
     from faster_whisper.audio import decode_audio
 
+    from src.core.config import settings
+    from src.pipeline import take_review
     from src.pipeline.asr import _LOCAL_ASR_LOCK, _local_model
 
     audio = decode_audio(str(src), sampling_rate=ASR_SAMPLE_RATE)
-    remaining = 8
+    cache: dict[Span, list[Word]] = {}
 
     def listen(start: float, end: float) -> list[Word]:
         nonlocal remaining
+        if (start, end) in cache:
+            return cache[start, end]
         if not remaining or not 0 < end - start <= 7:
             return []
         remaining -= 1
@@ -468,7 +477,7 @@ def review(src: Path, result: ASRResult) -> list[Span]:
                 beam_size=3,
                 condition_on_previous_text=False,
             )
-            return [
+            cache[start, end] = [
                 Word(
                     idx=i,
                     text=w.word.strip(),
@@ -480,8 +489,19 @@ def review(src: Path, result: ASRResult) -> list[Span]:
                 for i, w in enumerate(segment.words or ())
             ]
 
-    words, cuts = analyze(
-        audio, result.words, listen if result.backend == "faster_whisper" else None
-    )
-    result.words = words
+            return cache[start, end]
+
+    gaps = boundaries(audio, result.words)
+    local = listen if result.backend == "faster_whisper" else None
+    if len(gaps) <= 48:
+        remaining = len(gaps) + 4
+        try:
+            verified = take_review.review_recording(audio, gaps, result, local, cfg or settings)
+            if verified:
+                return verified
+        except Exception as exc:  # noqa: BLE001 — keep the primary transcript on API/VAD failure
+            logging.getLogger(__name__).warning("повторный проход по дублям пропущен: %s", type(exc).__name__)
+    remaining = 8
+    words, cuts = analyze(audio, result.words, local, breaks=gaps)
+    result.words = take_review.trim_false_holds(words, gaps, result.meta.get("speech_spans", ()))
     return cuts

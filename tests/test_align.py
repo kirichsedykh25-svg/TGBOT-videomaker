@@ -204,3 +204,11 @@ def test_the_memory_limit_of_the_service_is_read_from_its_cgroup(tmp_path):
     (unit.parent / "memory.max").write_text(f"{ALIGN_NEEDS_BYTES - 1}\n")
     (unit.parent / "memory.stat").write_text("anon 0\nshmem 0\n")
     assert room_for_worker(*args) is False  # лимит стоит выше по дереву
+
+
+def test_docker_private_cgroup_namespace_has_its_limit_at_the_mount_root(tmp_path):
+    cgroup = tmp_path / "self.cgroup"
+    cgroup.write_text("0::/\n")
+    (tmp_path / "memory.max").write_text(str(4 * 1024**3))
+    (tmp_path / "memory.stat").write_text(f"anon {2 * 1024**3}\nshmem 0\n")
+    assert not _real_room(str(cgroup), str(tmp_path))

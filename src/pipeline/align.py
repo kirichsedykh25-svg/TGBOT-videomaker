@@ -37,8 +37,8 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from src.core.edl import Word
 
@@ -99,7 +99,9 @@ def room_for_worker(
         line = next(x for x in Path(cgroup_file).read_text().splitlines() if x.startswith("0::"))
         top = Path(root)
         node = top / line[3:].strip().lstrip("/")
-        while node != top and top in node.parents:
+        # With Docker's private cgroup namespace /proc/self/cgroup is
+        # "0::/": the mount root itself is the container's limit.
+        while node == top or top in node.parents:
             limit = (node / "memory.max").read_text().strip() if (node / "memory.max").exists() else "max"
             if limit != "max":
                 stat = dict(x.split()[:2] for x in (node / "memory.stat").read_text().splitlines())
@@ -108,13 +110,15 @@ def room_for_worker(
                     log.warning("памяти службы под модель выравнивания мало: занято %.1f из %.1f ГБ (%s)",
                                 used / 1024**3, int(limit) / 1024**3, node.name)
                     return False
+            if node == top:
+                break
             node = node.parent
     except Exception:  # noqa: BLE001 — не узнали, значит не мешаем
         return True
     return True
 
 
-def _run_worker(python: str, wav: Path, texts: list[str], model: str, timeout: float) -> list:
+def _run_worker(python: str, wav: Path, texts: list[str], model: str, timeout: float) -> dict:
     work = Path(tempfile.mkdtemp(prefix="reelbot-align-"))
     try:
         (work / "words.json").write_text(json.dumps(texts, ensure_ascii=False), encoding="utf-8")
@@ -123,7 +127,7 @@ def _run_worker(python: str, wav: Path, texts: list[str], model: str, timeout: f
         proc = subprocess.run(
             [python, str(script), str(wav), str(work / "words.json"), str(work / "out.json"),
              model, str(max(1, int(os.environ.get("ALIGN_THREADS", "4"))))],
-            capture_output=True, text=True, timeout=timeout, env=env,
+            capture_output=True, text=True, timeout=timeout, env=env, check=False,
         )
         if proc.returncode != 0:
             raise RuntimeError((proc.stderr or proc.stdout or "").strip()[-400:])
@@ -225,7 +229,7 @@ def apply_alignment(
 
 
 def run_alignment(
-    texts: list[str], wav: Path, language: str, *, duration: float = 0.0
+    texts: list[str], wav: Path, language: str, *, duration: float = 0.0, stats: dict | None = None,
 ) -> list | None:
     """Сырой ответ воркера по словам `texts`: [start, end, score] или None у
     слова. None целиком — выравнивать нечем (язык, окружение, память, сбой)."""
@@ -240,7 +244,12 @@ def run_alignment(
             if not room_for_worker():
                 log.warning("выравнивание по звуку пропущено: в памяти службы нет места под модель")
                 return None
-            return _run_worker(python, wav, texts, model, timeout=180.0 + 4.0 * duration)
+            reply = _run_worker(python, wav, texts, model, timeout=180.0 + 4.0 * duration)
+            if isinstance(reply, dict):
+                if stats is not None and language == "ru":
+                    stats["acoustic_words"] = reply.get("acoustic_words", [])
+                return reply["aligned"]
+            return reply  # older worker
     except Exception as e:  # noqa: BLE001 — без выравнивания ролик всё равно соберётся
         log.warning("выравнивание по звуку не удалось (%s: %s) — тайминги остаются от распознавания",
                     type(e).__name__, str(e)[:300])
@@ -259,7 +268,7 @@ def align_words(
     if not words:
         return 0
     aligned = run_alignment([w.text for w in words], wav, language,
-                            duration=max(duration, words[-1].end))
+                            duration=max(duration, words[-1].end), stats=stats)
     if aligned is None:
         return 0
     try:

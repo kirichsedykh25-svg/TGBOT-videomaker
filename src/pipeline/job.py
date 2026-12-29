@@ -320,7 +320,7 @@ async def process_video(
                 and info.duration <= LONG_VIDEO_SECONDS):
             await _notify(progress, "retakes")
             try:
-                verified_retakes = await asyncio.to_thread(retakes.review, src, asr)
+                verified_retakes = await asyncio.to_thread(retakes.review, src, asr, cfg=cfg)
             except Exception as exc:  # noqa: BLE001 — остаётся исходное распознавание
                 log.warning("проверка дублей пропущена: %s", type(exc).__name__)
         mark("asr", t)
@@ -344,7 +344,9 @@ async def process_video(
             t = time.perf_counter()
             # Корректор слушает запись: по одному тексту «Родине» в «Зенит» не
             # исправить. Звук нужен только ему, поэтому и извлекается здесь.
-            voice = await asyncio.to_thread(voice_clip, src) if cfg.asr_fix_by_audio else None
+            voice = None
+            if cfg.asr_fix_by_audio:
+                voice = await asyncio.to_thread(voice_clip, src, skip=asr.meta.get("review_edits", ()))
             words, fixes = await clean_transcript(
                 asr.words, llm=llm, language=asr.language, cfg=cfg, audio=voice
             )
@@ -380,7 +382,8 @@ async def process_video(
             keep_unheard_speech(edl, asr.meta.get("unheard_speech"))
         if cut_pauses and top_src is None and asr.meta.get("speech_edges"):
             await asyncio.to_thread(
-                refine_gaze_cuts, edl, src, asr.meta["speech_edges"], cfg.cut_min_segment
+                refine_gaze_cuts, edl, src, asr.meta["speech_edges"], cfg.cut_min_segment,
+                retakes=verified_retakes if asr.meta.get("take_review") else (),
             )
         errors = validate_edl(edl)
         if errors:

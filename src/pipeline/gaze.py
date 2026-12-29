@@ -322,7 +322,8 @@ def _match_filler(gap: Cut, poses: list[_Pose], room: float) -> None:
 
 
 def refine_gaze_cuts(
-    edl: EDL, src: Path, speech_edges: Sequence[tuple[float, float]], min_segment: float
+    edl: EDL, src: Path, speech_edges: Sequence[tuple[float, float]], min_segment: float,
+    *, retakes: Sequence[tuple[float, float]] = (),
 ) -> None:
     """Убираем только хвост паузы. Если взгляд ушёл раньше слова, звук продолжается."""
     if not speech_edges:
@@ -340,6 +341,7 @@ def refine_gaze_cuts(
             c.src_in
             for c in edl.cuts
             if c.reason == "drop_filler"
+            and (c.src_in, c.src_out) not in retakes
             and not any(c.src_in <= w.mid < c.src_out for w in edl.words)
         }
         # Внутри длинной заминки может быть непрерывный поворот между двумя

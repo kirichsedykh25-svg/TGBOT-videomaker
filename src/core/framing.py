@@ -18,6 +18,21 @@ from src.core.edl import EDL
 Span = tuple[float, float, str]
 
 
+def matched_starts(edl: EDL) -> set[float]:
+    """Only count intact matches; manual edits can move or remove either edge."""
+    if not edl.camera or edl.split_until is not None:
+        return set()
+    joins = {(c.src_in, c.src_out) for c in edl.cuts if not c.kept and c.shot_offset is not None}
+    kept = sorted(edl.kept_cuts, key=lambda c: c.src_in)
+    return {b.src_in for a, b in pairwise(kept) if (a.src_out, b.src_in) in joins}
+
+
+def continuous_framing(edl: EDL) -> bool:
+    """Repeated face matches indicate a single camera, not a shot/reverse shot."""
+    matched = len(matched_starts(edl))
+    return matched >= 3 and matched * 2 > len(edl.kept_cuts) - 1
+
+
 def picture_advances(edl: EDL) -> dict[float, float]:
     """Начало следующего куска → опережение. После ручной правки стыка оно снимается."""
     leads = {(c.src_in, c.src_out): c.picture_lead for c in edl.cuts if not c.kept and c.picture_lead}
@@ -86,6 +101,10 @@ def framing_spans(edl: EDL, *, applied_cuts: bool = True) -> list[Span]:
         return []
     if not applied_cuts:
         return [(0.0, edl.source_duration, "wide")]
+    if continuous_framing(edl):
+        # The cut pass already matched position and scale. A new punch or
+        # resetting drift on each take would reintroduce a jump at its seam.
+        return [(0.0, edl.out_duration, "wide")]
     spans: list[Span] = []
     advances = picture_advances(edl)
     acc = 0.0

@@ -196,3 +196,17 @@ def test_the_no_punch_switch_stops_the_camera_for_one_speaker(monkeypatch):
     assert shots_of(edl, track=solo) == [] and shots_of(edl) == []
     monkeypatch.setenv("FRAMING_NO_PUNCH", "0")
     assert len(shots_of(edl, track=solo)) == 2
+
+
+def test_repeated_matched_joins_do_not_get_a_second_zoom_in_the_renderer():
+    cuts = [(0,4,"keep","wide"),(4,5,"drop_silence","wide"),(5,9,"keep","tight"),
+            (9,10,"drop_silence","wide"),(10,14,"keep","wide"),
+            (14,16,"drop_filler","wide"),(16,20,"keep","tight")]
+    edl = edl_of(cuts,20)
+    for c in edl.cuts:
+        if not c.kept:
+            c.shot_offset = (.01,.01)
+    shots = shots_of(edl,track=track_of(16,zooms=[(0,16,1.0)]))
+    scales = [state_at(shots, f, FPS)[0] for f in range(480)]
+    assert max(abs(b-a) for a,b in zip(scales,scales[1:])) < .002
+    assert scales[-1] > scales[0]

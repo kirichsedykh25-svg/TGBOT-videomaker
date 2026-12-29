@@ -7,9 +7,8 @@
 памяти воркера и не спорит с его зависимостями, а сбой здесь — это код возврата,
 а не упавшая задача.
 
-Вход `words.json` — список текстов слов по порядку. Выход — список той же
-длины: `[start, end, score]` в секундах или `null`, если в слове нет ни одной
-буквы из словаря модели (цифры, латиница в русской речи).
+Выход: aligned — по одному [start, end, score] или null на входное слово;
+acoustic_words — что звучало независимо от текста, только для проверки дублей.
 """
 
 from __future__ import annotations
@@ -59,13 +58,37 @@ def targets_of(texts: list[str], vocab: dict[str, int], bar: int) -> tuple[list[
     return targets, owner
 
 
+def acoustic_words(ids, vocab, blank, step):
+    """Greedy CTC path before forced alignment. Never use it as caption text."""
+    alphabet = {i: c for c, i in vocab.items() if len(c) == 1}
+    words = []
+    start = end = 0.0
+    token = ""
+    for i, value in enumerate(ids):
+        if value == blank or (i and value == ids[i - 1]):
+            continue
+        char = alphabet.get(value, "|")
+        if token and (char == "|" or i * step - end > 0.25):
+            words.append((round(start, 3), round(end, 3), token))
+            token = ""
+        if char != "|":
+            if not token:
+                start = i * step
+            token += char
+            end = (i + 1) * step
+    if token:
+        words.append((round(start, 3), round(end, 3), token))
+    return words
+
+
 def main(wav: str, words_path: str, out_path: str, model_name: str, threads: int = 4) -> None:
     import torch
     import torchaudio
     from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
     torch.set_num_threads(threads)
-    texts = json.load(open(words_path, encoding="utf-8"))
+    with open(words_path, encoding="utf-8") as source:
+        texts = json.load(source)
     audio = read_wav(wav)
     tokenizer = Wav2Vec2Processor.from_pretrained(model_name).tokenizer
     model = Wav2Vec2ForCTC.from_pretrained(model_name).eval()
@@ -102,7 +125,8 @@ def main(wav: str, words_path: str, out_path: str, model_name: str, threads: int
             result[k] = [round(parts[0].start * step, 3), round(parts[-1].end * step, 3),
                          round(score, 3)]
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(result, f)
+        heard = acoustic_words(emission.argmax(-1).tolist(), vocab, blank, step)
+        json.dump({"aligned": result, "acoustic_words": heard}, f)
 
 
 if __name__ == "__main__":

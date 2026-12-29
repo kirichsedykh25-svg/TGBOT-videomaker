@@ -596,6 +596,10 @@ def _punch_ins(edl: EDL, tl: Timeline) -> list[tuple[int, float]]:
     рез, обязан ударить туда же.
     Привязка к слову опаздывала на всю паузу между резом и первым словом.
     """
+    from src.core.framing import continuous_framing
+
+    if continuous_framing(edl):
+        return []
     out: list[tuple[int, float]] = []
     kept = sorted(edl.kept_cuts, key=lambda c: c.src_in)
     advances = picture_advances(edl)

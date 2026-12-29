@@ -47,7 +47,8 @@ services:
       timeout: 10s
       retries: 4
     cpus: ${REELBOT_WORKER_CPUS:-3.0}
-    mem_limit: ${REELBOT_WORKER_MEMORY:-4g}
+    # Includes the transient CTC model while FFmpeg prepares a 4K source.
+    mem_limit: ${REELBOT_WORKER_MEMORY:-5g}
     shm_size: 1g
     stop_grace_period: 21m
     logging:

@@ -2405,6 +2405,8 @@ def transcribe(
         if not aligned and can_align and align_text_first(result, wav, beat=fit.get("sure")):
             aligned = len(result.words)
         result.meta["aligned_words"] = aligned
+        if check_fillers is not None and fit.get("acoustic_words"):
+            result.meta["acoustic_words"] = fit["acoustic_words"]
         if aligned:
             log.info("слова выровнены по звуку: сдвинуто %d из %d", aligned, len(result.words))
         suspects = []

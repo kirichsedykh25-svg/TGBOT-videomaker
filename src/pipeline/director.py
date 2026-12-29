@@ -424,6 +424,10 @@ def build_cuts(
     for cut in candidates:
         cut.src_in = round(max(0.0, cut.src_in), 3)
         cut.src_out = min(source_duration, round(cut.src_out, 3))
+        # A fractional last millisecond isn't a retained shot. Without
+        # snapping, min_segment vetoes the entire trailing silence cut.
+        if source_duration - cut.src_out < EPS:
+            cut.src_out = source_duration
         if cut.duration <= EPS:
             continue
         before, after = cut.src_in, source_duration - cut.src_out
@@ -1369,7 +1373,7 @@ def _norm(text: str) -> str:
     return strip_punctuation(text).lower().replace("ё", "е")
 
 
-def voice_clip(src: Path) -> tuple[bytes, str] | None:
+def voice_clip(src: Path, *, skip: Sequence[tuple[float, float]] = ()) -> tuple[bytes, str] | None:
     """Голос ролика для корректора: моно, 16 кГц, mp3 48 кбит/с.
 
     Минута речи — около 360 КБ: в запрос это помещается целиком, а модели
@@ -1378,8 +1382,14 @@ def voice_clip(src: Path) -> tuple[bytes, str] | None:
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "voice.mp3"
         try:
+            filters = []
+            if skip:
+                # The proofreader must hear the same take as the captions.
+                # This is a reference MP3, not the actual render audio.
+                omitted = "+".join(f"between(t,{a:.4f},{b:.4f})" for a, b in skip)
+                filters = ["-af", f"aselect='not({omitted})',asetpts=N/SR/TB"]
             ffmpeg(
-                ["-i", str(src), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", str(out)],
+                ["-i", str(src), "-vn", *filters, "-ac", "1", "-ar", "16000", "-b:a", "48k", str(out)],
                 timeout=VOICE_CLIP_TIMEOUT,
             )
             return out.read_bytes(), "audio/mp3"
