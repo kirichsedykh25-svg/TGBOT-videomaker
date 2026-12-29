@@ -1,0 +1,12 @@
+table inet cliply {
+ chain output {
+  type filter hook output priority -15; policy accept;
+  ip daddr 10.188.42.1 tcp dport {15432,16379,18080} meta skuid != {0,1003} drop
+ }
+ chain input {
+  type filter hook input priority -15; policy accept;
+  iifname "cliply" ct state established,related accept
+  iifname "cliply" drop
+ }
+ chain forward { type filter hook forward priority -15; policy accept; iifname "cliply" drop; oifname "cliply" drop; }
+}

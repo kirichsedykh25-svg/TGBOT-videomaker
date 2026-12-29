@@ -196,7 +196,9 @@ jobs:
       - name: Проверка Docker Compose
         env:
           IMAGE: ${{ steps.tag.outputs.image }}
-        run: deploy/smoke.sh "$IMAGE"
+        run: |
+          deploy/smoke.sh "$IMAGE"
+          bash deploy/check-split.sh "$IMAGE"
       - name: Вход в GHCR
         if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.publish_image)
         uses: docker/login-action@v3
@@ -241,8 +243,11 @@ jobs:
           chmod 600 ~/.ssh/reelbot
           install -m 600 deploy/known_hosts ~/.ssh/known_hosts
           cat > ~/.ssh/config <<'EOF'
-          Host reelbot-prod
+          Host reelbot-compute
             HostName 109.199.115.142
+          Host reelbot-core
+            HostName 185.93.68.222
+          Host reelbot-core reelbot-compute
             User reelbot
             IdentityFile ~/.ssh/reelbot
             IdentitiesOnly yes
@@ -265,7 +270,10 @@ jobs:
           [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9./_-]+@sha256:[a-f0-9]{64}$ ]]
           [[ "$GITHUB_ACTOR" =~ ^[a-zA-Z0-9_-]+(\[bot\])?$ ]]
           release="reelbot-compose/releases/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          ssh reelbot-prod "install -d -m 700 '$release'"
+          for node in reelbot-compute reelbot-core; do
+            ssh "$node" "install -d -m 700 '$release'"
+            scp deploy/{compose.yml,core.yml,compute.yml,node.sh,worker-grants.sql} "$node:$release/"
+          done
           if [[ -n "$ADDITIONAL_ADMIN_IDS" ]]; then
             # Validate before SSH; don't print the allowlist or pass it in command arguments.
             admin_ids=$(printf '%s' "$ADDITIONAL_ADMIN_IDS" | python3 -c '
@@ -275,7 +283,7 @@ jobs:
               sys.exit("REELBOT_ADDITIONAL_ADMIN_IDS must be a JSON array of Telegram IDs")
           print(json.dumps(ids, separators=(",", ":")))
           ')
-            printf 'ADDITIONAL_ADMIN_IDS=%s\n' "$admin_ids" | ssh reelbot-prod '
+            printf 'ADDITIONAL_ADMIN_IDS=%s\n' "$admin_ids" | ssh reelbot-core '
               set -eu
               umask 077
               cd "$HOME/reelbot-compose"
@@ -286,6 +294,4 @@ jobs:
               fi
             '
           fi
-          scp deploy/compose.yml deploy/deploy.sh deploy/import-legacy.sh "reelbot-prod:$release/"
-          printf '%s\n' "$GH_TOKEN" | ssh reelbot-prod \
-            "bash '$release/deploy.sh' \"\$HOME/reelbot-compose\" '$IMAGE' '$GITHUB_ACTOR'"
+          bash deploy/cluster.sh "$release"

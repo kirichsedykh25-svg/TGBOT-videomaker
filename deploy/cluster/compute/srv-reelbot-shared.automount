@@ -1,0 +1,8 @@
+[Unit]
+Description=Mount ClipLy data on first access and retry after core downtime
+
+[Automount]
+Where=/srv/reelbot/shared
+
+[Install]
+WantedBy=multi-user.target

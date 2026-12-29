@@ -1,97 +1,111 @@
-# Продакшен ReelBot
+# ClipLy: два узла продакшена
 
-Прод работает на **109.199.115.142** под пользователем **reelbot** с домашним
-каталогом `/srv/reelbot`. Docker Compose
-запускает бота и Mini App, воркера монтажа, уборщика, PostgreSQL и Redis. Mini App
-доступна через общий Nginx; отдельный Cloudflare Tunnel нужен только без
-постоянного URL. База и очередь не публикуют порты. Файлы, рабочие папки и кеш
-моделей хранятся в Docker volumes. Локальный Compose в корне репозитория
-остаётся окружением для разработки.
+| Узел | Что запускается | Данные |
+| --- | --- | --- |
+| core, 185.93.68.222, 10.188.42.1 | Бот, Mini App, janitor, PostgreSQL 16, Redis 7 | БД, очередь с AOF, исходники, результаты, модели, кеши, загрузки и резервные копии |
+| compute, 109.199.115.142, 10.188.42.2 | Один CPU worker; общий Nginx и проброс HTTPS | Образ, рабочий том scratch. Не архив видео и не копия моделей |
 
-## CI/CD
+На обоих хостах используется **отдельный rootless Docker** пользователя reelbot,
+не системный Docker других проектов. Домашний каталог — /srv/reelbot, UID 1003,
+начало subuid/subgid 296608: пользователь контейнера 10001 соответствует 306608.
+Сервисам нельзя менять эти номера без переназначения владельцев данных.
 
-Быстрый режим по умолчанию проверяет типы рендера и критичные сценарии: бот,
-авторизация и загрузки Mini App, очередь, монтаж из нескольких файлов, платежи
-и возвраты на настоящем PostgreSQL. На pull request работает только этот этап.
+## Как идёт запрос
 
-После обновления main тесты и сборка образа идут параллельно. Сборка проверяет
-запуск Compose, миграции, Redis, FFmpeg и Chromium, затем публикует образ
-коммита в GHCR. Выкладка по digest начинается только после успеха **обоих**
-заданий. На сервере ничего не компилируется.
+Домен cliply.studychinese.app и сертификат остаются на старом общем Nginx.
+[Виртуальный хост](nginx/cliply.studychinese.app.conf) направляет запросы на
+127.0.0.1:18080, [systemd-socket-proxyd](cluster/compute/cliply-web.service)
+пересылает TCP внутри WireGuard к Mini App. На новом хосте публичный 443 занят
+другим сервисом. **Старый сервер пока нельзя выключать**: кроме рендера через
+него идёт веб-трафик. Telegram polling выполняет только core.
 
-Полный прогон остался в **Actions → CI/CD → Run workflow → test_suite: full**.
-Он проверяет весь pytest, в том числе медленные тесты рендера и ASR, и Docker
-Compose. Запуск на ветке не трогает прод; запуск на main при успехе выкатывает
-текущий main.
+PostgreSQL, Redis и HTTP слушают исключительно частный IP на 15432, 16379
+и 18080. Только compute получает NFSv4.2 с core (TCP 2049). На core
+/srv/reelbot/shared содержит storage, models и work. Это не сетевой диск для
+БД: pgdata и redisdata остаются локальными Docker volumes на core.
+На compute в /shared смонтирован экспорт. Пропавшая сеть не означает пустое
+хранилище: hard mount ждёт соединения; при отсутствии монтирования старт
+блокируется. При обрыве дольше LINK_PATIENCE (180 с) возможен отказ задачи.
+Один экземпляр воркера, один монтаж за раз; одновременно запускать второй
+на том же scratch нельзя. FFmpeg пишет промежуточные видео на локальный диск,
+а не через сеть. Рабочая папка удаляется после задачи, остатки аварийного
+запуска — перед стартом. Кеши в work убирает janitor по сроку хранения.
 
-При выкладке контейнер воркера перестаёт брать новые задачи и дожидается текущих.
-CI сохраняет PostgreSQL в резервную копию, выполняет Alembic и ждёт
-готовности контейнеров. Туннель, PostgreSQL и Redis обычно не перезапускаются.
-Если запуск не прошёл и ревизия Alembic не поменялась, скрипт возвращает
-предыдущий образ. При изменившейся ревизии требуется исправление вперёд
-или явное решение об откате базы.
+## Выкладка и откат
 
-## Mini App через общий Nginx
+[CI/CD](../.github/workflows/deploy.yml) публикует один образ по digest после
+сборки; выкладка ждёт и тесты, и образ. [Проверка](check-split.sh) проверяет
+состав узлов, адреса и тома. Команды [координатора](cluster.sh) исполняются
+только из группы reelbot-production, без второго одновременного деплоя.
+У обоих SSH-узлов проверяются [ключи](known_hosts). Ключ Actions —
+REELBOT_DEPLOY_SSH_KEY; REELBOT_ADDITIONAL_ADMIN_IDS обновляет admin.env
+только на core. Доступ к GHCR временный. На хостах [node.sh](node.sh)
+проверяет роль, образ и конфиг, останавливает сначала worker (ждёт монтаж),
+затем bot и janitor, сохраняет дамп базы, выполняет Alembic и
+[права воркера](worker-grants.sql), запускает worker, janitor и bot и ждёт
+их здоровья. При сбое и неизменной схеме поднимает предыдущие образы, **не**
+откатывая данные. После смены схемы нужен исправляющий релиз. Обновления
+самих PostgreSQL/Redis и системных служб — отдельная операция: CI их не
+пересоздаёт. Обычный откат — revert в main после проверки совместимости.
+Старые deploy.sh и import-legacy.sh не использовать на узлах кластера.
 
-Поддомен `cliply.studychinese.app` указывает на VPS. Nginx завершает HTTPS и
-проксирует запросы на `127.0.0.1:18080`; используйте
-[виртуальный хост](nginx/cliply.studychinese.app.conf) после выпуска сертификата
-Certbot через общий webroot `/var/www/certbot`. В серверном `app.env` задайте
-`WEBAPP_URL=https://cliply.studychinese.app`: выкладка больше не запускает
-туннель, а бот обновляет ссылку в Telegram при старте.
-
-GitHub использует отдельный секрет `REELBOT_DEPLOY_SSH_KEY` в окружении `production`.
-Дополнительные администраторы задаются секретом
-`REELBOT_ADDITIONAL_ADMIN_IDS` того же окружения: JSON-массив Telegram ID.
-При выкладке он записывается в отдельный `admin.env` и дополняет, а не заменяет
-`ADMIN_IDS` из `app.env`. Чтобы снять все права, выданные этим списком,
-задайте секрету `[]` и запустите выкладку. Удаление секрета не меняет файл на сервере.
-Доступ к GHCR выдаёт токен текущего задания GitHub Actions: runner передаёт
-его только на время скачивания образа, постоянный PAT не нужен.
-
-## Что лежит на сервере
-
-| Путь под `/srv/reelbot` | Содержимое |
-| --- | --- |
-| reelbot-compose/app.env | Настройки приложения, права 600; в GitHub их нет |
-| reelbot-compose/compose.env | Пароль контейнерной базы и лимиты воркера, права 600 |
-| reelbot-compose/current | Манифест и digest активного выпуска |
-| reelbot-compose/previous | Предыдущий успешный выпуск для диагностики/отката |
-| reelbot-compose/backups | Логические копии PostgreSQL перед обновлениями |
-
-Диагностика от имени reelbot:
+Диагностика от reelbot (не печатайте полный compose config или env):
 
 ```bash
-export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 cd ~/reelbot-compose
+export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
 export REELBOT_IMAGE="$(cat current/image)"
-docker compose -f current/compose.yml --project-directory "$PWD" --env-file compose.env ps
-docker compose -f current/compose.yml --project-directory "$PWD" --env-file compose.env logs --tail=80 worker
+case "$(cat cluster-role)" in
+  core) files=(-f current/compose.yml -f current/core.yml) ;;
+  compute) files=(-f current/compute.yml) ;;
+  *) exit 1 ;;
+esac
+docker compose --project-directory "$PWD" --env-file compose.env "${files[@]}" ps
+docker system df
+df -h / /srv/reelbot/shared
 ```
 
-Штатный откат приложения — revert проблемного коммита в main, если версия
-схемы позволяет. Не восстанавливайте старый дамп поверх рабочей базы вслепую:
-в нём нет последующих оплат и задач.
+При сбое проверить wg show cliply latest-handshakes от root, findmnt -t nfs4
+на compute, состояние cliply-web.socket и nfs-server на core. Не запускать
+второй бот, старую БД или очередь «для проверки». Резервные копии PostgreSQL в
+~/reelbot-compose/backups на том же VPS не заменяют внешнюю копию.
 
-## Первый перенос со старого запуска
+## Восстановление инфраструктуры
 
-1. Установить Docker Engine с Compose v2.30+ и rootless Docker для developer
-   с включённым linger. Убедиться, что сокет рабочего Docker —
-   /run/user/<uid>/docker.sock. Остановки бота на этом шаге нет.
-2. Собрать образ с CI. При ручном запуске CI/CD на ветке можно включить
-   publish_image: образ публикуется без выкладки.
-3. На сервере поместить compose.yml, deploy.sh и import-legacy.sh в каталог
-   конкретного выпуска под ~/reelbot-compose/releases и скачать проверенный образ.
-4. Запустить от developer сначала import-legacy.sh ~/reelbot-compose IMAGE prepare.
-   Это создаст настройки, проверит исходные пути и прогреет кеш моделей.
-   Без prepare скрипт дождётся монтажа, остановит старые службы, скопирует
-   PostgreSQL, очередь, видео и рабочие файлы, сверит количество записей и задач
-   и запустит Compose. До запуска приложения сбой возвращает старые службы;
-   после запуска старая база автоматически не подключается.
-5. Альтернатива ручному запуску — владелец сервера кладёт в import-approved
-   контрольную сумму комплекта (из deploy/: `sha256sum compose.yml deploy.sh
-   import-legacy.sh | sha256sum | cut -d' ' -f1`). Только совпавший комплект из
-   зелёного CI сможет провести первый перенос. После успешного переноса этот
-   файл удаляется, а обычные деплои больше не запускают импорт.
-6. После проверки нового бота старые службы отключаются. Старые данные
-   остаются копией на момент переключения, а не второй активной базой.
+1. Создать пользователя и rootless Docker с linger и указанными выше UID.
+   Установить wireguard-tools; на core — nfs-kernel-server, на compute —
+   nfs-common. На этих узлах только NFSv4, rpcbind не нужен и отключён.
+2. Интерфейс cliply: сгенерировать на каждом узле собственный закрытый ключ
+   wg genkey (права 600), обменять только открытые. Address и AllowedIPs —
+   свой и встречный адрес из таблицы с /32, MTU 1360. Core слушает UDP 51844,
+   compute использует Endpoint 185.93.68.222:51844 и PersistentKeepalive 25.
+   В конфиге PostUp = nft -f /etc/wireguard/cliply.nft и
+   PostDown = nft delete table inet cliply. Правила брать из [core](cluster/core/)
+   и [compute](cluster/compute/). Включить wg-quick@cliply.
+3. На core положить cliply.conf в /etc/nfs.conf.d, cliply.exports в
+   /etc/exports.d, mountd-override.conf в drop-in nfs-mountd.service.
+   У nfs-server.service и user@1003.service должны быть Requires и After
+   для wg-quick@cliply.service. Создать shared/{storage,models,work} с владельцем
+   306608:306608 и восстановить содержимое, включая относительные ссылки HF.
+   Включить nfs-server. Проверить адрес 2049 и что mountd не доступен извне.
+4. На compute установить .mount, .automount, .socket, .service в
+   /etc/systemd/system, read-ahead.conf в /etc/nfs.conf.d и docker-override.conf
+   в ~/.config/systemd/user/docker.service.d/cliply.conf пользователя reelbot.
+   Включить automount и mount, проверить доступ к shared/models/hub перед
+   запуском Docker. Включить cliply-web.socket после освобождения 18080.
+5. В ~/reelbot-compose хранить cluster-role (core либо compute), compose.env,
+   releases/<выпуск>/image и манифесты, current и previous — ссылки на выпуски.
+   Права секретов 600. На core в compose.env — POSTGRES_PASSWORD, REDIS_PASSWORD
+   и WORKER_DB_PASSWORD (случайные hex); app.env и admin.env хранят настройки
+   бота, включая WEBAPP_URL. На compute — только REDIS_PASSWORD,
+   WORKER_DB_PASSWORD, лимиты REELBOT_WORKER_CPUS и REELBOT_WORKER_MEMORY,
+   отдельный worker.env с настройками пайплайна без токенов бота и платежей.
+   Создать PostgreSQL LOGIN cliply_worker без прав владельца и superuser;
+   задать пароль из WORKER_DB_PASSWORD и применить worker-grants.sql.
+6. При первичном переносе предварительно синхронизировать файлы, проверить
+   восстановление дампа в отдельную БД. Дождаться пустой очереди, остановить
+   старые worker, bot и janitor, остановить Redis. Повторить синхронизацию,
+   перенести финальный pg_dump и остановленный AOF той же версии, проверить
+   хеши файлов, содержимое таблиц, очередь и права. Запустить один worker,
+   затем только один bot и janitor. После открытия записи на core возврат к
+   старой копии без обратной синхронизации приведёт к потере задач и платежей.

@@ -1,0 +1,12 @@
+[Unit]
+Description=Forward ClipLy Mini App requests over WireGuard
+Requires=wg-quick@cliply.service
+After=wg-quick@cliply.service
+
+[Service]
+User=reelbot
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 10.188.42.1:18080
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

@@ -10,6 +10,10 @@ export DOCKER_HOST=${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}
 
 exec 9>"$root/deploy.lock"
 flock -w 2400 9
+if [[ -e "$root/cluster-role" ]]; then
+    echo "Single-host deploy disabled on a cluster node." >&2
+    exit 1
+fi
 
 compose() {
     REELBOT_IMAGE="$image" docker compose --project-directory "$root" \

@@ -1,0 +1,34 @@
+# Overlay for compose.yml. Bind only to the WireGuard address.
+x-queue: &queue
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Missing Redis password}@redis:6379/0
+
+services:
+  postgres:
+    ports: ["10.188.42.1:15432:5432"]
+    networks: [edge]
+  redis:
+    ports: ["10.188.42.1:16379:6379"]
+    networks: [edge]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Missing Redis password}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --save 60 1 --requirepass "$$REDISCLI_AUTH"']
+  bot:
+    environment: *queue
+    ports: !override ["10.188.42.1:18080:8080"]
+  janitor:
+    environment: *queue
+  migrate:
+    environment: *queue
+  worker:
+    profiles: [disabled-on-core]
+  tunnel:
+    profiles: [disabled-on-core]
+
+# Keep the original paths inside the app, including the upload and editor state.
+volumes:
+  storage:
+    driver_opts: {type: none, o: bind, device: /srv/reelbot/shared/storage}
+  models:
+    driver_opts: {type: none, o: bind, device: /srv/reelbot/shared/models}
+  work:
+    driver_opts: {type: none, o: bind, device: /srv/reelbot/shared/work}

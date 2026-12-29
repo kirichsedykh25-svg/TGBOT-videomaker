@@ -1,0 +1,14 @@
+[Unit]
+Description=ClipLy private media and models
+After=wg-quick@cliply.service
+Requires=wg-quick@cliply.service
+
+[Mount]
+What=10.188.42.1:/
+Where=/srv/reelbot/shared
+Type=nfs4
+Options=vers=4.2,proto=tcp,hard,nosuid,nodev,noexec,noatime,nconnect=4,lookupcache=positive,_netdev
+TimeoutSec=45
+
+[Install]
+WantedBy=multi-user.target

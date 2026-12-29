@@ -1,0 +1,12 @@
+table inet cliply {
+ chain input {
+  type filter hook input priority -15; policy accept;
+  tcp dport 20048 drop
+  udp dport 20048 drop
+  iifname != "cliply" ip daddr 10.188.42.1 iifname != "lo" drop
+  iifname "cliply" ip daddr 10.188.42.1 tcp dport {22,2049,15432,16379,18080} accept
+  iifname "cliply" ip daddr 10.188.42.1 icmp type echo-request accept
+  iifname "cliply" drop
+ }
+ chain forward { type filter hook forward priority -15; policy accept; iifname "cliply" drop; }
+}

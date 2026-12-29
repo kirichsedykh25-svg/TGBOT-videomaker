@@ -1,3 +1,4 @@
 # Ключ хоста сервера: CI сверяет его, а не верит первому ответу (ssh-keyscan в
 # пайплайне подставил бы любой хост, который ответит по этому адресу).
 109.199.115.142 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXjvhweWx8NveRL7+/R019e9RFzByHgA6HcESQ4tbe/
+185.93.68.222 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCftRnXXtgb/1tgrPPMNbZFlneLYtgsbNvI49b+4OlX/pCOMlEzgt6oX9x+d+iRoqlRoptkbbDxUk+/bBQPXfkWeYPgJlTbmESewK1AjdfnScuGvgW0aHbpGAXkDpKvKoOJeam9AxYFaeWBK9yt49HAh5pZxEQNDUZjVBr55tUBE951TBYGO51RataTQCE1xlNwNusM4mGMwgqvH9qkqeGEqtYu8vIHvFz/lwycTJDtb+Iklf540RUGDEnFez5I9N3uSGVU0DXt+IpebJIMrc6NxCWIQqOX94NgF1tRF/yPGHSHDduB9kLdGedwFI8i0zm2xcTIkmqpdAOhm1c/m1XdAnN3fZqOnIV17cCPMYcNmsF2s/ed+NqbYAAnch9H6fFeGKTkn3ZVdD3SCKuqXvBN4+o35u3mw5vGxz/ejm+IOQ/r8a2ONtm15wB+ttQQ/Z7rUF4DRpIZ72/8LaimotqMTKn0XgKA5bKBCm2zln+fWiDA44hPaLI/FOTDKJYMF4c=

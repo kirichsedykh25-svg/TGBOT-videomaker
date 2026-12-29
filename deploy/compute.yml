@@ -1,0 +1,60 @@
+name: reelbot
+services:
+  worker:
+    image: ${REELBOT_IMAGE:?Missing worker image}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: ./worker.env
+        format: raw
+    environment:
+      POSTGRES_DSN: postgresql+asyncpg://cliply_worker:${WORKER_DB_PASSWORD:?Missing database password}@10.188.42.1:15432/reelbot
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Missing Redis password}@10.188.42.1:16379/0
+      STORAGE_BACKEND: local
+      STORAGE_REMOTE: ""
+      STORAGE_DIR: /shared/storage
+      HF_HOME: /shared/models
+      ALIGN_PYTHON: /opt/align/bin/python
+      WORK_DIR: /data/work
+      LINK_PATIENCE: "180"
+      DEBUG: "0"
+      MAX_CONCURRENT_JOBS: "1"
+    # Only local scratch is writable outside the NFS export. A dead mount must
+    # never turn into an empty local bucket, even on a host reboot.
+    volumes:
+      - scratch:/data/work
+      - type: bind
+        source: /srv/reelbot/shared
+        target: /shared
+        bind: {create_host_path: false}
+    command:
+      - sh
+      - -ec
+      - |
+        test -d /shared/models/hub && test -d /shared/storage && test -d /shared/work || exit 1
+        # This volume belongs to this single worker. Discard interrupted jobs,
+        # never follow links to shared caches. Normal jobs clean up in finally.
+        find /data/work -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+        for cache in broll-cache media-cache voice-ai-cache sticker-cache backdrop-cache; do
+          mkdir -p "/shared/work/$$cache"
+          ln -s "/shared/work/$$cache" "/data/work/$$cache"
+        done
+        exec python -m arq src.worker.tasks.WorkerSettings
+    healthcheck:
+      test: [CMD, python, -m, arq, --check, src.worker.tasks.WorkerSettings]
+      start_period: 180s
+      interval: 15s
+      timeout: 10s
+      retries: 4
+    cpus: ${REELBOT_WORKER_CPUS:-3.0}
+    mem_limit: ${REELBOT_WORKER_MEMORY:-4g}
+    shm_size: 1g
+    stop_grace_period: 21m
+    logging:
+      driver: local
+      options: {max-size: "20m", max-file: "3"}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  scratch:

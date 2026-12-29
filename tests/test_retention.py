@@ -122,3 +122,20 @@ async def test_purge_deletes_the_reel_music_too(env, monkeypatch):
     monkeypatch.setattr(tasks, "storage", fake)
     await tasks.purge_expired_files({})
     assert "sources/a-music.m4a" in fake.deleted
+
+
+async def test_shared_compute_caches_survive_cleanup(tmp_path, monkeypatch):
+    """Compute links these folders over NFS; expire files, not link targets."""
+    import os
+
+    monkeypatch.setattr(tasks.settings, "work_dir", tmp_path)
+    for name in ("media-cache", "broll-cache", "voice-ai-cache", "sticker-cache", "backdrop-cache"):
+        root = tmp_path / name
+        root.mkdir()
+        (root / "old").touch()
+        (root / "live").touch()
+        os.utime(root / "old", (1, 1))
+        os.utime(root, (1, 1))
+    assert await tasks.cleanup_old_files({}) == 5
+    assert len(list(tmp_path.glob("*/live"))) == 5
+    assert not list(tmp_path.glob("*/old"))

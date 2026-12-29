@@ -998,6 +998,9 @@ def _shared_caches() -> dict[str, float]:
     day = 24 * 3600
     return {
         "media-cache": day,
+        "voice-ai-cache": 3 * day,
+        "sticker-cache": day,
+        "backdrop-cache": day,
         "broll-cache": max(1, settings.broll_cache_days) * day,
     }
 
