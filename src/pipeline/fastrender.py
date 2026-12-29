@@ -1426,8 +1426,10 @@ def render_fast(
             while len(painting) > PAINT_AHEAD:
                 enc.stdin.write(painting.popleft().result())
             frame += 1
-            if on_progress and frame % max(1, total // 50) == 0:
-                on_progress(frame / total)
+            # Считаем кадры, уже переданные кодеру, а не поставленные в пул.
+            written = frame - len(painting)
+            if on_progress and written and written % max(1, total // 50) == 0:
+                on_progress(written / total)
         while painting:
             enc.stdin.write(painting.popleft().result())
         enc.stdin.close()
@@ -1468,6 +1470,8 @@ def render_fast(
         raise FastRenderError(f"видео не прочиталось: {errs.get('dec', b'').decode(errors='replace')[-800:]}")
     if enc.returncode != 0 or not out.exists():
         raise FastRenderError(f"кодирование упало: {errs.get('enc', b'').decode(errors='replace')[-800:]}")
+    if on_progress:
+        on_progress(1.0)
     if missing:
         log.warning("быстрый рендер: %d целых кадров браузера не снялись — там кадр ffmpeg", missing)
     seconds = time.monotonic() - started

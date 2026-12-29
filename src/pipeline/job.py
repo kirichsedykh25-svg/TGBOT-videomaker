@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from src.core import looks
+from src.core.i18n import STAGE_KEYS, t
 from src.core.config import Settings, settings as default_settings
 from src.core.edl import EDL, Music, set_music_volume, validate_edl
 from src.core.video_limits import LONG_VIDEO_SECONDS, long_video_error, long_space_ok, long_profile
@@ -30,6 +31,7 @@ from src.core.options import (
     readable_font,
 )
 from src.core.preset import load_preset
+from src.core.proc import thread_with_progress
 from src.core.camera import filmed_plan
 from src.core.render_plan import block_windows
 from src.core.track import load_track
@@ -46,7 +48,7 @@ from src.pipeline.asr import (
 )
 from src.pipeline.audio_post import REEL_DUCK_DB, build_audio
 from src.pipeline.crop import autocrop, framing_spans
-from src.pipeline.fps import to_output_fps
+from src.pipeline.fps import target_fps, to_output_fps
 from src.pipeline.gaze import refine_gaze_cuts
 from src.pipeline.cut import apply_cuts
 from src.pipeline.director import (
@@ -62,34 +64,31 @@ from src.pipeline.split import choose_split_until, stage_split, top_video_second
 
 log = logging.getLogger(__name__)
 
+# Второй аргумент — измеренная доля текущего этапа, не оценка времени.
 Progress = Callable[[str, float], Awaitable[None] | None]
-
-STAGES = [
-    ("probe", "Читаю файл", 0.03),
-    ("asr", "Распознаю речь", 0.32),
-    ("clean", "Проверяю расшифровку", 0.36),
-    ("direct", "Собираю монтаж", 0.45),
-    ("broll", "Подбираю картинки", 0.52),
-    ("cut", "Режу паузы", 0.66),
-    ("audio", "Свожу звук", 0.70),
-    ("crop", "Кадрирую 9:16", 0.78),
-    # Рендер — самый долгий этап, поэтому ему отдан диапазон 0.80…0.97: полоса
-    # стартует с нижней границы и идёт по мере готовых кадров (`render_share`).
-    ("render", "Рисую субтитры", 0.80),
-    ("done", "Готово", 1.0),
-]
-STAGE_TITLES = {key: title for key, title, _ in STAGES}
-RENDER_SHARE_END = 0.97
+STAGE_TITLES = {key: t(f"stage.{key}", "ru") for key in STAGE_KEYS}
+STAGE_KEYS_BY_TITLE = {title: key for key, title in STAGE_TITLES.items()}
+STAGE_KEYS_BY_TITLE["Рисую субтитры"] = "render"  # задачи от старого воркера
 
 
-def render_share(done: float) -> float:
-    """Доля всего монтажа, когда рендер готов на `done` (0..1)."""
-    start = dict((k, v) for k, _, v in STAGES)["render"]
-    return round(start + (RENDER_SHARE_END - start) * max(0.0, min(1.0, done)), 3)
-# Обратный ход: воркер получает в прогресс русский заголовок, а интерфейсу нужен
-# ключ, чтобы показать стадию на языке пользователя.
-STAGE_KEYS_BY_TITLE = {title: key for key, title, _ in STAGES}
-STAGE_SHARE = {key: share for key, _, share in STAGES}
+def video_steps(*, edited: bool, clean: bool, cut: bool, audio: bool) -> list[str]:
+    """Контрольные точки сборки. Параллельные ветки учитываем в месте ожидания."""
+    steps = ["probe"]
+    if not edited:
+        steps.append("asr")
+        if clean:
+            steps.append("clean")
+        steps.append("direct")
+    steps.append("cut" if cut else "prepare")
+    if edited and audio:
+        steps.append("audio")
+    steps.append("crop")
+    if not edited:
+        steps.append("design")
+    steps.append("analysis")
+    if not edited and audio:
+        steps.append("audio")
+    return [*steps, "plan", "render"]
 
 
 class JobError(RuntimeError):
@@ -210,10 +209,10 @@ def _cut_out_speaker(plan: Any, staged: Path, work: Path, *, backend: str, cfg: 
 # того, ни другого: systemd добивает процесс SIGKILL'ом, и задача остаётся висеть
 # в RUNNING. Чистая арифметика написана прямо здесь и в поток не уезжает —
 # `build_plan` считает миллисекунды, и прыжок в поток стоил бы дороже работы.
-async def _notify(progress: Progress | None, stage: str) -> None:
+async def _notify(progress: Progress | None, stage: str, fraction: float = 0.0) -> None:
     if progress is None:
         return
-    res = progress(STAGE_TITLES.get(stage, stage), STAGE_SHARE.get(stage, 0.0))
+    res = progress(STAGE_TITLES[stage], fraction)
     if hasattr(res, "__await__"):
         await res  # type: ignore[misc]
 
@@ -319,6 +318,7 @@ async def process_video(
         verified_retakes = []
         if (cut_pauses and options.cut and cfg.cut_stumbles and asr.meta.get("speech_spans")
                 and info.duration <= LONG_VIDEO_SECONDS):
+            await _notify(progress, "retakes")
             try:
                 verified_retakes = await asyncio.to_thread(retakes.review, src, asr)
             except Exception as exc:  # noqa: BLE001 — остаётся исходное распознавание
@@ -431,7 +431,10 @@ async def process_video(
         # нарезкой и кропом. Графика по-прежнему ждёт готовые вставки и титр,
         # звук — готовый лист. Платных вызовов не прибавляется; последовательность
         # генерации связанных b-roll-картинок внутри plan_and_fetch не меняется.
-        # Прогресс цепочка не сообщает: полоса шла бы назад от «кадрирую».
+        # Показываем фоновую работу, только если основной путь уже ждёт её.
+        waiting_for_design = False
+        picking_images = False
+
         async def dress() -> tuple[dict[str, Any] | None, int]:
             async def title_and_metadata() -> dict[str, Any] | None:
                 t = time.perf_counter()
@@ -458,17 +461,22 @@ async def process_video(
                     mark("music", t)
 
             async def pictures() -> int:
+                nonlocal picking_images
                 # В «Двух видео» картинок нет вовсе: верхнюю половину
                 # пользователь показал сам, и ИИ ничего в кадр не добавляет.
                 broll_used = 0
                 if cfg.broll_enabled and options.broll and top_seconds is None and llm is not None and llm.ready:
                     t = time.perf_counter()
+                    picking_images = True
                     try:
                         broll_used = await broll_mod.plan_and_fetch(
                             edl, src, work / "broll", llm=llm, info=info, cfg=cfg
                         )
                     except Exception as e:  # noqa: BLE001 — b-roll необязателен, ролик важнее
                         log.warning("b-roll пропущен: %s", e)
+                    picking_images = False
+                    if waiting_for_design:
+                        await _notify(progress, "design")
                     mark("broll", t)
                 return broll_used
 
@@ -512,8 +520,8 @@ async def process_video(
         dressing = asyncio.create_task(dress())
 
         # ---------------------------------------------------------- монтаж
-        if cut_pauses:
-            await _notify(progress, "cut")
+        if light is not None or not cut_pauses:
+            await _notify(progress, "prepare")
         t = time.perf_counter()
         cut_path = work / "cut.mp4"
         # Картинку дальше читают с рабочей копии, если она есть и собралась.
@@ -526,10 +534,12 @@ async def process_video(
             if ready is not None:
                 footage, footage_info = ready
         if cut_pauses:
+            await _notify(progress, "cut")
             # Следом кроп — картинку пересожмёт он, одним проходом (`cut.py`).
             # «Двум видео» и сборке без кропа нужна настоящая нарезка.
-            await asyncio.to_thread(
+            await thread_with_progress(
                 apply_cuts, edl, footage, cut_path, info=footage_info, cfg=cfg,
+                on_progress=(lambda done: _notify(progress, "cut", done)) if progress else None,
                 defer_video=vertical and top_src is None and edl.split_until is None,
             )
         else:
@@ -610,9 +620,9 @@ async def process_video(
                 track_out=work / "track.json",
             )
         elif vertical:
-            staged = await asyncio.to_thread(
-                autocrop,
-                cut_path, work / "vertical.mp4", work_dir=work,
+            staged = await thread_with_progress(
+                autocrop, cut_path, work / "vertical.mp4", work_dir=work,
+                on_progress=(lambda done: _notify(progress, "crop", done)) if progress else None,
                 out_width=cfg.render_width, out_height=cfg.render_height,
                 # Пресет несёт цветокор (Ф3), крупность — смену плана на резе (Ф6).
                 # Без них обе фазы написаны, но выключены: кроп берёт пресет из
@@ -628,25 +638,29 @@ async def process_video(
         mark("crop", t)
 
         # Частота готового ролика (`pipeline/fps.py`): дальше её берут замеры,
-        # план и рендер. Прогресс — та же стадия «кадрирование».
+        # план и рендер.
         t = time.perf_counter()
         if lazy_video is None:  # ленивое видео уже в выходной частоте (`crop.autocrop`)
+            cropped = await asyncio.to_thread(probe, staged)
+            if abs(cropped.fps - target_fps(cropped.fps, cfg)) > 0.01:
+                await _notify(progress, "fps")
             staged = await asyncio.to_thread(
-                to_output_fps, staged, work / "smooth.mp4",
-                info=await asyncio.to_thread(probe, staged), work_dir=work, cfg=cfg,
+                to_output_fps, staged, work / "smooth.mp4", info=cropped, work_dir=work, cfg=cfg,
             )
         mark("fps", t)
 
         # Дальше всё читает лист целиком: заголовок, вставки, графику.
         t = time.perf_counter()
+        if not dressing.done():
+            waiting_for_design = True
+            await _notify(progress, "broll" if picking_images else "design")
         metadata, broll_used = await dressing
         mark("dress_wait", t)
 
         # ---------------------------------------------------------- звук (Ф2)
         # После кропа, но на cut.mp4: дорожка обязана лежать на том же выходном
         # таймлайне, что и план, а кроп длительность не меняет. Ждёт вставок —
-        # на них ложатся звуковые эффекты. Стадию прогресса не сообщает: после
-        # «кадрирую» полоса пошла бы назад.
+        # на них ложатся звуковые эффекты.
         #
         # Звук, замер яркости и маска друг от друга не зависят и идут РАЗОМ:
         # замер пишет в лист только `bg_luma` субтитров, а звук и маска его не
@@ -669,10 +683,16 @@ async def process_video(
             mark("matte", t)
             return found
 
-        _, _, behind = await asyncio.gather(sound or audio_post(), luma(), matte())
+        if sound is None:
+            sound = asyncio.create_task(audio_post())
+        await _notify(progress, "analysis")
+        _, behind = await asyncio.gather(luma(), matte())
+        if cfg.audio_post_enabled and not sound.done():
+            await _notify(progress, "audio")
+        await sound
 
         # ---------------------------------------------------------- рендер
-        await _notify(progress, "render")
+        await _notify(progress, "plan")
         t = time.perf_counter()
         # Маска могла собрать ленивое видео файлом (`lazy.ensure_real`) — смотрим заново.
         still_lazy = await asyncio.to_thread(load_lazy, staged) is not None
@@ -716,23 +736,19 @@ async def process_video(
 
         out_path = work / "result.mp4"
         chosen = backend or cfg.render_backend
-        if chosen == "ass":
-            await asyncio.to_thread(render_ass, plan, out_path, work_dir=work, cfg=cfg)
-        else:
-            async def on_render(done: float) -> None:
-                if progress is None:
-                    return
-                res = progress(STAGE_TITLES["render"], render_share(done))
-                if hasattr(res, "__await__"):
-                    await res  # type: ignore[misc]
 
+        async def on_render(done: float) -> None:
+            await _notify(progress, "render", done)
+
+        await _notify(progress, "render")
+        if chosen == "ass":
+            await thread_with_progress(render_ass, plan, out_path, work_dir=work, cfg=cfg, on_progress=on_render)
+        else:
             await arender_remotion(
                 plan, out_path, assets_dir=work, job_key=work.name, cfg=cfg,
                 on_progress=on_render,
             )
         mark("render", t)
-
-        await _notify(progress, "done")
 
         result = JobResult(
             output=out_path,

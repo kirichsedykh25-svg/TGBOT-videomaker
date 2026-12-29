@@ -947,6 +947,10 @@ html.is-design .balance-pill { box-shadow: none; }
 .round-act:active { transform: scale(0.94); }
 .round-act[disabled] { opacity: 0.5; cursor: default; }
 /* Этап и полоса у ролика в работе, причина у упавшего — под строкой, во всю ширину. */
+.job-row--done .list-row__text .muted { white-space: normal; }
+.job-timer { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.job-stage { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.job-stage b { flex: none; font-size: 14px; }
 .job-row__more { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 0 2px 4px; font-size: 13px; }
 .player { display: block; width: 100%; max-height: 62vh; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 16px; background: #000; }
 .player__meta { flex: none; margin: 10px 0 12px; }

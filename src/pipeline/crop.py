@@ -73,6 +73,7 @@ import logging
 import math
 import subprocess
 from bisect import bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from statistics import median
@@ -1743,6 +1744,7 @@ def autocrop(
     work_dir: str | Path | None = None,
     track_out: str | Path | None = None,
     lazy: bool = False,
+    on_progress: Callable[[float], None] | None = None,
 ) -> Path:
     """Горизонтальное (или любое) видео → вертикальное 9:16 с лицом в кадре.
 
@@ -1925,7 +1927,7 @@ def autocrop(
         ]
     args += ["-c:v", "libx264", "-preset", INTERMEDIATE_PRESET, "-crf", str(crf), *STAGED_GOP,
              "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(dst)]
-    ffmpeg(args, timeout=7200)
+    ffmpeg(args, timeout=7200, duration=info.duration, on_progress=on_progress)
     return dst
 
 

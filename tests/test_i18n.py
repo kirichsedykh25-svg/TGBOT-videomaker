@@ -13,7 +13,7 @@ import pytest
 from src.core.i18n import (
     ERROR_CODES, LANGS, STAGE_KEYS, TEXTS, error_text, guess_lang, lang_of, stage_title, t, videos_word,
 )
-from src.pipeline.job import STAGES
+from src.pipeline.job import video_steps
 
 APP_JS = Path(__file__).resolve().parents[1] / "src" / "webapp" / "static" / "app.js"
 
@@ -31,7 +31,10 @@ def test_every_phrase_exists_in_both_languages_with_the_same_placeholders(key: s
 
 def test_every_pipeline_stage_and_error_code_has_a_phrase():
     """Новая стадия или код ошибки без фразы показали бы пользователю голый ключ."""
-    assert {key for key, _, _ in STAGES} <= set(STAGE_KEYS)
+    for edited in (True, False):
+        for cut in (True, False):
+            steps = video_steps(edited=edited, clean=True, cut=cut, audio=True)
+            assert set(steps) <= set(STAGE_KEYS)
     for key in STAGE_KEYS:
         assert f"stage.{key}" in TEXTS
     for code in ERROR_CODES:

@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from src.core.config import Settings, settings as default_settings
-from src.core.proc import ProcError, arun, run
+from src.core.proc import ProcError, run, thread_with_progress
 from src.core.render_plan import PlanBehind, RenderPlan
 from src.pipeline import fit
 from src.pipeline.lazy import ensure_real, load_lazy
@@ -422,23 +422,10 @@ async def _arender_fast(
         log.info("быстрая сборка не выгодна (%s) — обычный рендер", why)
         return None
 
-    loop = asyncio.get_running_loop()
-
-    def progress(done: float) -> None:  # зовётся из потока сборки
-        if on_progress is None:
-            return
-
-        def fire() -> None:
-            res = on_progress(done)
-            if hasattr(res, "__await__"):
-                asyncio.ensure_future(res)  # type: ignore[arg-type]
-
-        loop.call_soon_threadsafe(fire)
-
     cancel = threading.Event()
     try:
-        return await asyncio.to_thread(
-            render_fast, plan, out, work_dir=work_dir, cfg=cfg, on_progress=progress,
+        return await thread_with_progress(
+            render_fast, plan, out, work_dir=work_dir, cfg=cfg, on_progress=on_progress,
             all_captions=all_captions, crf=crf, cancel=cancel,
         )
     except asyncio.CancelledError:
@@ -454,8 +441,8 @@ async def _arender_fast(
         log.exception("быстрая сборка по исходнику упала — собираю видео файлом и повторяю")
     try:
         await asyncio.to_thread(ensure_real, plan.video)
-        return await asyncio.to_thread(
-            render_fast, plan, out, work_dir=work_dir, cfg=cfg, on_progress=progress,
+        return await thread_with_progress(
+            render_fast, plan, out, work_dir=work_dir, cfg=cfg, on_progress=on_progress,
             all_captions=all_captions, crf=crf, cancel=cancel,
         )
     except asyncio.CancelledError:
@@ -473,6 +460,7 @@ def render_ass(
     *,
     work_dir: str | Path,
     cfg: Settings | None = None,
+    on_progress: Callable[[float], None] | None = None,
 ) -> Path:
     """Бэкенд `ass`: быстрая сборка (`fastrender`), а без неё — один libass.
 
@@ -490,7 +478,7 @@ def render_ass(
     ok, why = supports(plan)
     if ok:
         try:
-            return render_fast(plan, out, work_dir=work_dir, cfg=cfg)
+            return render_fast(plan, out, work_dir=work_dir, cfg=cfg, on_progress=on_progress)
         except Exception as e:  # noqa: BLE001 — ниже ролик соберёт libass
             log.warning("быстрая сборка не удалась (%s) — субтитры libass", e)
             Path(out).unlink(missing_ok=True)
@@ -499,9 +487,10 @@ def render_ass(
     ensure_real(plan.video)
     ass_path = write_ass(plan, work_dir / "captions.ass")
     from src.core.video_limits import LONG_VIDEO_SECONDS
+    extra = {}
     if plan.duration > LONG_VIDEO_SECONDS:
-        return burn(plan, ass_path, out, fonts_dir=cfg.fonts_dir, crf=cfg.render_crf, **_size_cap(plan, cfg))
-    return burn(plan, ass_path, out, fonts_dir=cfg.fonts_dir)
+        extra = {"crf": cfg.render_crf, **_size_cap(plan, cfg)}
+    return burn(plan, ass_path, out, fonts_dir=cfg.fonts_dir, on_progress=on_progress, **extra)
 
 
 def render(

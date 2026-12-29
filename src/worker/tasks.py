@@ -33,7 +33,7 @@ from src.db import audit, repo
 from src.db.models import JobStatus
 from src.core.options import JobOptions, apply_accent, apply_font, apply_grade, job_settings
 from src.llm.client import LLMClient, Usage
-from src.pipeline.job import STAGE_KEYS_BY_TITLE, JobError, process_video
+from src.pipeline.job import STAGE_KEYS_BY_TITLE, JobError, process_video, video_steps
 from src.pipeline import fit, trial_preview
 from src.storage.s3 import RESULTS, SOURCES, LocalStorage, RemoteStorage, storage
 
@@ -117,7 +117,7 @@ PUBLISH_TIMEOUT = 15
 LINK_ERRORS = (OSError, asyncio.TimeoutError, DBAPIError, RedisError)
 
 
-async def upload_result(master: Path, key: str) -> tuple[str, ...]:
+async def upload_result(master: Path, key: str, *, publish=None) -> tuple[str, ...]:
     """Мастер в полном качестве — в `key`, а если он больше предела чата, рядом
     ужатая копия для отправки (`fit.chat_key`). Копию жмёт воркер: у бота на это
     768 МБ и два потока, а ролик в чат должен уйти сразу после монтажа.
@@ -135,6 +135,8 @@ async def upload_result(master: Path, key: str) -> tuple[str, ...]:
     except fit.TooBigToSend as e:
         log.warning("копия для чата не вышла: %s — бот попробует при отправке", e)
     try:
+        if publish:
+            await publish("Загружаю результат", 0.0, "upload")
         await through_outage(
             "заливка результата",
             lambda: storage.upload(master, key, content_type="video/mp4"),
@@ -264,7 +266,8 @@ async def build_cover(job: Any, work: Path, publish: Any) -> str:
     from src.pipeline.cover import CoverError, make_cover
 
     spec = (job.options or {}).get("cover") or {}
-    await publish("Скачиваю файл", 0.05, "download")
+    if spec.get("source") != "graphic":
+        await publish("Скачиваю файл", 0.0, "download")
     if spec.get("source") == "graphic":
         src = None
     elif spec.get("photo_key"):
@@ -275,7 +278,7 @@ async def build_cover(job: Any, work: Path, publish: Any) -> str:
         src = await fetch_source(origin, work / "source.mp4")
         if getattr(origin, "source_parts", None):
             src = await join_source_parts(origin, src, work)
-    await publish("Рисую обложку", 0.4, "cover")
+    await publish("Рисую обложку", 0.0, "cover")
     out = work / "cover.jpg"
     try:
         await asyncio.to_thread(
@@ -286,7 +289,7 @@ async def build_cover(job: Any, work: Path, publish: Any) -> str:
         )
     except CoverError as e:
         raise JobError(str(e), "cover_failed")
-    await publish("Загружаю результат", 0.95, "upload")
+    await publish("Загружаю результат", 0.0, "upload")
     key = storage.key_for(RESULTS, str(job.id), "cover.jpg")
     await storage.upload(out, key, content_type="image/jpeg")
     return key
@@ -430,29 +433,53 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
     work = Path(settings.work_dir) / str(job.id)
     work.mkdir(parents=True, exist_ok=True)
 
-    async def publish(stage: str, share: float, key: str | None = None) -> None:
-        # `stage` — русский заголовок для логов и старых читателей, `stage_key` —
-        # то, по чему интерфейс покажет стадию на языке пользователя.
+    started_at = time.time()
+    steps: list[str] = []
+    last_share = -1.0
+    publish_lock = asyncio.Lock()
+
+    async def publish(stage: str, fraction: float, key: str | None = None) -> None:
+        # Каждый этап весит один шаг. Кодировщик сообщает и долю внутри
+        # шага. Ни время, ни ожидаемая длительность сюда не входят.
+        nonlocal last_share
         key = key or STAGE_KEYS_BY_TITLE.get(stage)
+        milestone = {
+            "retakes": "asr", "broll": "design", "preview": "upload", "fps": "crop",
+            "prepare": "cut" if "cut" in steps else "prepare",
+        }.get(key, key)
+        if milestone not in steps:
+            log.warning("задача %s: неизвестный этап %s", job.id, key)
+            return
+        index = steps.index(milestone)
+        fraction = max(0.0, min(1.0, fraction))
+        share = (index + fraction) / len(steps)
+        payload = {
+            "stage": stage, "stage_key": key, "started_at": started_at,
+            "step": index + 1, "steps": len(steps),
+            "stage_progress": fraction if fraction > 0 else None,
+        }
 
         async def write() -> None:
             await redis.set(
                 progress_key(str(job.id)),
-                json.dumps(
-                    {"stage": stage, "stage_key": key, "progress": share}, ensure_ascii=False
-                ),
+                json.dumps(payload, ensure_ascii=False),
                 ex=PROGRESS_TTL,
             )
-            await repo.update_job(job.id, stage=stage[:32], progress=share)
+            await repo.update_job(job.id, stage=stage[:32], progress=payload["progress"])
 
         # Прогресс — это полоса в чате, а не часть ролика: обрыв связи с
         # очередью или базой не повод бросать монтаж на середине.
-        try:
-            await asyncio.wait_for(write(), PUBLISH_TIMEOUT)
-        except LINK_ERRORS as e:
-            log.warning(
-                "задача %s: прогресс «%s» не записан: %s: %s", job.id, stage, type(e).__name__, e
-            )
+        async with publish_lock:
+            # Повтор рендера или дополнительный проход (например, смена
+            # частоты кадров) меняет локальный замер, но не отматывает общую полосу.
+            last_share = max(last_share, share)
+            payload["progress"] = last_share
+            try:
+                await asyncio.wait_for(write(), PUBLISH_TIMEOUT)
+            except LINK_ERRORS as e:
+                log.warning(
+                    "задача %s: прогресс «%s» не записан: %s: %s", job.id, stage, type(e).__name__, e
+                )
 
     async def finish(result_key: str, *, files: tuple[str, ...] = (), **values: Any) -> bool:
         """Записать итог и показать его наблюдателю. False — задачу уже сняли.
@@ -490,6 +517,10 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
             if getattr(job, "kind", "video") == "cover":
                 # Обложка — та же задача по жизненному циклу (полоса, возврат
                 # токенов, доставка в чат), но без монтажа.
+                spec = (job.options or {}).get("cover") or {}
+                if spec.get("source") != "graphic":
+                    steps.append("download")
+                steps.extend(["cover", "upload"])
                 result_key = await build_cover(job, work, publish)
                 if not await finish(result_key):
                     return {"job_id": str(job.id), "skipped": "reaped"}
@@ -499,10 +530,18 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
             # той, от которой она сделана.
             edited = bool(getattr(job, "root_id", None))
             origin = await source_job(job)
-            await publish("Скачиваю файл", 0.01, "download")
+            options = JobOptions.from_stored(job.options)
+            steps.append("download")
+            if getattr(origin, "source_parts", None):
+                steps.append("join")
+            steps.extend(video_steps(
+                edited=edited, clean=llm.ready, cut=options.cut, audio=settings.audio_post_enabled,
+            ))
+            steps.extend(["save", "upload"])
+            await publish("Скачиваю файл", 0.0, "download")
             src_path = await fetch_source(origin, work / "source.mp4")
             if getattr(origin, "source_parts", None):
-                await publish("Склеиваю видео", 0.02, "join")
+                await publish("Склеиваю видео", 0.0, "join")
                 src_path = await join_source_parts(origin, src_path, work)
             top_path = await fetch_top_source(origin, work / "top.mp4")
             has_own_music = bool(getattr(job, "music_key", None))
@@ -510,7 +549,6 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
             if edited and has_own_music and music_path is None:
                 raise JobError("Аудиофайл не загрузился. Добавьте его в редакторе ещё раз.", "edit_music_lost")
 
-            options = JobOptions.from_stored(job.options)
             if edited:
                 result = await build_version(
                     job, src_path, work, options, top_path, music_path, publish
@@ -529,15 +567,16 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
                     music_file=music_path,
                 )
 
-            await publish("Загружаю результат", 0.99, "upload")
+            await publish("Готовлю файл для отправки", 0.0, "save")
             result_key = storage.key_for(RESULTS, str(job.id), "result.mp4")
-            files = await upload_result(result.output, result_key)
+            files = await upload_result(result.output, result_key, publish=publish)
             # Warm the bounded trial cache while the local worker still has the
             # master. If prewarming fails, delivery retries the safe derivative;
             # a completed clean master is never discarded or exposed as fallback.
             if isinstance(storage, LocalStorage) and not isinstance(storage, RemoteStorage):
                 try:
                     if not await repo.clean_export_unlocked(job.user_id):
+                        await publish("Готовлю предпросмотр", 0.0, "preview")
                         await trial_preview.ensure_preview(result_key, settings, master=result.output)
                 except Exception as exc:
                     log.warning("trial preview cache warmup failed (%s)", type(exc).__name__)

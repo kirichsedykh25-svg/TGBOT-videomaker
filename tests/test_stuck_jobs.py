@@ -306,7 +306,7 @@ async def test_the_pulse_beats_while_the_reel_is_being_made(monkeypatch, tmp_pat
         return dst
 
     monkeypatch.setattr(tasks, "settings", SimpleNamespace(
-        work_dir=tmp_path, debug=False, llm_provider="fal",
+        work_dir=tmp_path, debug=False, llm_provider="fal", audio_post_enabled=True,
     ))
     monkeypatch.setattr(tasks.repo, "get_job", fake_get_job)
     monkeypatch.setattr(tasks.repo, "mark_running", _took_it)

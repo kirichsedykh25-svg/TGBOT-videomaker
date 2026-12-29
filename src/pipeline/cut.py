@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import tempfile
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -353,6 +354,7 @@ def apply_cuts(
     preset_speed: str = INTERMEDIATE_PRESET,
     cfg: Settings | None = None,
     defer_video: bool = False,
+    on_progress: Callable[[float], None] | None = None,
 ) -> Path:
     """Исходник + EDL → видео без пауз. Возвращает путь к результату.
 
@@ -386,7 +388,8 @@ def apply_cuts(
     ):
         if not normalize_audio or not info.has_audio:
             log.info("нарезка не требуется, копирую поток")
-            ffmpeg(["-i", str(src), "-c", "copy", "-movflags", "+faststart", str(dst)], timeout=1800)
+            ffmpeg(["-i", str(src), "-c", "copy", "-movflags", "+faststart", str(dst)],
+                   timeout=1800, duration=info.duration, on_progress=on_progress)
             return dst
 
     audio_filter = None
@@ -449,7 +452,8 @@ def apply_cuts(
                 len(segments), dropped, info.duration,
             )
             _defer(segments, src, dst, info=info, fps=fps, audio_filter=audio_filter,
-                   picture=picture, join_layer=join_layer, shot_crops=shot_crops, moves=moves)
+                   picture=picture, join_layer=join_layer, shot_crops=shot_crops, moves=moves,
+                   on_progress=on_progress)
             return dst
 
         fc, outputs = build_filter(segments, has_audio=info.has_audio, fps=fps,
@@ -474,7 +478,7 @@ def apply_cuts(
             "нарезка: %d кусков, вырезано %.1f с из %.1f с",
             len(segments), dropped, info.duration,
         )
-        ffmpeg(args, timeout=7200)
+        ffmpeg(args, timeout=7200, duration=edl.out_duration, on_progress=on_progress)
     finally:
         if join_layer and not (deferred and deferred_path(dst).is_file()):
             Path(join_layer).unlink(missing_ok=True)
@@ -493,6 +497,7 @@ def _defer(
     join_layer: str | None,
     shot_crops: list[ShotCrop] | None = None,
     moves: list[motion.Shot] | None = None,
+    on_progress: Callable[[float], None] | None = None,
 ) -> None:
     """Звук нарезки и кадры для анализа — за один проход по исходнику."""
     # Локально: кроп тянет OpenCV, а обычной нарезке он не нужен.
@@ -528,7 +533,7 @@ def _defer(
             "-movflags", "+faststart", str(dst),
             "-map", "[thumbs]", "-fps_mode", "passthrough", "-f", "rawvideo", str(thumbs),
         ],
-        timeout=7200,
+        timeout=7200, duration=sum(c.duration for c in segments), on_progress=on_progress,
     )
     frames = thumbs.stat().st_size // (thumb_w * thumb_h)
     if frames <= 0:

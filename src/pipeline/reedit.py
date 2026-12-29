@@ -20,15 +20,16 @@ from src.core.config import Settings
 from src.core.edl import EDL, ScenePhoto
 from src.core.options import JobOptions, apply_accent, apply_font, apply_grade, job_settings
 from src.core.preset import load_preset
+from src.core.proc import thread_with_progress
 from src.core.track import load_track
 from src.pipeline.asr import ASRResult
 from src.pipeline.audio_post import build_audio
 from src.pipeline.crop import autocrop, framing_spans
 from src.pipeline.cut import apply_cuts
-from src.pipeline.fps import to_output_fps
+from src.pipeline.fps import target_fps, to_output_fps
 from src.pipeline.light import make_light
 from src.pipeline.job import (
-    JobError, JobResult, _cut_out_speaker, _measure_behind, _measure_luma, render_share,
+    STAGE_TITLES, JobError, JobResult, _cut_out_speaker, _measure_behind, _measure_luma,
 )
 from src.pipeline.probe import is_playable, probe
 from src.pipeline.render import arender_remotion, render_ass
@@ -120,16 +121,16 @@ async def render_edit(
     """Правленый лист → готовый ролик. `cut_pauses` — применять ли резы листа."""
     timings: dict[str, float] = {}
 
-    async def say(stage: str, share: float, key: str) -> None:
+    async def say(key: str, fraction: float = 0.0) -> None:
         if progress is not None:
-            await progress(stage, share, key)
+            await progress(STAGE_TITLES[key], fraction, key)
 
     def mark(stage: str, t0: float) -> None:
         timings[stage] = round(time.perf_counter() - t0, 2)
 
     # Тяжёлое — в рабочий поток: цикл событий обязан дышать, иначе воркер не
     # слышит SIGTERM от выкладки (то же, что в `process_video`).
-    await say("Читаю файл", 0.03, "probe")
+    await say("probe")
     info = await asyncio.to_thread(probe, src_path)
     # Галочки задачи (студийный звук, слежение, переходы, полоса, 60 к/с)
     # действуют и на версию: она обязана быть тем же роликом с правками.
@@ -139,8 +140,7 @@ async def render_edit(
         options.grade,
     )
 
-    if cut_pauses:
-        await say("Режу паузы", 0.20, "cut")
+    await say("prepare")
     # Тяжёлый исходник (4K) — через лёгкую рабочую копию (`pipeline/light.py`):
     # один проход по нему вместо четырёх.
     t = time.perf_counter()
@@ -152,8 +152,10 @@ async def render_edit(
     t = time.perf_counter()
     cut_path = work / "cut.mp4"
     if cut_pauses:
-        await asyncio.to_thread(
+        await say("cut")
+        await thread_with_progress(
             apply_cuts, edl, footage, cut_path, info=footage_info, cfg=job_cfg,
+            on_progress=(lambda done: say("cut", done)) if progress else None,
             defer_video=edl.split_until is None,
         )
     else:
@@ -162,7 +164,8 @@ async def render_edit(
         raise JobError("Нарезка прервалась из-за повреждённого файла.", "cut_broken")
     mark("cut", t)
 
-    await say("Свожу звук", 0.35, "audio")
+    if job_cfg.audio_post_enabled:
+        await say("audio")
     t = time.perf_counter()
     audio_path: str | None = None
     if cfg.audio_post_enabled:
@@ -178,7 +181,7 @@ async def render_edit(
             log.warning("версия ролика: звуковой пост пропущен: %s", e)
     mark("audio", t)
 
-    await say("Кадрирую 9:16", 0.45, "crop")
+    await say("crop")
     t = time.perf_counter()
     framing = framing_spans(edl, applied_cuts=cut_pauses)
     if edl.split_until is not None:
@@ -193,27 +196,31 @@ async def render_edit(
             track_out=work / "track.json",
         )
     else:
-        vertical = await asyncio.to_thread(
-            autocrop,
-            cut_path, work / "vertical.mp4", work_dir=work, cfg=job_cfg,
+        vertical = await thread_with_progress(
+            autocrop, cut_path, work / "vertical.mp4", work_dir=work, cfg=job_cfg,
+            on_progress=(lambda done: say("crop", done)) if progress else None,
             preset=style, framing=framing, track_out=work / "track.json",
         )
     if not await asyncio.to_thread(is_playable, vertical):
         raise JobError("Кадрирование прервалось из-за повреждённого файла.", "crop_broken")
+    cropped = await asyncio.to_thread(probe, vertical)
+    if abs(cropped.fps - target_fps(cropped.fps, job_cfg)) > 0.01:
+        await say("fps")
     vertical = await asyncio.to_thread(
-        to_output_fps, vertical, work / "smooth.mp4",
-        info=await asyncio.to_thread(probe, vertical), work_dir=work, cfg=job_cfg,
+        to_output_fps, vertical, work / "smooth.mp4", info=cropped, work_dir=work, cfg=job_cfg,
     )
     staged_info = await asyncio.to_thread(probe, vertical)
     mark("crop", t)
 
     # Яркость под субтитрами и маска под титр — заново: текст, его место и
     # размер могли поменяться, а замер прошлой версии был сделан под прежние.
+    await say("analysis")
     await asyncio.to_thread(_measure_luma, edl, vertical, preset=style, cut_pauses=cut_pauses, cfg=job_cfg)
     behind = await asyncio.to_thread(
         _measure_behind, edl, vertical, work, preset=style, cut_pauses=cut_pauses,
         backend=cfg.render_backend, cfg=job_cfg,
     )
+    await say("plan")
     edl.camera = edl.camera and options.camera
     plan = filmed_plan(
         edl, str(vertical), backend=cfg.render_backend,
@@ -227,15 +234,15 @@ async def render_edit(
         _cut_out_speaker, plan, vertical, work, backend=cfg.render_backend, cfg=job_cfg
     )
 
-    await say("Рисую субтитры", 0.80, "render")
+    async def on_render(done: float) -> None:
+        await say("render", done)
+
+    await say("render")
     t = time.perf_counter()
     out = work / "result.mp4"
     if cfg.render_backend == "ass":
-        await asyncio.to_thread(render_ass, plan, out, work_dir=work, cfg=job_cfg)
+        await thread_with_progress(render_ass, plan, out, work_dir=work, cfg=job_cfg, on_progress=on_render)
     else:
-        async def on_render(done: float) -> None:
-            await say("Рисую субтитры", render_share(done), "render")
-
         await arender_remotion(
             plan, out, assets_dir=work, job_key=work.name, cfg=job_cfg, on_progress=on_render,
         )

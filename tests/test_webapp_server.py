@@ -105,6 +105,43 @@ async def test_a_chunk_past_the_declared_size_is_refused(client):
     assert r.status == 400
 
 
+async def test_disconnect_while_reading_a_chunk_does_not_alert_and_can_resume(client, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    from aiohttp import web
+
+    from src.db import audit
+    from src.webapp import server
+
+    record = AsyncMock()
+    monkeypatch.setattr(audit, "record", record)
+    headers = auth()
+    start = await client.post("/api/uploads", json={"size": 4}, headers=headers)
+    upload_id = (await start.json())["upload_id"]
+    url = f"/api/uploads/{upload_id}"
+    first = await client.put(f"{url}?offset=0", data=b"ab", headers=headers)
+    assert (await first.json())["received"] == 2
+    record.reset_mock()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(web.Request, "read", AsyncMock(side_effect=ConnectionResetError("Connection lost")))
+        interrupted = await client.put(f"{url}?offset=2", data=b"cd", headers=headers)
+        assert interrupted.status == 499
+    record.assert_not_awaited()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(server, "_store_chunk", Mock(side_effect=OSError("disk write failed")))
+        failed = await client.put(f"{url}?offset=2", data=b"cd", headers=headers)
+        assert failed.status == 500
+    record.assert_awaited_once_with(user_id=42, source="webapp", action="upload_chunk_error",
+                                    outcome="failed", http_status=500, reference_id=upload_id,
+                                    size_bytes=4, kind="video")
+
+    retry = await client.put(f"{url}?offset=2", data=b"cd", headers=headers)
+    assert retry.status == 200 and (await retry.json())["received"] == 4
+    assert (server._upload_dir(client.server.app[server.CFG_KEY], upload_id) / "data").read_bytes() == b"abcd"
+
+
 async def test_someone_elses_upload_is_invisible(client):
     r = await client.post("/api/uploads", json={"size": 100}, headers=auth(42))
     upload_id = (await r.json())["upload_id"]
@@ -1978,6 +2015,13 @@ async def test_an_unknown_theme_is_not_remembered(booted, monkeypatch):
     assert touched == []
 
 
+def test_upload_client_scheduler():
+    import subprocess
+
+    subprocess.run(["node", "--test", str(Path(__file__).with_name("upload_client.cjs"))],
+                   timeout=20, check=True)
+
+
 async def test_chunks_sent_side_by_side_land_in_order(client):
     """Куски одного файла идут в несколько потоков (туннель: один поток 0.65 МБ/с,
     замер 06.12.2026) и приходят не по порядку. Пришедший раньше очереди ждёт и
@@ -2021,7 +2065,9 @@ async def test_chunks_far_ahead_are_not_stored(client, monkeypatch):
     step = cfg.webapp_chunk_mb * 1024 * 1024
     size = min(cfg.webapp_max_upload_mb * 1024 * 1024, 4 * step)
     r = await client.post("/api/uploads", json={"size": size}, headers=auth())
-    upload_id = (await r.json())["upload_id"]
+    start = await r.json()
+    assert start["ahead_parts"] == 2
+    upload_id = start["upload_id"]
     url = f"/api/uploads/{upload_id}"
 
     r = await client.put(f"{url}?offset=100&ahead=1", data=b"x" * 10, headers=auth())

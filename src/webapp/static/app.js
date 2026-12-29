@@ -117,7 +117,8 @@ const I18N = {
     "err.title": "Не получилось",
     "balance.note": "Монтаж: {c}. При сбое токены вернутся.",
     "status.queued": "в очереди", "status.running": "монтируется", "status.done": "готов", "status.failed": "не получилось", "status.cancelled": "отменён",
-    "jobs.all": "Все",
+    "jobs.step": "Этап {n} из {m}", "jobs.elapsed": "Прошло", "jobs.took": "за {time}",
+    "jobs.total": "Всего {p}%", "jobs.overall": "Общий прогресс", "jobs.all": "Все",
     "jobs.empty": "Роликов пока нет", "jobs.empty_hint": "Смонтируйте первый ролик.",
     "jobs.empty_filter": "Здесь пока пусто",
     "jobs.to_edit": "К монтажу", "jobs.reel": "Монтаж", "jobs.refunded": "Токены вернулись на баланс.",
@@ -359,7 +360,8 @@ const I18N = {
     "err.title": "Something went wrong",
     "balance.note": "Edit: {c}. Tokens are returned if editing fails.",
     "status.queued": "queued", "status.running": "editing", "status.done": "ready", "status.failed": "failed", "status.cancelled": "cancelled",
-    "jobs.all": "All",
+    "jobs.step": "Step {n} of {m}", "jobs.elapsed": "Elapsed", "jobs.took": "in {time}",
+    "jobs.total": "Overall {p}%", "jobs.overall": "Overall progress", "jobs.all": "All",
     "jobs.empty": "No videos yet", "jobs.empty_hint": "Edit your first reel.",
     "jobs.empty_filter": "Nothing here yet",
     "jobs.to_edit": "Go to editor", "jobs.reel": "Reel", "jobs.refunded": "The tokens went back to your balance.",
@@ -2154,16 +2156,16 @@ async function onCta() {
   }
 }
 
-// Один файл кусками; `onBytes(сколько принято)` — для общей полосы прогресса.
-// Ждать, пока страница снова станет видимой (приложение развернули).
-function untilVisible() {
+// Повторить через пять секунд или сразу при возвращении в приложение.
+function waitInBackground() {
   return new Promise((done) => {
-    if (!document.hidden) { done(); return; }
-    const back = () => {
-      if (document.hidden) return;
+    const finish = () => {
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", back);
       done();
     };
+    const back = () => { if (!document.hidden) finish(); };
+    const timer = setTimeout(finish, 5000);
     document.addEventListener("visibilitychange", back);
   });
 }
@@ -2183,15 +2185,19 @@ function guardClosing(on) {
 function putChunk(path, blob, onSent, job) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
-    if (job) {
-      // Кусков в полёте несколько — отмена обязана оборвать каждый.
-      job.xhrs = job.xhrs || new Set();
-      job.xhrs.add(x);
-      x.onloadend = () => job.xhrs.delete(x);
-    }
     x.open("PUT", path);
     x.setRequestHeader("Authorization", `tma ${initData || ""}`);
-    x.upload.onprogress = (ev) => onSent(ev.loaded);
+    // Зависшая часть блокирует всё окно. Ограничиваем простой, а не время
+    // передачи: на медленном канале один кусок может ехать дольше минуты.
+    let idle;
+    const watch = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => x.abort(), 60000);
+    };
+    job.xhrs = job.xhrs || new Set();
+    job.xhrs.add(x);
+    x.onloadend = () => { clearTimeout(idle); job.xhrs.delete(x); };
+    x.upload.onprogress = (ev) => { watch(); onSent(ev.loaded); };
     x.onload = () => {
       let data = {};
       try { data = JSON.parse(x.responseText || "{}"); } catch (_) { /* пустой ответ */ }
@@ -2203,96 +2209,131 @@ function putChunk(path, blob, onSent, job) {
     };
     x.onerror = x.ontimeout = x.onabort = () => reject(new Error(tr("upload.lost")));
     x.send(blob);
+    watch();
   });
 }
 
-// Продолжает прерванное: у задания остаются номер приёма и принятые байты,
-// и повтор после обрыва идёт с того же места, а не новым приёмом с нуля.
+// В HTTP/1 оставляем одно из шести соединений браузера свободным для API.
+// В HTTP/2 и HTTP/3 запросы делят одно соединение.
+function uploadStreams() {
+  const protocol = performance.getEntriesByType?.("navigation")[0]?.nextHopProtocol;
+  return protocol === "h2" || protocol === "h3" ? 6 : 5;
+}
+
+// Размер от сервера — потолок. Делим файл на равные части, чтобы короткий
+// ролик тоже шёл параллельно, а в конце не оставался один большой кусок.
+function uploadChunkBytes(size, limit, streams) {
+  const lanes = Math.min(streams, Math.max(1, Math.floor(size / (1024 * 1024))));
+  const rounds = Math.ceil(size / (limit * lanes));
+  return Math.ceil(size / (rounds * lanes));
+}
+
+async function waitUploadRetry(job, error, failures) {
+  if (job.cancelled) throw CANCELLED;
+  if (error.status && error.status < 500 && ![408, 499].includes(error.status)) throw error;
+  // Телефон мог приостановить сеть: пока приложение свёрнуто, попытки не считаем.
+  if (document.hidden) {
+    await waitInBackground();
+    return 0;
+  }
+  if (failures >= 8) throw new Error(tr("upload.lost"));
+  await new Promise((r) => setTimeout(r, Math.min(8000, 500 * 2 ** failures)));
+  return failures + 1;
+}
+
+async function uploadParts(file, onBytes, job) {
+  let next = job.received;
+  let landed = job.received;
+  let stopped = false;
+  const active = new Set();
+  const report = () => {
+    let n = landed;
+    for (const part of active) n += part.sent;
+    // XHR сообщает об отправке, а не о записи на сервер. 100% — только после ответа.
+    onBytes(job.received >= file.size ? file.size : Math.min(file.size - 1, n));
+  };
+  const send = async (part) => {
+    const { at, blob } = part;
+    let failures = 0;
+    // Повторяем только сорванную часть. Если потерялся ответ, другой
+    // запрос уже мог подтвердить её в составе непрерывного префикса.
+    while (job.received < at + blob.size) {
+      if (stopped || job.cancelled) throw CANCELLED;
+      try {
+        const res = await putChunk(`/api/uploads/${job.id}?offset=${at}&ahead=1`, blob, (n) => {
+          part.sent = Math.max(part.sent, n);
+          report();
+        }, job);
+        job.received = Math.max(job.received, res.received || 0);
+        return;
+      } catch (e) {
+        if (stopped) throw CANCELLED;
+        if (job.received >= at + blob.size) return;
+        failures = await waitUploadRetry(job, e, failures);
+      }
+    }
+  };
+  report();
+  try {
+    for (;;) {
+      // При медленной первой части не уходим за окно сервера: там следующие
+      // PUT получили бы 409 уже ПОСЛЕ передачи всего тела запроса.
+      while (active.size < job.streams && next < file.size && next <= job.received + job.window) {
+        if (job.cancelled) throw CANCELLED;
+        const blob = file.slice(next, next + job.chunk);
+        const part = { at: next, blob, sent: 0 };
+        next += blob.size;
+        active.add(part);
+        part.done = send(part).then(() => part);
+      }
+      if (!active.size) return;
+      const done = await Promise.race(Array.from(active, (part) => part.done));
+      active.delete(done);
+      landed += done.blob.size;
+      report();
+      // Последний ответ может подтвердить и те части, чьи ответы потерялись.
+      if (job.received >= file.size) return;
+    }
+  } finally {
+    stopped = true;
+    if (active.size) abortChunks(job);
+  }
+}
+
+// У задания остаются номер приёма и принятые подряд байты: после обрыва
+// продолжаем с того же места, а не новым приёмом с нуля.
 async function uploadOne(file, onBytes, job = {}) {
   const size = file.size;
   let failures = 0;
-  // Сбой сети (у ошибки нет статуса) и 5xx — повторяем; 4xx — отказ по делу.
-  const retry = async (e) => {
-    if (job.cancelled) throw CANCELLED;
-    if (e.status && e.status < 500) throw e;
-    // Приложение свёрнуто («⌄» в Telegram) — страница жива и грузит дальше, а
-    // если ушли из Telegram совсем, телефон может придержать сеть. Ни то, ни
-    // другое не повод сдаваться: пробуем снова, не считая попыток, а при
-    // возвращении — сразу.
-    if (document.hidden) {
-      await Promise.race([untilVisible(), new Promise((r) => setTimeout(r, 5000))]);
-      failures = 0;
-      return;
-    }
-    failures += 1;
-    if (failures > 8) throw new Error(tr("upload.lost"));
-    await new Promise((r) => setTimeout(r, Math.min(8000, 1500 * failures)));
-  };
   for (;;) {
     if (job.cancelled) throw CANCELLED;
     if (!job.id) {
       try {
-        // Отпечаток: тот же файл, присланный раньше, сервер возьмёт у себя.
         if (job.fingerprint === undefined) job.fingerprint = await fileFingerprint(file);
+        if (job.cancelled) throw CANCELLED;
         const start = await api("/api/uploads", { method: "POST", body: { size, name: file.name, fingerprint: job.fingerprint } });
         job.id = start.upload_id;
-        job.chunk = start.chunk_bytes;
         job.received = start.received || 0;
+        const ahead = start.ahead_parts ?? 8; // прежний сервер не присылал размер окна
+        job.streams = Math.min(uploadStreams(), ahead + 1);
+        job.chunk = uploadChunkBytes(size, start.chunk_bytes, job.streams);
+        job.window = ahead * job.chunk;
         failures = 0;
-      } catch (e) { await retry(e); continue; }
+      } catch (e) { failures = await waitUploadRetry(job, e, failures); continue; }
     }
     if (job.received >= size) return job.id;
-    // Куски идут в несколько потоков: через туннель один поток даёт 0.65 МБ/с,
-    // четыре — втрое-вчетверо больше (замер 06.12.2026). Кусок, пришедший
-    // раньше очереди, сервер придерживает (`ahead=1`) и дописывает встык;
-    // `received` в ответе — всегда «принято подряд», с него и идёт докачка.
     const base = job.received;
-    const flying = new Map(); // смещение → отправлено байт
-    let next = base;
-    let landed = 0; // байты кусков этого захода, принятых сервером
-    let halted = false; // заход сорван: его потоки новых кусков не берут
-    const report = () => {
-      let n = base + landed;
-      for (const sent of flying.values()) n += sent;
-      onBytes(Math.min(size, n));
-    };
-    report();
-    const stream = async () => {
-      for (;;) {
-        if (job.cancelled || halted || next >= size) return;
-        const at = next;
-        const blob = file.slice(at, Math.min(size, at + job.chunk));
-        next = at + blob.size;
-        flying.set(at, 0);
-        try {
-          const res = await putChunk(`/api/uploads/${job.id}?offset=${at}&ahead=1`, blob, (n) => { flying.set(at, n); report(); }, job);
-          job.received = Math.max(job.received, res.received || 0);
-          landed += blob.size;
-        } finally {
-          flying.delete(at);
-        }
-        failures = 0;
-        report();
-      }
-    };
     try {
-      const streams = [];
-      for (let i = 0; i < UPLOAD_STREAMS; i += 1) streams.push(stream());
-      // Первый сбой обрывает остальные потоки: дальше решает одно место ниже.
-      await Promise.all(streams.map((p) => p.catch((e) => { halted = true; abortChunks(job); throw e; })));
-      // Все куски ушли, а подряд принято меньше (сервер потерял придержанный
-      // кусок) — следующий круг дошлёт с его числа.
-      if (job.received < size && failures++ > 8) throw new Error(tr("upload.lost"));
+      await uploadParts(file, onBytes, job);
     } catch (e) {
-      halted = true;
-      abortChunks(job);
       if (job.cancelled) throw CANCELLED;
-      // 409 — сервер принял больше или меньше, чем мы думаем: продолжаем с его числа.
-      if (e.status === 409 && e.data && typeof e.data.received === "number") { job.received = e.data.received; continue; }
-      // Приём истёк или вытеснен новым — заводим новый.
       if (e.status === 404) { job.id = null; job.received = 0; continue; }
-      await retry(e);
+      if (e.status !== 409 || typeof e.data?.received !== "number") throw e;
+      job.received = e.data.received;
     }
+    // Сервер потерял отложенную часть — досылаем с его смещения.
+    if (job.received > base) failures = 0;
+    else failures = await waitUploadRetry(job, new Error(tr("upload.lost")), failures);
   }
 }
 
@@ -2317,11 +2358,6 @@ async function fileFingerprint(file) {
     return null;
   }
 }
-
-// Сколько кусков одного файла едет разом. Четыре: по замеру каждый поток
-// добавляет скорость почти целиком, а шесть — предел соединений браузера на
-// один адрес, и запросам самого приложения нужно оставить место.
-const UPLOAD_STREAMS = 4;
 
 function abortChunks(job) {
   for (const x of [...(job.xhrs || [])]) {
@@ -2515,9 +2551,44 @@ function fmtDay(iso) {
   return iso ? new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "long" }) : "";
 }
 
-// Вторая строка ролика: «00:38 · хранится до 24 дек.».
+function jobPercent(j) {
+  return Math.max(0, Math.min(99, Math.round((j.progress || 0) * 100)));
+}
+
+function elapsedClock(seconds) {
+  const n = Math.max(0, Math.floor(seconds));
+  const pad = (v) => String(v).padStart(2, "0");
+  const hours = Math.floor(n / 3600);
+  return (hours ? hours + ":" : "") + pad(Math.floor(n / 60) % 60) + ":" + pad(n % 60);
+}
+
+// Один таймер для всех карточек. Сервер даёт прошедшее время, между
+// опросами считаем по монотонным часам, а не по числу срабатываний таймера.
+let jobTick = null;
+function jobClock(j) {
+  const now = performance.now();
+  j.receivedAt ??= now;
+  return elapsedClock(j.elapsed_seconds + (now - j.receivedAt) / 1000);
+}
+
+function updateJobClocks() {
+  if (document.hidden) return;
+  for (const node of $$("[data-job-clock]")) {
+    const j = state.jobs.find((item) => item.id === node.dataset.jobClock);
+    if (j && isActive(j) && Number.isFinite(j.elapsed_seconds)) node.textContent = jobClock(j);
+  }
+}
+
+function jobTimer(j) {
+  if (!isActive(j) || !Number.isFinite(j.elapsed_seconds)) return null;
+  return el("span", { class: "job-timer" }, [
+    icon("clock", 15), el("span", { "data-job-clock": j.id, role: "timer", "aria-label": tr("jobs.elapsed"), text: jobClock(j) }),
+  ]);
+}
+
 function jobSub(j) {
-  if (isActive(j)) return `${tr(`status.${j.status}`)} · ${Math.round((j.progress || 0) * 100)}%`;
+  if (j.status === "queued") return tr("status.queued");
+  if (j.status === "running") return `${jobPercent(j)}% · ${j.stage || tr("status.running")}`;
   const parts = [fmtClock(j.created_at)];
   if (j.status !== "done") parts.push(tr(`status.${j.status}`));
   else if (j.purged) parts.push(tr("jobs.purged_short"));
@@ -2525,6 +2596,7 @@ function jobSub(j) {
     if (j.watermarked) parts.push(tr("trial.badge"));
     if (j.expires_at) parts.push(tr("jobs.keep", { d: fmtDate(j.expires_at) }));
   }
+  if (j.status === "done" && Number.isFinite(j.elapsed_seconds)) parts.push(tr("jobs.took", { time: elapsedClock(j.elapsed_seconds) }));
   return parts.filter(Boolean).join(" · ");
 }
 
@@ -2730,7 +2802,7 @@ function renderHome() {
     el("button", { class: "list-row", type: "button", onclick: () => openJob(j) }, [
       jobThumb(j),
       el("span", { class: "list-row__text" }, [el("b", { text: jobTitle(j) }), el("span", { class: "muted", text: jobSub(j) })]),
-      el("span", { class: "more-btn", "aria-hidden": "true" }, [icon("more", 18)]),
+      jobTimer(j) || el("span", { class: "more-btn", "aria-hidden": "true" }, [icon("more", 18)]),
     ])));
 }
 
@@ -2813,15 +2885,18 @@ function renderJobs() {
 // Строка «Результатов»: миниатюра, название, срок хранения и кнопка «прислать
 // в чат». У ролика в работе под строкой — этап и полоса, у упавшего — причина.
 function jobRow(j) {
+  const subtitle = j.status === "running"
+    ? (j.step && j.steps ? tr("jobs.step", { n: j.step, m: j.steps }) : tr("status.running"))
+    : jobSub(j);
   const text = el("span", { class: "list-row__text" }, [
     el("b", { text: jobTitle(j) }),
-    el("span", { class: "muted", text: jobSub(j) }),
+    el("span", { class: "muted", text: subtitle }),
   ]);
   const ready = playable(j);
   const main = ready
     ? el("button", { class: "job-row__main", type: "button", onclick: () => openPlayer(j) }, [jobThumb(j), text])
     : el("div", { class: "job-row__main" }, [jobThumb(j), text]);
-  const row = el("div", { class: `card job-row job-row--${j.status}` }, [main]);
+  const row = el("div", { class: `card job-row job-row--${j.status}` }, [main, jobTimer(j)]);
   if (j.editable) {
     row.append(el("button", {
       class: "round-act", type: "button", "aria-label": tr("jobs.edit"), title: tr("jobs.edit"),
@@ -2835,9 +2910,17 @@ function jobRow(j) {
     }, [icon("download", 18)]));
   }
   const more = [];
-  if (isActive(j)) {
-    if (j.stage) more.push(el("div", { class: "muted", text: j.stage }));
-    more.push(el("div", { class: "bar" }, [el("i", { style: `width:${Math.round((j.progress || 0) * 100)}%` })]));
+  if (j.status === "running") {
+    const percent = jobPercent(j);
+    const stage = j.stage || tr("status.running");
+    const detail = Number.isFinite(j.stage_progress) ? ` · ${Math.round(j.stage_progress * 100)}%` : "";
+    more.push(el("div", { class: "job-stage" }, [
+      el("span", { text: stage + detail }),
+      el("b", { text: tr("jobs.total", { p: percent }) }),
+    ]));
+    more.push(el("div", {
+      class: "bar", role: "progressbar", "aria-label": tr("jobs.overall"), "aria-valuenow": percent,
+    }, [el("i", { style: `width:${percent}%` })]));
   } else if (j.status === "failed") {
     if (j.error) more.push(el("div", { class: "muted", text: j.error }));
     if (pays()) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
@@ -2850,6 +2933,8 @@ function jobRow(j) {
 
 function renderActivity() {
   const active = state.jobs.some(isActive);
+  if (active && jobTick === null) jobTick = setInterval(updateJobClocks, 1000);
+  if (!active && jobTick !== null) { clearInterval(jobTick); jobTick = null; }
   for (const dot of $$("[data-active-dot]")) dot.hidden = !active;
   renderBell();
 }
@@ -2906,8 +2991,10 @@ async function loadJobs() {
   try {
     const data = await api("/api/jobs");
     if (request !== jobsRefresh) return;
-    const sig = (list) => JSON.stringify(list.map((j) => [j.id, j.status, j.progress, j.stage, j.watermarked]));
+    const sig = (list) => JSON.stringify(list.map((j) => [j.id, j.status, j.progress, j.stage, j.step, j.steps, j.stage_progress, j.elapsed_seconds != null, j.watermarked]));
     const changed = !state.jobsLoaded || sig(data.jobs) !== sig(state.jobs);
+    const receivedAt = performance.now();
+    for (const j of data.jobs) if (isActive(j)) j.receivedAt = receivedAt;
     state.jobs = data.jobs;
     state.jobsLoaded = true;
     state.boot.user.balance = data.balance;
@@ -5410,6 +5497,10 @@ async function main() {
     try { state.trialTarget = localStorage.getItem(trialTargetKey()); } catch (_) {}
   }
   document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.boot && state.jobs.some(isActive)) {
+      updateJobClocks();
+      loadJobs();
+    }
     if (document.visibilityState === "visible" && state.boot && !state.boot.user.clean_export_unlocked)
       refreshBoot().catch(() => {});
   });

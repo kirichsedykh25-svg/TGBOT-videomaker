@@ -7,9 +7,11 @@ import logging
 import shlex
 import subprocess
 import threading
+from collections import deque
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -145,8 +147,82 @@ INTERMEDIATE_PRESET = _intermediate_preset()
 STAGED_GOP = ["-g", "10"]
 
 
-def ffmpeg(args: list[str], *, timeout: float | None = None) -> str:
-    return run(_ffmpeg_cmd(args), timeout=timeout)
+async def thread_with_progress(
+    fn: Callable[..., Path], *args: Any,
+    on_progress: Callable[[float], Awaitable[None] | None] | None, **kwargs: Any,
+) -> Path:
+    """Передаём только свежий замер и завершаем запись до смены стадии.
+
+    Поток не ждёт сеть. Пятьдесят отдельных задач на запись могли обогнать
+    друг друга и затереть уже опубликованный результат последним кадром.
+    """
+    if on_progress is None:
+        return await asyncio.to_thread(fn, *args, **kwargs)
+
+    loop = asyncio.get_running_loop()
+    latest: float | None = None
+    changed = asyncio.Event()
+
+    def sample(done: float) -> None:
+        nonlocal latest
+        latest = done
+        changed.set()
+
+    def progress(done: float) -> None:
+        loop.call_soon_threadsafe(sample, done)
+
+    task = asyncio.create_task(asyncio.to_thread(
+        fn, *args, on_progress=progress, **kwargs,
+    ))
+    task.add_done_callback(lambda _: changed.set())
+    try:
+        while True:
+            await changed.wait()
+            changed.clear()
+            if latest is not None:
+                done, latest = latest, None
+                try:
+                    res = on_progress(done)
+                    if hasattr(res, "__await__"):
+                        await res
+                except Exception as exc:  # noqa: BLE001 — полоса не должна ронять обработку
+                    log.warning("прогресс не записан: %s", exc)
+            if task.done() and latest is None:
+                return await task
+    finally:
+        task.cancel()
+
+
+def ffmpeg(
+    args: list[str], *, timeout: float | None = None, duration: float = 0,
+    on_progress: Callable[[float], None] | None = None,
+) -> str:
+    if not on_progress or duration <= 0 or timeout is None:
+        return run(_ffmpeg_cmd(args), timeout=timeout)
+
+    # out_time_us — позиция на выходной шкале, а не прошедшее время.
+    # Один поток для протокола и ошибок: заполнение stderr не подвесит кодер.
+    cmd = _ffmpeg_cmd(["-nostats", "-progress", "pipe:1", *args])
+    tail: deque[str] = deque(maxlen=100)
+    last = 0.0
+    with subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        encoding="utf-8", errors="replace",
+    ) as proc, deadline(proc, timeout):
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            key, _, value = line.strip().partition("=")
+            if key == "out_time_us" and value.isdecimal():
+                fraction = int(value) / (duration * 1_000_000)
+                if last + 0.01 <= fraction < 1:
+                    on_progress(fraction)
+                    last = fraction
+            else:
+                tail.append(line)
+        if proc.wait():
+            raise ProcError(cmd, proc.returncode, "".join(tail))
+    on_progress(1.0)
+    return ""
 
 
 async def affmpeg(args: list[str], *, timeout: float | None = None) -> str:

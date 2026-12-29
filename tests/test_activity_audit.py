@@ -188,7 +188,7 @@ async def test_db_job_transitions_are_durable_and_idempotent(db):
     messages = "\n".join(notify.activity_text(row, handles.get(row.user_id),
                                                diagnostics.get((row.reference_id, row.user_id))) for row in rows)
     assert "код выхода 234" in messages and "не удалось упаковать дорожку" in messages
-    assert "Рисую субтитры" in messages and "прогресс 80%" in messages
+    assert "Рендер видео" in messages and "прогресс 80%" in messages
     assert "Could not find tag" not in messages and "codec secret" not in messages
     assert messages.count("@known_user") == len(rows)
     assert "ID <code>42</code>" in messages

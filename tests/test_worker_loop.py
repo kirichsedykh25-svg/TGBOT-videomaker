@@ -1163,3 +1163,34 @@ async def test_failed_cut_cancels_every_parallel_request_before_return(harness, 
                             llm=ReadyLLM(), options=JobOptions(music=True))
 
     assert started == cancelled == {"metadata", "music", "broll"}
+
+
+async def test_pipeline_reports_measured_stages_without_claiming_delivery(harness, monkeypatch):
+    from src.pipeline.job import STAGE_KEYS_BY_TITLE, process_video
+
+    src, work, _ = harness
+    events = []
+
+    def cut(edl, source, target, *, on_progress, **kwargs):
+        on_progress(0.25)
+        shutil.copy2(source, target)
+
+    def crop(source, target, *, on_progress, **kwargs):
+        on_progress(0.5)
+        shutil.copy2(source, target)
+        return target
+
+    async def render(plan, out, *, on_progress, **kwargs):
+        await on_progress(0.75)
+        out.write_bytes(b"video")
+
+    async def progress(title, value):
+        events.append((STAGE_KEYS_BY_TITLE[title], value))
+
+    monkeypatch.setattr("src.pipeline.job.apply_cuts", cut)
+    monkeypatch.setattr("src.pipeline.job.autocrop", crop)
+    monkeypatch.setattr("src.pipeline.job.arender_remotion", render)
+    cfg = Settings(_env_file=None, audio_post_enabled=False, render_backend="remotion")
+    await process_video(src, work, preset="pulse", cfg=cfg, progress=progress)
+    assert [(k, v) for k, v in events if v] == [("cut", 0.25), ("crop", 0.5), ("render", 0.75)]
+    assert not {"clean", "audio", "done"}.intersection(key for key, _ in events)

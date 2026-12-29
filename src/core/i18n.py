@@ -97,7 +97,11 @@ ERROR_CODES = (
     "cover_failed", "unsupported_language", "edit_music_lost",
 )
 
-STAGE_KEYS = ("probe", "asr", "clean", "direct", "broll", "cut", "audio", "crop", "render", "done")
+STAGE_KEYS = (
+    "download", "join", "probe", "asr", "clean", "direct", "broll", "prepare", "cut",
+    "audio", "crop", "design", "analysis", "plan", "render", "cover", "save", "upload",
+    "preview", "retakes", "fps", "done",
+)
 
 
 TEXTS: dict[str, dict[str, str]] = {
@@ -667,7 +671,17 @@ TEXTS: dict[str, dict[str, str]] = {
     "stage.cut": {"ru": "Режу паузы", "en": "Cutting pauses"},
     "stage.audio": {"ru": "Свожу звук", "en": "Mixing audio"},
     "stage.crop": {"ru": "Кадрирую 9:16", "en": "Reframing to 9:16"},
-    "stage.render": {"ru": "Рисую субтитры", "en": "Drawing captions"},
+    "stage.retakes": {"ru": "Проверяю дубли", "en": "Reviewing retakes"},
+    "stage.fps": {"ru": "Меняю частоту кадров", "en": "Adjusting frame rate"},
+    "stage.prepare": {"ru": "Готовлю видео", "en": "Preparing video"},
+    "stage.design": {"ru": "Оформляю видео", "en": "Styling the video"},
+    "stage.analysis": {"ru": "Анализирую кадры", "en": "Analyzing frames"},
+    "stage.plan": {"ru": "Готовлю слои видео", "en": "Preparing video layers"},
+    "stage.render": {"ru": "Рендер видео", "en": "Rendering video"},
+    "stage.save": {"ru": "Готовлю файл для отправки", "en": "Preparing the file for delivery"},
+    "stage.preview": {"ru": "Готовлю предпросмотр", "en": "Preparing a preview"},
+    "video.step": {"ru": "Этап {step} из {total}", "en": "Step {step} of {total}"},
+    "video.elapsed": {"ru": "Прошло {time}", "en": "Elapsed {time}"},
     "stage.done": {"ru": "Готово", "en": "Done"},
     "stage.download": {"ru": "Скачиваю файл", "en": "Downloading the file"},
     "stage.upload": {"ru": "Загружаю результат", "en": "Uploading the result"},

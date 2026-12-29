@@ -7,6 +7,7 @@ import contextlib
 import json
 import logging
 import shutil
+import time
 from pathlib import Path
 
 from aiogram import Bot, F, Router
@@ -70,7 +71,7 @@ CLOUD_BOT_API_MAX_MB = 20
 
 
 def bar(share: float) -> str:
-    filled = max(0, min(BAR_WIDTH, round(share * BAR_WIDTH)))
+    filled = max(0, min(BAR_WIDTH, int(share * BAR_WIDTH)))
     return "▰" * filled + "▱" * (BAR_WIDTH - filled)
 
 
@@ -381,6 +382,25 @@ async def _watch(bot: Bot, chat_id: int, message_id: int, job_id: str, preset: s
             await _watch_guarded(bot, chat_id, message_id, job_id, preset)
 
 
+def _progress_text(data: dict, lang: str) -> str:
+    share = max(0.0, min(0.999, float(data.get("progress") or 0)))
+    title = stage_title(data.get("stage_key"), lang) or data.get("stage", "")
+    if data.get("stage_progress") is not None:
+        title += f' · {data["stage_progress"]:.0%}'
+    lines = [f"{bar(share)}  {min(99, round(share * 100))}%", title]
+    details = []
+    if data.get("step") and data.get("steps"):
+        details.append(t("video.step", lang, step=data["step"], total=data["steps"]))
+    if data.get("started_at"):
+        seconds = max(0, int(time.time() - data["started_at"]))
+        hours, rest = divmod(seconds, 3600)
+        clock = f"{rest // 60:02}:{rest % 60:02}"
+        details.append(t("video.elapsed", lang, time=f"{hours}:{clock}" if hours else clock))
+    if details:
+        lines.append(" · ".join(details))
+    return "\n".join(lines)
+
+
 async def _watch_guarded(bot: Bot, chat_id: int, message_id: int, job_id: str, preset: str) -> None:
     """Раз в 3 секунды подтягивает прогресс из Redis и правит одно сообщение."""
     lang = await _lang_for_job(job_id)
@@ -411,7 +431,6 @@ async def _watch_guarded(bot: Bot, chat_id: int, message_id: int, job_id: str, p
                 continue
             data = json.loads(raw if isinstance(raw, str) else raw.decode())
             stage = data.get("stage", "")
-            share = float(data.get("progress") or 0.0)
 
             if stage == "failed":
                 await fail(data.get("error_code"))
@@ -420,8 +439,7 @@ async def _watch_guarded(bot: Bot, chat_id: int, message_id: int, job_id: str, p
                 await _deliver(bot, chat_id, message_id, job_id, preset)
                 return
 
-            title = stage_title(data.get("stage_key"), lang) or stage
-            text = f"{bar(share)}  {int(share * 100)}%\n{title}…"
+            text = _progress_text(data, lang)
             if text != last_text:
                 await _safe_edit(bot, chat_id, message_id, text)
                 last_text = text

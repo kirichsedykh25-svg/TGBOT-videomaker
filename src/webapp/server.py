@@ -68,6 +68,7 @@ log = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / "static"
 _UPLOAD_ID = re.compile(r"^[0-9a-f]{32}$")
+_CLIENT_CLOSED_REQUEST = 499
 
 BOT_KEY = web.AppKey("bot", Bot)
 CFG_KEY = web.AppKey("cfg", Settings)
@@ -482,12 +483,21 @@ def _job_view(
 ) -> dict[str, Any]:
     from src.pipeline.job import STAGE_KEYS_BY_TITLE
 
-    progress = job.progress
     status = job.status.value if isinstance(job.status, JobStatus) else str(job.status)
-    stage_key = STAGE_KEYS_BY_TITLE.get(job.stage or "")
-    if live and status in (JobStatus.QUEUED.value, JobStatus.RUNNING.value):
-        stage_key = live.get("stage_key") or STAGE_KEYS_BY_TITLE.get(live.get("stage") or "") or stage_key
-        progress = float(live.get("progress") or progress or 0.0)
+    active = status in (JobStatus.QUEUED.value, JobStatus.RUNNING.value)
+    # Между запросом к БД и чтением Redis воркер мог закончить. Доступность
+    # файла подтверждает только следующая выборка с терминальным статусом.
+    if not active or not live or live.get("stage") in ("done", "failed"):
+        live = {}
+    stage_key = live.get("stage_key") or STAGE_KEYS_BY_TITLE.get(live.get("stage") or job.stage or "")
+    progress = float(live.get("progress", job.progress) or 0)
+    if active:
+        progress = max(0.0, min(0.999, progress))
+    # Секунды на сервере, чтобы часы телефона не влияли на таймер. Ожидание
+    # в очереди считается отдельно и в длительность обработки не входит.
+    start = job.created_at if status == JobStatus.QUEUED.value else getattr(job, "started_at", None)
+    end = datetime.now(timezone.utc) if active else getattr(job, "finished_at", None)
+    elapsed = max(0.0, (end - start).total_seconds()) if start and end else None
     stage = stage_title(stage_key, lang)
     if stage is None and status == JobStatus.QUEUED.value:
         stage = t("stage.queued", lang)
@@ -499,7 +509,11 @@ def _job_view(
         "id": str(job.id),
         "status": status,
         "stage": stage,
-        "progress": round(float(progress or 0.0), 3),
+        "progress": round(progress, 5),
+        "step": live.get("step"),
+        "steps": live.get("steps"),
+        "stage_progress": live.get("stage_progress"),
+        "elapsed_seconds": elapsed,
         "preset": job.preset,
         "options": JobOptions.from_stored(job.options).model_dump(),
         "created_at": job.created_at.isoformat() if job.created_at else None,
@@ -619,9 +633,9 @@ async def activity_middleware(request: web.Request, handler):
         return await handler(request)
 
     async def emit(status: int):
-        # Individual successful chunks can number in the hundreds for one file;
-        # record the upload itself at start/finish, but retain rejected chunks.
-        if action == "upload_chunk_error" and status < 400:
+        # Record the upload at start/finish, not for every successful or
+        # disconnected chunk. Keep actual rejections and server failures.
+        if action == "upload_chunk_error" and (status < 400 or status == _CLIENT_CLOSED_REQUEST):
             return
         await audit.record(
             user_id=user.id, source="webapp", action=action,
@@ -1192,6 +1206,7 @@ async def upload_start(request: web.Request) -> web.Response:
     return web.json_response({
         "upload_id": upload_id,
         "chunk_bytes": cfg.webapp_chunk_mb * 1024 * 1024,
+        "ahead_parts": UPLOAD_AHEAD_PARTS,
         "received": size if reused else 0,
         "reused": reused,
     })
@@ -1219,7 +1234,7 @@ async def _own_upload(
     return folder, meta
 
 
-# Куски одного файла идут в несколько потоков (`UPLOAD_STREAMS` в app.js): через
+# Куски одного файла идут в несколько потоков (`uploadStreams` в app.js): через
 # туннель Mini App один поток даёт 0.65 МБ/с, три — 1.8, шесть — 3.0 (замер
 # 06.12.2026, файл 639 МБ грузился семь с лишним минут). Кусок, пришедший раньше
 # своей очереди, ждёт в `part-<смещение>` и дописывается, когда до него дойдёт
@@ -1286,7 +1301,14 @@ async def upload_chunk(request: web.Request) -> web.Response:
     if offset < 0:
         return await _fail(request, 400, "api.bad_offset")
 
-    chunk = await request.read()
+    try:
+        chunk = await request.read()
+    except ConnectionResetError:
+        # aiohttp потерял соединение до конца чтения; часть ещё не записана.
+        # 499 завершает обработку без алерта: отправлять ответ уже некому.
+        log.info("приём %s: соединение оборвалось при чтении части со смещения %d",
+                 request.match_info["upload_id"], offset)
+        return web.Response(status=_CLIENT_CLOSED_REQUEST)
     if offset + len(chunk) > meta["size"]:
         return await _fail(request, 400, "api.chunk_too_far")
     try:

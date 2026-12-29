@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Callable
 from pathlib import Path
 
 from src.core.preset import Preset, to_ass_alpha, to_ass_colour
@@ -424,6 +425,7 @@ def burn(
     crf: int = 20,
     max_video_kbps: int | None = None,
     audio_kbps: int | None = None,
+    on_progress: Callable[[float], None] | None = None,
 ) -> Path:
     """Вшивание субтитров в видео. Вход — уже нарезанное и обрезанное видео."""
     out_path = Path(out_path)
@@ -444,6 +446,6 @@ def burn(
     if max_video_kbps is not None:
         args += ["-maxrate", f"{max_video_kbps}k", "-bufsize", f"{2 * max_video_kbps}k"]
     args += ["-c:a", "aac", "-b:a", f"{audio_kbps or 160}k", str(out_path)]
-    ffmpeg(args, timeout=3600)
+    ffmpeg(args, timeout=3600, duration=plan.duration, on_progress=on_progress)
     log.info("ASS-рендер готов: %s", out_path)
     return out_path
