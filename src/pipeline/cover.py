@@ -1,7 +1,7 @@
-"""Обложка для Reels: кадр с лицом → 9:16 → надпись в одном из восьми стилей.
+"""Подготовка кадра и экспорт готовой ИИ-обложки для Reels.
 
-Без платных API и без сети: всё рисуется Pillow шрифтами из `assets/fonts`,
-лицо ищет тот же YuNet, что и автокроп (`src/pipeline/crop.py`).
+Новые заказы: `prepare_subject` → Images (включая надпись) → `export_poster`.
+Старые оплаченные задачи из очереди завершаются локально по прежней схеме:
 
 Схема: `pick_frame` (или `read_image` для фото пользователя) даёт BGR-картинку →
 `compose` кадрирует её в 9:16 вокруг лица, красит по стилю и рисует надпись →
@@ -1433,6 +1433,24 @@ def _caption_block(text: str, style: str, width: int = 1080, height: int = 1920)
 
 
 # ------------------------------------------------------------------------- сборка
+
+
+def prepare_subject(src: Path, out: Path, *, from_video: bool) -> None:
+    """Передаём только один кадр или нормализованный портрет, без метаданных."""
+    from src.pipeline.picture import MEDIA_SIDE
+
+    frame = pick_frame(src) if from_video else read_image(src)
+    image = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    image.thumbnail((MEDIA_SIDE, MEDIA_SIDE), Image.Resampling.LANCZOS)
+    image.save(out, "JPEG", quality=94)
+
+
+def export_poster(data: bytes, out: Path, shape: str) -> None:
+    """Only resize and encode the completed artwork. Never redraw its text."""
+    with Image.open(io.BytesIO(data), formats=["PNG"]) as image:
+        image.convert("RGB").resize(FORMATS[shape], Image.Resampling.LANCZOS).save(
+            out, "JPEG", quality=95, subsampling=0,
+        )
 
 
 def compose(

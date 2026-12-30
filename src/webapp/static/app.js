@@ -36,40 +36,60 @@ const I18N = {
     "photo.placeholder": "Опишите, что хотите увидеть…",
     "photo.edit_placeholder": "Что изменить на фото?",
     "photo.details": "Добавьте детали, если хотите…",
-    "photo.notice": "Обработка в OpenAI после запуска",
     "photo.pick": "Добавить фото",
     "photo.avatar": "Аватар",
+    "photo.replace_person": "Замена",
+    "photo.infographic": "Инфографика",
+    "photo.banner": "Баннер",
+    "avatar.entry": "Аватары и макеты",
+    "avatar.intro": "Портрет, замена человека, инфографика и баннер",
     "avatar.title": "Аватар из селфи",
-    "avatar.intro": "Ваш портрет с зелёной подсветкой в стиле ClipLy.",
-    "avatar.pick": "Выбрать селфи",
-    "avatar.look": "Сохраним черты лица и нарисуем портрет для круглой аватарки.",
-    "avatar.subject": "Ваше селфи",
+    "avatar.look": "Сохраним черты лица. Фон за контуром аватара будет прозрачным.",
+    "avatar.full": "Нарисуем портрет на весь квадрат, без рамок и обрезки по кругу.",
+    "avatar.subject": "Селфи или аватар",
     "avatar.hint": "Одно лицо крупным планом, без фильтров.",
     "avatar.go": "Создать аватар",
+    "avatar.shape": "Форма аватара",
+    "avatar.square": "Квадрат",
+    "avatar.rounded": "Скруглённый",
+    "avatar.circle": "Круг",
+    "avatar.hexagon": "Гексагон",
+    "avatar.use": "Создать макет с аватаром",
+    "avatar.template": "Исходный макет",
+    "avatar.template_hint": "Инфографика или баннер с человеком, которого нужно заменить.",
+    "avatar.replace.title": "Заменить человека",
+    "avatar.replace.look": "Вставим вас в готовый макет. После замены проверьте текст и цифры.",
+    "avatar.replace.size": "По макету",
+    "avatar.replace.prompt": "Кого заменить? · По желанию",
+    "avatar.replace.example": "Например, девушку слева. По умолчанию заменим главного героя.",
+    "avatar.replace.go": "Заменить человека",
+    "avatar.infographic.look": "Соберём ваши тезисы и портрет в вертикальную карточку.",
+    "avatar.infographic.prompt": "Заголовок и тезисы",
+    "avatar.infographic.example": "Три шага к первому ролику: напишите сценарий, снимите видео, добавьте субтитры.",
+    "avatar.infographic.go": "Создать инфографику",
+    "avatar.banner.look": "Оформим широкий баннер с вашим портретом и надписью.",
+    "avatar.banner.prompt": "Текст и оформление баннера",
+    "avatar.banner.example": "«Монтаж за час» — прямой эфир в пятницу в 19:00. Тёмный фон, яркий заголовок.",
+    "avatar.banner.go": "Создать баннер",
     "ref.style": "Стиль · по желанию",
     "ref.hint": "Берём цвета, свет и композицию, но не лицо.",
     "ref.bad_file": "Выберите JPG, PNG или WebP до 8 МБ.",
-    "ref.notice": "До 8 МБ на фото · Обработка в OpenAI",
+    "ref.notice": "До 8 МБ на фото",
     "ref.offline": "Генерация фото временно недоступна. Попробуйте позже.",
     "ref.free": "Бесплатно",
-    "scene.title": "ИИ-фото",
     "scene.generated": "Фото для обложки",
-    "scene.prompt": "Что показать на фото?",
-    "scene.example": "Например, серфер на рассвете, тёплый свет…",
-    "scene.help": "Оставим место для надписи. Её можно добавить ниже.",
-    "scene.subject": "Герой · по желанию",
-    "scene.hint": "Кого или что сохранить на фото.",
-    "scene.free": "Оба шага бесплатны. Подтвердите каждый отдельно.",
-    "scene.cost": "Фото {photo} + обложка {cover} = {total}. Каждый шаг отдельно.",
-    "scene.again": "Создать другое фото",
+    "scene.prompt": "Что показать на обложке?",
+    "scene.example": "Турист на вершине, за ним горы. Сквозь облака пробивается золотой свет…",
+    "scene.subject": "Загрузить фото или аватар",
+    "scene.hint": "Сохраним внешность героя. Файл до 8 МБ.",
+    "scene.style": "Загрузить пример обложки",
+    "scene.style_hint": "Возьмём цвета и композицию, но не лицо и текст. До 8 МБ.",
     "scene.use": "На обложку",
     "scene.choose": "Выбрать из моих фото",
-    "scene.need": "Создайте или выберите фото",
-    "scene.reuse": "Фото выбрано. Осталось оформить обложку за {price}.",
-    "scene.render": "Открыть обложку",
+    "scene.selected": "Фото из результатов",
+    "scene.upload": "Загрузить другое",
     "scene.retry": "Попробовать снова",
     "scene.error": "Не удалось создать обложку. Проверьте результаты и попробуйте снова.",
-    "scene.loading": "Готовим фото",
     "scene.preview_loading": "Загружаем фото…",
     "scene.preview_error": "Не удалось показать фото. Обновите предпросмотр перед заказом.",
     "scene.preview_retry": "Обновить предпросмотр",
@@ -112,6 +132,7 @@ const I18N = {
     "jobs.photos": "Фото", "photo.progress": "в обработке",
     "motion.title": "ИИ-видео",
     "motion.soon": "Скоро",
+    "motion.unavailable": "Скоро добавим генерацию видео!",
     "motion.mode": "Источник видео",
     "motion.text": "Из текста",
     "motion.image": "Из фото",
@@ -228,7 +249,7 @@ const I18N = {
     "split.need_both": "Добавьте оба видео", "split.need_top": "Добавьте верхнее видео", "split.need_bottom": "Добавьте нижнее видео",
     "split.top_role": "Сверху · без звука", "split.bottom_role": "Снизу · со звуком",
     "cta.topup": "Пополнить баланс", "cta.missing": "на ролик не хватает {n}", "clips.stashed": "Ещё {n} видео в режиме «На весь экран».", "cta.one_in_flight": "Следующий монтаж — после текущего. Загрузка продолжится.",
-    "file.too_big": "Файл больше {mb} МБ. Выберите видео поменьше", "cover.missing": "на обложку не хватает {n}",
+    "file.too_big": "Файл больше {mb} МБ. Выберите видео поменьше",
     "cta.ready": "готовый ролик придёт в чат", "cta.pick": "сначала выберите видео", "cta.charge": "К списанию: {c}",
     "cta.uploading": "Загрузка {p}%", "cta.checking": "Проверяю видео…", "cta.keep_open": "не закрывайте приложение до 100%",
     "up.progress": "загружено {p}%", "up.done": "загружено ✓", "up.retry": "загрузка прервалась, повторим",
@@ -315,16 +336,17 @@ const I18N = {
     "trial.free_download": "Скачать с водяным знаком",
     "trial.unlocked": "Оригинал доступен",
     "trial.pay_hint": "Первое пополнение откроет все оригиналы без водяного знака.",
-    "cover.title": "Баннеры и обложки", "cover.sub": "Для Reels, YouTube и соцсетей", "cover.reel": "Ролик",
-    "cover.random": "Случайные", "cover.all": "Все стили", "cover.less": "Свернуть", "cover.caption": "Надпись",
-    "cover.format": "Формат", "cover.who": "Источник изображения", "cover.graphic": "Графика", "cover.graphic_hint": "Фон с надписью, без фото.", "cover.need_text": "Введите надпись для баннера", "cover.from_video": "Из ролика", "cover.from_photo": "Своё фото",
-    "cover.video_hint": "Выберем кадр, где хорошо видно лицо.",
-    "cover.photo_hint": "Выберите фото с хорошо видимым лицом.",
-    "cover.photo_pick": "Выбрать фото", "cover.photo_done": "Фото загружено · заменить",
-    "cover.go": "Создать обложку", "cover.charge": "К списанию: {c}", "cover.free": "готовая обложка придёт в чат",
-    "cover.need_reel": "Сначала смонтируйте ролик",
-    "cover.need_photo": "сначала выберите фото",
-    "cover.started": "Обложка в работе. Результат придёт в чат.", "cover.ready": "Обложка готова",
+    "cover.title": "ИИ-обложки", "cover.result": "Обложка", "cover.sub": "По описанию, фото или кадру из ролика",
+    "cover.format": "Формат", "cover.square": "Пост 1:1",
+    "cover.style": "Стиль обложки", "cover.custom": "Свой пример", "cover.presets": "Выбрать стиль",
+    "cover.who": "Источник", "cover.from_text": "По описанию", "cover.from_video": "Из ролика", "cover.from_photo": "По фото",
+    "cover.video_hint": "ИИ получит только один кадр из выбранного ролика, а не всё видео.",
+    "cover.select_reel": "Выберите другой ролик.",
+    "cover.need_reel": "Нет доступных роликов. Начните с фото или описания.",
+    "cover.caption": "Заголовок", "cover.caption_example": "Выше облаков",
+    "cover.hint": "Хотите обложку без текста? Оставьте заголовок пустым.",
+    "cover.offline": "Генерация ИИ-обложек временно недоступна.",
+    "cover.go": "Создать обложку", "cover.started": "Обложка в работе. Результат придёт в чат.", "cover.ready": "Обложка готова",
     "jobs.reels": "Ролики", "jobs.covers": "Обложки",
     "tariffs.balance": "Баланс", "tariffs.history": "История", "tariffs.package": "Пакет", "tariffs.method": "Способ оплаты",
     "pkg.per": "до {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "популярный", "pkg.save": "выгода −{n}%",
@@ -404,40 +426,60 @@ const I18N = {
     "photo.placeholder": "Describe what you want to see…",
     "photo.edit_placeholder": "What should change?",
     "photo.details": "Add details if you like…",
-    "photo.notice": "Processed by OpenAI on submission",
     "photo.pick": "Upload photo",
     "photo.avatar": "Avatar",
+    "photo.replace_person": "Replace",
+    "photo.infographic": "Infographic",
+    "photo.banner": "Banner",
+    "avatar.entry": "Avatars & designs",
+    "avatar.intro": "Make a portrait, replace a person or design an infographic or banner",
     "avatar.title": "Selfie to avatar",
-    "avatar.intro": "Your illustrated portrait in ClipLy’s signature green light.",
-    "avatar.pick": "Choose selfie",
-    "avatar.look": "We’ll keep your features and frame your portrait for a circular crop.",
-    "avatar.subject": "Your selfie",
+    "avatar.look": "We’ll keep your features and make the area outside the shape transparent.",
+    "avatar.full": "A full square portrait with no frame or circular crop.",
+    "avatar.subject": "Selfie or avatar",
     "avatar.hint": "One face, close up, without filters.",
     "avatar.go": "Create avatar",
+    "avatar.shape": "Avatar shape",
+    "avatar.square": "Square",
+    "avatar.rounded": "Rounded",
+    "avatar.circle": "Circle",
+    "avatar.hexagon": "Hexagon",
+    "avatar.use": "Create a design with this avatar",
+    "avatar.template": "Original design",
+    "avatar.template_hint": "An infographic or banner with the person to replace.",
+    "avatar.replace.title": "Replace a person",
+    "avatar.replace.look": "We’ll put you in the original design. Check the text and numbers afterwards.",
+    "avatar.replace.size": "Fit to design",
+    "avatar.replace.prompt": "Who to replace · Optional",
+    "avatar.replace.example": "For example, the woman on the left. By default we’ll replace the main person.",
+    "avatar.replace.go": "Replace person",
+    "avatar.infographic.look": "Turn your key points and portrait into a vertical infographic.",
+    "avatar.infographic.prompt": "Headline and key points",
+    "avatar.infographic.example": "Three steps to your first reel: write a script, record a video, add captions.",
+    "avatar.infographic.go": "Create infographic",
+    "avatar.banner.look": "Create a wide banner with your portrait and headline.",
+    "avatar.banner.prompt": "Banner text and design",
+    "avatar.banner.example": "“Edit in an hour” — live this Friday at 7 pm. Dark background, bold type.",
+    "avatar.banner.go": "Create banner",
     "ref.style": "Style · optional",
     "ref.hint": "Match the colours, lighting and composition, not the face.",
     "ref.bad_file": "Choose a JPG, PNG or WebP up to 8 MB.",
-    "ref.notice": "Up to 8 MB per photo · Processed by OpenAI",
+    "ref.notice": "Up to 8 MB per photo",
     "ref.offline": "Photo generation is temporarily unavailable. Try again later.",
     "ref.free": "Free",
-    "scene.title": "AI photo",
     "scene.generated": "Cover photo",
-    "scene.prompt": "What should the photo show?",
-    "scene.example": "A surfer at sunrise in warm light…",
-    "scene.help": "We’ll leave space for your caption. Add it below.",
-    "scene.subject": "Subject · optional",
-    "scene.hint": "Who or what to keep in the photo.",
-    "scene.free": "Both steps are free. Confirm each separately.",
-    "scene.cost": "Photo {photo} + cover {cover} = {total}. Confirm each step separately.",
-    "scene.again": "Create another photo",
+    "scene.prompt": "Visual direction",
+    "scene.example": "A hiker at sunrise, distant mountains and golden light through the clouds…",
+    "scene.subject": "Upload a photo or avatar",
+    "scene.hint": "We’ll keep the subject recognisable. Up to 8 MB.",
+    "scene.style": "Upload a style reference",
+    "scene.style_hint": "Match the palette and composition, not the face or words. Up to 8 MB.",
     "scene.use": "Use for a cover",
     "scene.choose": "Choose from my photos",
-    "scene.need": "Create or choose a photo first",
-    "scene.reuse": "Photo selected. Only the cover costs {price}.",
-    "scene.render": "Open cover",
+    "scene.selected": "Photo from results",
+    "scene.upload": "Upload instead",
     "scene.retry": "Try again",
     "scene.error": "Couldn’t create the cover. Check your results and try again.",
-    "scene.loading": "Creating photo",
     "scene.preview_loading": "Loading photo…",
     "scene.preview_error": "Couldn’t load the photo. Refresh the preview before ordering.",
     "scene.preview_retry": "Refresh preview",
@@ -480,6 +522,7 @@ const I18N = {
     "jobs.photos": "Photos", "photo.progress": "processing",
     "motion.title": "AI video",
     "motion.soon": "Coming soon",
+    "motion.unavailable": "Video generation is coming soon!",
     "motion.mode": "Video source",
     "motion.text": "From text",
     "motion.image": "From photo",
@@ -596,7 +639,7 @@ const I18N = {
     "split.need_both": "Add both videos", "split.need_top": "Add the top video", "split.need_bottom": "Add the bottom video",
     "split.top_role": "Top · muted", "split.bottom_role": "Bottom · with sound",
     "cta.topup": "Top up balance", "cta.missing": "{n} short of a reel", "clips.stashed": "{n} more videos are saved in Full screen mode.", "cta.one_in_flight": "Start another edit when this one is done. Uploading will continue.",
-    "file.too_big": "The file is over {mb} MB. Pick a smaller video", "cover.missing": "{n} short of a cover",
+    "file.too_big": "The file is over {mb} MB. Pick a smaller video",
     "cta.ready": "the finished reel arrives in the chat", "cta.pick": "pick a video first", "cta.charge": "Cost: {c}",
     "cta.uploading": "Uploading {p}%", "cta.checking": "Checking the video…", "cta.keep_open": "don't close the app until 100%",
     "up.progress": "uploaded {p}%", "up.done": "uploaded ✓", "up.retry": "upload interrupted; we'll retry",
@@ -683,16 +726,17 @@ const I18N = {
     "trial.free_download": "Download with watermark",
     "trial.unlocked": "Original unlocked",
     "trial.pay_hint": "Your first top-up unlocks all originals without watermarks.",
-    "cover.title": "Banners & covers", "cover.sub": "For Reels, YouTube and social media", "cover.reel": "Reel",
-    "cover.random": "Shuffle", "cover.all": "All styles", "cover.less": "Show fewer", "cover.caption": "Caption",
-    "cover.format": "Format", "cover.who": "Image source", "cover.graphic": "Graphic", "cover.graphic_hint": "A graphic background with text, no photo.", "cover.need_text": "Enter a banner caption", "cover.from_video": "From the reel", "cover.from_photo": "My photo",
-    "cover.video_hint": "We'll pick a frame that clearly shows your face.",
-    "cover.photo_hint": "Choose a photo that clearly shows your face.",
-    "cover.photo_pick": "Choose a photo", "cover.photo_done": "Photo uploaded · replace",
-    "cover.go": "Create cover", "cover.charge": "Cost: {c}", "cover.free": "the finished cover arrives in the chat",
-    "cover.need_reel": "Edit a reel first",
-    "cover.need_photo": "choose a photo first",
-    "cover.started": "Cover queued. It will arrive in chat.", "cover.ready": "Your cover is ready",
+    "cover.title": "AI covers", "cover.result": "Cover", "cover.sub": "From a brief, a photo or a reel frame",
+    "cover.format": "Format", "cover.square": "Post 1:1",
+    "cover.style": "Visual style", "cover.custom": "Use a reference", "cover.presets": "Choose a style",
+    "cover.who": "Source", "cover.from_text": "From text", "cover.from_video": "From reel", "cover.from_photo": "From photo",
+    "cover.video_hint": "AI will use one frame from the selected reel, not the whole video.",
+    "cover.select_reel": "Choose another reel.",
+    "cover.need_reel": "No available reels. Start with a photo or a description.",
+    "cover.caption": "Headline", "cover.caption_example": "Above the clouds",
+    "cover.hint": "Leave the headline blank for a cover without text.",
+    "cover.offline": "AI covers are temporarily unavailable.",
+    "cover.go": "Create cover", "cover.started": "Cover queued. It will arrive in chat.", "cover.ready": "Your cover is ready",
     "jobs.reels": "Reels", "jobs.covers": "Covers",
     "tariffs.balance": "Balance", "tariffs.history": "History", "tariffs.package": "Package", "tariffs.method": "Payment method",
     "pkg.per": "up to {n} {w}", "pkg.rub": "≈ {n} ₽", "pkg.popular": "popular", "pkg.save": "save {n}%",
@@ -3138,11 +3182,16 @@ async function uploadAndStart() {
 
 // ------------------------------------------------------------------ Задачи
 
+const avatarTitles = {
+  avatar: "photo.avatar", replace: "avatar.replace.title",
+  infographic: "photo.infographic", banner: "photo.banner",
+};
+
 function jobTitle(j) {
   if (j?.photo?.mode === "cover") return tr("scene.generated");
-  if (j?.photo?.mode === "avatar") return tr("photo.avatar");
+  if (avatarTitles[j?.photo?.mode]) return tr(avatarTitles[j.photo.mode]);
   if (j && isPhoto(j)) return tr(j.photo?.mode === "edit" ? "photo.edited" : "photo.created");
-  if (j && j.kind === "cover") return tr("cover.title");
+  if (j && j.kind === "cover") return j.cover?.text || tr("cover.result");
   const title = tr("jobs.reel");
   // Версия из редактора сцен называет себя: «Монтаж · версия 3».
   return j && j.version > 1 ? tr("jobs.version", { t: title, n: j.version }) : title;
@@ -3418,6 +3467,10 @@ function openPlayer(j) {
     ]) : null,
     j.watermarked ? el("div", { class: "trial-inline", text: tr("trial.pay_hint") }) : null,
     el("div", { class: "player__actions" }, [
+      j.photo?.mode === "avatar" ? el("button", { class: "btn-soft", type: "button", text: tr("avatar.use"),
+        onclick: (ev) => studio.editResult(j, ev.currentTarget, true) }) : null,
+      !isImage(j) ? el("button", { class: "btn-soft", type: "button", text: tr("cover.go"),
+        onclick: () => useCoverReel(j) }) : null,
       isPhoto(j) ? el("button", { class: "btn-soft", type: "button", text: tr("scene.use"),
         onclick: () => useCoverPhoto(j.id) }) : null,
       isPhoto(j) ? el("button", { class: "btn-soft", type: "button", text: tr("photo.edit_again"),
@@ -3537,8 +3590,8 @@ function jobRow(j, thumb) {
     }, [el("i")]));
   } else if (j.status === "failed") {
     if (j.error) more.push(el("div", { class: "muted", text: j.error }));
-    if (j.photo?.mode === "avatar") more.push(el("button", {
-      type: "button", class: "btn-soft", text: tr("scene.retry"), onclick: studio.openAvatar,
+    if (avatarTitles[j.photo?.mode]) more.push(el("button", {
+      type: "button", class: "btn-soft", text: tr("scene.retry"), onclick: () => studio.openAvatar(j.photo),
     }));
     if (pays() && (!isPhoto(j) || state.boot.photo?.cost)) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
   } else if (j.purged) {
@@ -3635,9 +3688,7 @@ async function loadJobs() {
     if (changed) {
       if (state.screen === "videos") renderJobs();
       if (state.screen === "photo") studio.renderRecent();
-      // AI progress updates through renderBalance → renderCoverCta. Keep the
-      // editor, focused controls and signed image in place across polls.
-      if (state.screen === "cover" && cover.who !== "ai") renderCover();
+      if (state.screen === "cover" && cover.who === "video") renderCoverReels();
     } else {
       updateJobClocks();
     }
@@ -5247,44 +5298,33 @@ function initEditor() {
 
 // ------------------------------------------------------------------ «Обложка»
 
-// Заказ обложки: ролик, стиль, надпись и кто на обложке. Рисует её сервер
-// (`pipeline/cover.py`), сюда приходит только готовая картинка в «Результаты».
-const cover = { jobId: null, style: null, text: "", typed: false, who: "graphic", format: "portrait", photoKey: null, all: false, order: null, busy: false };
-
-// The selected photo and both paid orders have separate lifetimes. In
-// particular a failed regeneration must not discard a usable prior photo.
-const scene = { refs: null, busy: false, preview: null, photoId: null, generationId: null, renderId: null };
-const sceneJob = id => state.jobs.find(j => j.id === id);
-const sceneActive = id => !!id && state.jobs.some(j => j.id === id && isActive(j));
+// One cover order: the model composes both the art and the headline.
+const cover = {
+  format: "portrait", style: "cinema", custom: false, who: "prompt",
+  jobId: null, typed: false, busy: false,
+};
+const scene = { refs: null, preview: null, photoId: null };
 
 function selectedPhoto() {
-  const job = sceneJob(scene.photoId);
-  return job && isPhoto(job) && playable(job) ? job : null;
+  return state.jobs.find(j => j.id === scene.photoId && isPhoto(j) && playable(j));
 }
 
 function useCoverPhoto(id) {
-  const job = sceneJob(id);
-  if (!job || !isPhoto(job) || !playable(job)) { toast(tr("photo.expired")); return; }
-  if (scene.busy || cover.busy || sceneActive(scene.generationId) || sceneActive(scene.renderId)) {
-    closeSheet();
-    go("cover");
-    return;
-  }
+  if (cover.busy) return;
+  if (!cover.typed) $("#cover-text").value = "";
   scene.photoId = id;
-  scene.generationId = scene.renderId = null;
-  $("#scene-form").hidden = true;
-  $("#scene-status").textContent = $("#scene-render-status").textContent = "";
-  cover.who = "ai";
+  if (!selectedPhoto()) { scene.photoId = null; toast(tr("photo.expired")); return; }
+  cover.who = "photo";
+  $("#scene-status").textContent = "";
   go("cover");
 }
 
-function sceneProgress(id, target) {
-  if (!id) return;
-  const job = sceneJob(id);
-  const active = job && isActive(job);
-  const message = active ? jobSub(job) : job && playable(job) ? "" : job?.error || tr("photo.expired");
-  if (target.textContent !== message) target.textContent = message;
-  target.classList.toggle("lab-warning", !active && !!message);
+function useCoverReel(job) {
+  if (cover.busy) return;
+  cover.who = "video";
+  coverPickReel(job);
+  $("#scene-status").textContent = "";
+  go("cover");
 }
 
 function scenePreviewReady() {
@@ -5327,309 +5367,176 @@ async function retryScenePreview() {
   if (attempt?.status !== "failed") return;
   attempt.status = "loading";
   renderCoverCta();
-  await loadJobs(); // Refresh signed URLs only, never resubmit either paid job.
+  await loadJobs(); // Refresh signed URLs only, never resubmit a paid job.
   if (scene.preview !== attempt) return;
   scene.preview = null;
   renderCoverCta();
 }
 
-function renderScene() {
-  const generated = sceneJob(scene.generationId);
-  const pending = sceneActive(scene.generationId);
-  const renderPending = sceneActive(scene.renderId);
-  const offline = !state.boot.photo?.enabled;
-  const price = state.boot.photo?.cost || 0;
-  const short = state.boot.user.balance < price;
-  const cost = coverCost();
-  const status = $("#scene-status");
-  const form = $("#scene-form");
-  sceneProgress(scene.generationId, status);
-  sceneProgress(scene.renderId, $("#scene-render-status"));
-  if (generated && playable(generated)) {
-    scene.renderId = null;
-    $("#scene-render-status").textContent = "";
-    scene.photoId = generated.id;
-    scene.generationId = null;
-    if (!form.contains(document.activeElement)) form.hidden = true;
-  }
-  const selected = selectedPhoto();
-  if (scene.photoId && !selected) {
-    scene.photoId = null;
-    status.textContent = tr("photo.expired");
-    status.classList.add("lab-warning");
-    form.hidden = false;
-  }
-  renderScenePreview(selected);
-  $("#scene-reuse").textContent = cost ? tr("scene.reuse", { price: tokensText(cost) }) : tr("ref.free");
-  $("#scene-again").hidden = !form.hidden || offline;
-  $("#scene-choose").disabled = scene.busy || cover.busy || pending || renderPending;
-  $("#scene").classList.toggle("is-offline", offline);
-  $("#scene-cost").textContent = offline ? tr("ref.offline") : !price && !cost ? tr("scene.free") : tr("scene.cost", {
-    photo: price, cover: cost, total: tokensText(price + cost),
-  });
-  $("#scene-go").disabled = offline || scene.busy || cover.busy || pending || renderPending ||
-    !scene.refs.ready() || !$("#scene-prompt").value.trim();
-  $("#scene-go").textContent = offline ? tr("photo.go") : pending ? tr("scene.loading") : studio.orderLabel(
-    short ? "cta.topup" : generated ? "scene.retry" : selected ? "scene.again" : "photo.go", scene.busy);
-  const result = sceneJob(scene.renderId);
-  $("#scene-result").hidden = !result || !playable(result);
-  $("#scene-render").hidden = !scene.renderId && !$("#scene-render-status").textContent;
-}
-
-function trackSceneJob(job) {
-  state.jobs = [job, ...state.jobs.filter(j => j.id !== job.id)];
-  state.jobsLoaded = true;
-  haptic("success");
-  loadJobs();
-}
-
-function sceneFailure(error, target) {
-  haptic("error");
-  target.textContent = error.data?.error || tr(target.id === "scene-status" ? "photo.failed" : "scene.error");
-  target.classList.add("lab-warning");
-  if (error.status === 402 && state.screen === "cover") {
-    go("tariffs");
-    refreshBoot().catch(() => {});
-  }
-}
-
-async function createScene() {
-  if ($("#scene-go").disabled || scene.busy) return;
-  if (state.boot.user.balance < state.boot.photo.cost) { go("tariffs"); return; }
-  const body = { mode: "cover", format: cover.format, prompt: $("#scene-prompt").value.trim() };
-  scene.busy = true;
-  scene.generationId = null;
-  $("#scene-status").textContent = "";
-  $("#scene-inputs").inert = true;
-  renderCoverCta();
-  try {
-    await scene.refs.upload(body);
-    const { job } = await api("/api/photos", { method: "POST", body });
-    scene.generationId = job.id;
-    trackSceneJob(job);
-  } catch (e) {
-    sceneFailure(e, $("#scene-status"));
-  } finally {
-    scene.busy = false;
-    $("#scene-inputs").inert = false;
-    renderCoverCta();
-  }
-}
-
 function coverReels() {
-  return state.jobs.filter((j) => !isImage(j) && j.status === "done");
-}
-function coverStyles() {
-  const styles = (state.boot.cover && state.boot.cover.styles) || [];
-  if (!cover.order) return styles;
-  return cover.order.map((key) => styles.find((s) => s.key === key)).filter(Boolean);
-}
-function coverLimit() {
-  return (state.boot.cover && state.boot.cover.max_text) || 80;
+  return state.jobs.filter(j => !isImage(j) && playable(j));
 }
 
 function coverPickReel(job) {
-  cover.jobId = job.id;
-  // Надпись по умолчанию — заголовок ролика; набранную человеком не трогаем.
-  if (!cover.typed && cover.who === "video") cover.text = (job.title || "").slice(0, coverLimit());
+  cover.jobId = job?.id || null;
+  if (!cover.typed) $("#cover-text").value = (job?.title || "").slice(0, state.boot.cover.max_text);
 }
 
-function renderCover() {
+function renderCoverReels() {
   const reels = coverReels();
+  if (!cover.jobId && reels.length) coverPickReel(reels[0]);
   const box = $("#cover-reels");
-  $("#cover-reel-card").hidden = cover.who !== "video";
-  $("#cover-format").replaceChildren(...[["portrait", "9:16"], ["square", "1:1"], ["landscape", "16:9"]].map(([value, label]) =>
-    el("button", { type: "button", role: "radio", "data-value": value, class: value === cover.format ? "is-active" : "",
-      "aria-checked": value === cover.format ? "true" : "false", text: label,
-      onclick: () => { cover.format = value; haptic(); renderCover(); } })));
-  if (!state.jobsLoaded) {
-    box.replaceChildren(el("div", { class: "skeleton skeleton--flat" }));
-  } else if (!reels.length) {
-    cover.jobId = null;
-    box.replaceChildren(el("div", { class: "empty-line" }, el("b", { text: tr("cover.need_reel") })));
-  } else {
-    if (!reels.some((r) => r.id === cover.jobId)) coverPickReel(reels[0]);
-    box.replaceChildren(...reels.map((r) =>
-      el("button", {
-        class: `cover-reel${r.id === cover.jobId ? " is-active" : ""}`, type: "button", role: "radio",
-        "aria-checked": r.id === cover.jobId ? "true" : "false", "aria-label": `${jobTitle(r)} · ${jobSub(r)}`,
-        onclick: () => { if (cover.jobId !== r.id) { coverPickReel(r); haptic(); renderCover(); } },
-      }, [jobThumb(r)])));
-  }
-
-  const styles = coverStyles();
-  if (!styles.some((s) => s.key === cover.style)) cover.style = styles.length ? styles[0].key : null;
-  const shown = cover.all ? styles : styles.slice(0, 6);
-  // Выбранный стиль виден всегда: в свёрнутой сетке он занимает последнее место.
-  const chosen = styles.find((s) => s.key === cover.style);
-  if (chosen && !shown.includes(chosen)) shown[shown.length - 1] = chosen;
-  $("#cover-grid").replaceChildren(...shown.map((s) =>
-    el("button", {
-      class: `cover-style${s.key === cover.style ? " is-active" : ""}`, type: "button", role: "radio",
-      "aria-checked": s.key === cover.style ? "true" : "false", "aria-label": s.title, title: s.title,
-      onclick: () => { cover.style = s.key; haptic(); renderCover(); },
-    }, [el("img", { src: s.preview, alt: "", loading: "lazy" }), el("i", { class: "cover-style__check" }, [icon("check", 14)])])));
-  const more = $("#cover-all");
-  more.hidden = styles.length <= 6;
-  more.replaceChildren(tr(cover.all ? "cover.less" : "cover.all"), icon(cover.all ? "down" : "chevron", 16));
-
-  const input = $("#cover-text");
-  input.maxLength = coverLimit();
-  if (input.value !== cover.text) input.value = cover.text;
-  $("#cover-count").textContent = `${cover.text.length} / ${coverLimit()}`;
-  $("#cover-clear").hidden = !cover.text;
-
-  $("#cover-who").replaceChildren(...[["video", "cover.from_video"], ["photo", "cover.from_photo"], ["graphic", "cover.graphic"], ["ai", "scene.title"]].map(([value, key]) =>
-    el("button", {
-      type: "button", role: "radio", "data-value": value, class: value === cover.who ? "is-active" : "",
-      "aria-checked": value === cover.who ? "true" : "false", text: tr(key),
-      onclick: () => { if (cover.who !== value) { cover.who = value; if (value === "video" && !cover.typed) { const reel = coverReels().find((r) => r.id === cover.jobId); if (reel) coverPickReel(reel); } haptic(); renderCover(); } },
-    })));
-  $("#cover-who-hint").hidden = cover.who === "ai";
-  $("#scene").hidden = cover.who !== "ai";
-  if (cover.who === "ai") scene.refs.relabel();
-  $("#cover-who-hint").textContent = tr(cover.who === "video" ? "cover.video_hint" : cover.who === "photo" ? "cover.photo_hint" : "cover.graphic_hint");
-  const photo = $("#cover-photo");
-  photo.hidden = cover.who !== "photo";
-  if (!photo.disabled) photo.textContent = tr(cover.photoKey ? "cover.photo_done" : "cover.photo_pick");
+  box.replaceChildren(...reels.map(job => el("button", {
+    type: "button", class: "cover-reel", "data-value": job.id,
+    "aria-label": job.title || jobSub(job),
+    onclick: () => {
+      haptic();
+      coverPickReel(job);
+      markChoice(box, job.id);
+      $("#cover-video-hint").textContent = tr("cover.video_hint");
+      renderCoverCta();
+    },
+  }, jobThumb(job))));
+  markChoice(box, cover.jobId);
+  $("#cover-video-hint").textContent = tr(!reels.length ? "cover.need_reel"
+    : reels.some(j => j.id === cover.jobId) ? "cover.video_hint" : "cover.select_reel");
   renderCoverCta();
 }
 
-function coverCost() {
-  return (state.boot.cover && state.boot.cover.cost) || 0;
+function renderCoverSource() {
+  const fromPhoto = cover.who === "photo";
+  const fromVideo = cover.who === "video";
+  markChoice($("#cover-who"), cover.who);
+  $("#cover-photo-card").hidden = !fromPhoto;
+  $("#cover-reel-card").hidden = !fromVideo;
+  $("#scene-inputs").hidden = !!scene.photoId;
+  $("#scene-upload").hidden = !scene.photoId;
+  $("#cover-custom").textContent = tr(cover.custom ? "cover.presets" : "cover.custom");
+  $("#cover-custom").setAttribute("aria-expanded", String(cover.custom));
+  $("#cover-grid").hidden = cover.custom;
+  $("#scene-style-slot").hidden = !cover.custom;
+  const roles = [];
+  if (fromPhoto && !scene.photoId) roles.push("subject");
+  if (cover.custom) roles.push("style");
+  scene.refs.show(roles);
+  if (fromVideo) renderCoverReels();
+  else renderCoverCta();
+}
+
+function renderCover() {
+  const config = state.boot.cover;
+  $("#cover-text").maxLength = config.max_text;
+  markChoice($("#cover-format"), cover.format);
+  $("#cover-grid").replaceChildren(...config.styles.map(style => el("button", {
+    type: "button", class: "cover-style", "data-value": style.key,
+    onclick: () => { haptic(); cover.style = style.key; markChoice($("#cover-grid"), style.key); },
+  }, [
+    el("img", { src: style.preview, alt: "", width: 135, height: 240 }),
+    el("span", { text: style.title }), icon("check", 15),
+  ])));
+  markChoice($("#cover-grid"), cover.style);
+  scene.refs.relabel();
+  renderCoverSource();
 }
 
 function renderCoverCta() {
-  const u = state.boot.user;
-  const btn = $("#cover-go");
-  const cost = coverCost();
-  const short = cost > 0 && u.balance < cost;
-  if (cover.who === "ai") {
-    renderScene();
-    const ready = scenePreviewReady();
-    const busy = cover.busy || scene.busy || sceneActive(scene.generationId) || sceneActive(scene.renderId);
-    btn.disabled = busy || !ready;
-    btn.classList.toggle("is-idle", !ready);
-    $("#cover-go-title").textContent = tr(ready && short ? "cta.topup" : "cover.go");
-    $("#cover-go-sub").textContent = !ready ? $("#scene-preview-status").textContent || tr("scene.need")
-      : cost ? tr("cover.charge", { c: tokensText(cost) }) : tr("ref.free");
-    return;
-  }
-  $("#scene-render").hidden = true;
-  const ready = cover.who === "video" ? !!cover.jobId : cover.who === "photo" ? !!cover.photoKey : !!cover.text.trim();
-  btn.disabled = cover.busy;
-  btn.classList.toggle("is-idle", !ready && !short);
-  $("#cover-go-title").textContent = tr(short ? "cta.topup" : "cover.go");
-  $("#cover-go-sub").textContent = short
-    ? tr("cover.missing", { n: tokensText(cost - u.balance) })
-    : (cover.who === "video" && !cover.jobId ? tr("cover.need_reel")
-      : (!ready ? tr(cover.who === "graphic" ? "cover.need_text" : "cover.need_photo")
-        : (cost ? tr("cover.charge", { c: tokensText(cost) }) : tr("cover.free"))));
+  const config = state.boot.cover;
+  const headline = $("#cover-text");
+  $("#cover-count").textContent = headline.value.length + " / " + config.max_text;
+  const saved = cover.who === "photo" && scene.photoId;
+  const photo = saved && selectedPhoto();
+  renderScenePreview(photo || null);
+  const ready = cover.who === "video" ? coverReels().some(j => j.id === cover.jobId)
+    : cover.who === "photo" ? !saved || scenePreviewReady()
+    : !!(headline.value.trim() || $("#scene-prompt").value.trim());
+  $("#cover-hint").textContent = tr(!config.enabled ? "cover.offline"
+    : saved && !photo ? "photo.expired" : "cover.hint");
+  const button = $("#cover-go");
+  button.disabled = !config.enabled || cover.busy || !ready || !scene.refs.ready();
+  const action = config.cost > state.boot.user.balance ? "cta.topup" : "cover.go";
+  button.textContent = cover.busy ? tr("photo.busy") : tr(action) + " · " +
+    (config.cost ? tokensText(config.cost) : tr("ref.free"));
 }
 
 async function coverSubmit() {
   if (cover.busy || $("#cover-go").disabled) return;
-  const ai = cover.who === "ai";
-  if (ai && !scenePreviewReady()) return;
-  const cost = coverCost();
-  if (cost > 0 && state.boot.user.balance < cost) { go("tariffs"); return; }
-  if (cover.who === "video" && !cover.jobId) { haptic("warning"); go("studio"); return; }
-  if (cover.who === "graphic" && !cover.text.trim()) { haptic("warning"); $("#cover-text").focus(); return; }
-  if (cover.who === "photo" && !cover.photoKey) { haptic("warning"); $("#cover-photo-input").click(); return; }
-  cover.busy = true;
-  if (ai) {
-    scene.renderId = null;
-    $("#scene-render-status").textContent = "";
+  if (state.boot.cover.cost > state.boot.user.balance) { go("tariffs"); return; }
+  const body = {
+    source: "generate", format: cover.format, style: cover.custom ? "custom" : cover.style,
+    text: $("#cover-text").value.trim(), prompt: $("#scene-prompt").value.trim(),
+  };
+  if (cover.who === "video") body.job_id = cover.jobId;
+  if (cover.who === "photo" && scene.photoId) {
+    if (!scenePreviewReady()) return;
+    body.photo_job_id = scene.photoId;
   }
+  cover.busy = true;
+  $("#cover-editor").inert = true;
+  $("#scene-status").textContent = "";
   renderCoverCta();
   try {
-    const res = await api("/api/covers", {
-      method: "POST",
-      body: ai ? { source: "ai", photo_job_id: scene.photoId, format: cover.format, style: cover.style, text: cover.text }
-        : { job_id: cover.who === "video" ? cover.jobId : null, source: cover.who, format: cover.format, style: cover.style, text: cover.text, photo_key: cover.who === "photo" ? cover.photoKey : null },
-    });
-    if (ai) {
-      scene.renderId = res.job.id;
-      trackSceneJob(res.job);
-      return;
-    }
-    haptic("success");
-    await refreshBoot();
-    state.jobs = [res.job, ...state.jobs.filter((j) => j.id !== res.job.id)];
+    await scene.refs.upload(body);
+    const { job } = await api("/api/covers", { method: "POST", body });
+    state.jobs = [job, ...state.jobs.filter(j => j.id !== job.id)];
     state.jobsLoaded = true;
-    state.jobsFilter = "covers";
+    haptic("success");
     toast(tr("cover.started"));
-    go("videos", { replace: true });
+    if (state.screen === "cover") {
+      state.jobsFilter = "covers";
+      go("videos");
+    } else loadJobs();
   } catch (e) {
-    if (ai) { sceneFailure(e, $("#scene-render-status")); return; }
     haptic("error");
-    if (e.status === 402) { await refreshBoot(); go("tariffs"); }
-    popup(tr("err.title"), e.message);
+    const message = e.data?.error || tr("scene.error");
+    $("#scene-status").textContent = message;
+    if (state.screen !== "cover") toast(message);
+    else if (e.status === 402) { go("tariffs"); refreshBoot().catch(() => {}); }
   } finally {
     cover.busy = false;
+    $("#cover-editor").inert = false;
     renderCoverCta();
   }
 }
 
 function initCover() {
   scene.refs = studio.initReferences("scene", renderCoverCta);
-  $("#scene-prompt").addEventListener("input", renderCoverCta);
-  $("#scene-go").addEventListener("click", createScene);
-  $("#scene-preview-retry").addEventListener("click", retryScenePreview);
-  $("#scene-selected").addEventListener("click", () => { if (scenePreviewReady()) openPlayer(selectedPhoto()); });
-  $("#scene-result").addEventListener("click", () => {
-    const result = sceneJob(scene.renderId);
-    if (result && playable(result)) openPlayer(result);
-  });
-  $("#scene-again").addEventListener("click", () => {
-    $("#scene-form").hidden = false;
-    renderCoverCta();
-    $("#scene-prompt").focus();
-  });
-  $("#scene-choose").addEventListener("click", () => {
-    state.jobsFilter = "photos";
-    go("videos");
-  });
-  const input = $("#cover-text");
-  input.addEventListener("input", () => {
-    cover.text = input.value.slice(0, coverLimit());
-    cover.typed = true;
-    $("#cover-count").textContent = `${cover.text.length} / ${coverLimit()}`;
-    $("#cover-clear").hidden = !cover.text;
-    renderCoverCta();
-  });
-  input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") input.blur(); });
-  $("#cover-clear").addEventListener("click", () => { cover.text = ""; cover.typed = true; haptic(); renderCover(); input.focus(); });
-  $("#cover-shuffle").addEventListener("click", () => {
-    const keys = ((state.boot.cover && state.boot.cover.styles) || []).map((s) => s.key);
-    for (let i = keys.length - 1; i > 0; i -= 1) {
-      const k = Math.floor(Math.random() * (i + 1));
-      [keys[i], keys[k]] = [keys[k], keys[i]];
-    }
-    cover.order = keys;
+  $("#cover-who").addEventListener("click", event => {
+    const next = event.target.closest("button")?.dataset.value;
+    if (!next || next === cover.who) return;
+    if (!cover.typed) $("#cover-text").value = "";
+    if (next === "video") coverPickReel(coverReels().find(j => j.id === cover.jobId));
+    cover.who = next;
     haptic();
-    renderCover();
+    $("#scene-status").textContent = "";
+    renderCoverSource();
   });
-  $("#cover-all").addEventListener("click", () => { cover.all = !cover.all; haptic(); renderCover(); });
-  const photo = $("#cover-photo");
-  const file = $("#cover-photo-input");
-  photo.addEventListener("click", () => { if (!photo.disabled) file.click(); });
-  file.addEventListener("change", async () => {
-    const picked = file.files && file.files[0];
-    file.value = "";
-    if (!picked) return;
-    photo.disabled = true;
-    photo.textContent = tr("ed.uploading");
-    try {
-      cover.photoKey = (await uploadPicture(picked)).key;
-      haptic("success");
-    } catch (e) {
-      popup(tr("err.title"), e.message);
-    } finally {
-      photo.disabled = false;
-      renderCover();
-    }
+  $("#cover-format").addEventListener("click", event => {
+    const next = event.target.closest("button")?.dataset.value;
+    if (!next) return;
+    haptic();
+    cover.format = next;
+    markChoice($("#cover-format"), next);
   });
+  $("#cover-custom").addEventListener("click", () => {
+    cover.custom = !cover.custom;
+    haptic();
+    renderCoverSource();
+  });
+  $("#cover-editor").addEventListener("input", event => {
+    if (event.target.id === "cover-text") cover.typed = true;
+    $("#scene-status").textContent = "";
+    renderCoverCta();
+  });
+  $("#scene-preview-retry").addEventListener("click", retryScenePreview);
+  $("#scene-open").addEventListener("click", () => { if (scenePreviewReady()) openPlayer(selectedPhoto()); });
+  $("#scene-choose").addEventListener("click", () => { state.jobsFilter = "photos"; go("videos"); });
+  function clearSaved() {
+    scene.photoId = null;
+    $("#scene-status").textContent = "";
+    renderCoverSource();
+  }
+  $("#scene-remove").addEventListener("click", clearSaved);
+  $("#scene-upload").addEventListener("click", () => { clearSaved(); $("#scene-subject-input").click(); });
   $("#cover-go").addEventListener("click", coverSubmit);
 }
 
@@ -6034,7 +5941,7 @@ function rerenderAll() {
 
 // ------------------------------------------------------------------ навигация
 
-const TITLES = { photo: "photo.title", "video-gen": "motion.title", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "jobs.covers", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
+const TITLES = { photo: "photo.title", "video-gen": "motion.title", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "cover.title", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
 
 const isRoot = () => ROOT_SCREENS.includes(state.screen);
 
@@ -6100,6 +6007,12 @@ function renderScreen(screen) {
 function go(screen, { push = true, replace = false } = {}) {
   guide.interrupt();
   screen = SCREEN_ALIASES[screen] || screen;
+  if (screen === "video-gen") {
+    // Старые сообщения бота всё ещё ведут прямо на экран генерации.
+    if (!state.screen) go("studio", { push: false });
+    popup(tr("motion.title"), tr("motion.unavailable"));
+    return;
+  }
   if (!SCREENS.includes(screen)) screen = "studio";
   if (screen === "invite" && !state.boot.referral) { shareInvite(); return; }
   // Редактор открывают на конкретном ролике; без него показывать нечего.

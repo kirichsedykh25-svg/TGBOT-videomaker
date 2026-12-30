@@ -432,72 +432,67 @@ async def test_an_uploaded_picture_becomes_a_jpeg_under_the_users_key(stand, mon
 # ------------------------------------------------------------------ обложки
 
 
-async def test_ordering_a_cover_creates_a_charged_cover_job(stand):
-    client, log = stand
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "neon", "text": "  Топ 3   ошибки "},
-                          headers=auth())
+@pytest.fixture
+def cover_service(stand):
+    from src.webapp.server import CFG_KEY
+
+    client, _ = stand
+    client.app[CFG_KEY].openai_api_key = "test-only"
+    return stand
+
+
+async def test_ordering_a_cover_creates_a_charged_cover_job(cover_service):
+    client, log = cover_service
+    body = {"source": "generate", "job_id": JOB_ID, "style": "neon", "text": "  Топ 3 ошибки "}
+    r = await client.post("/api/covers", json=body, headers=auth())
     assert r.status == 200, await r.text()
-    made = log.created[0]
+    made, = log.created
     assert made["kind"] == "cover" and str(made["root_id"]) == JOB_ID
-    assert made["charge"] is True and made["cost"] == 5
-    assert made["options"] == {"cover": {"style": "neon", "text": "Топ 3 ошибки", "photo_key": None}}
+    assert made["charge"] is True and made["cost"] == 5 and made["single_active"]
+    assert made["options"] == {"cover": {**body, "text": "Топ 3 ошибки", "prompt": "", "format": "portrait"}}
     assert [name for name, _ in log.queued] == ["process_job"] and log.said == ["Рисую обложку…"]
 
 
-async def test_a_cover_of_a_version_takes_the_frame_from_the_original_source(stand):
-    """У версии из редактора своих файлов нет: кадр берётся из исходной задачи."""
-    client, log = stand
+async def test_a_cover_of_a_version_takes_the_frame_from_the_original_source(cover_service):
+    client, log = cover_service
     log.jobs[JOB_ID] = done_job(root_id=uuid.UUID(ROOT_ID), version=2)
     log.jobs[ROOT_ID] = done_job(id=uuid.UUID(ROOT_ID))
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "plate", "text": ""}, headers=auth())
+    body = {"source": "generate", "job_id": JOB_ID, "text": ""}
+    r = await client.post("/api/covers", json=body, headers=auth())
     assert r.status == 200 and str(log.created[0]["root_id"]) == ROOT_ID
 
 
-async def test_an_unknown_style_falls_back_and_a_long_caption_is_cut(stand):
-    from src.pipeline.cover import MAX_TEXT, style_keys
-
-    client, log = stand
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "нет", "text": "я" * 300}, headers=auth())
-    assert r.status == 200
-    spec = log.created[0]["options"]["cover"]
-    assert spec["style"] == style_keys()[0] and len(spec["text"]) == MAX_TEXT
+@pytest.mark.parametrize("extra", [{"style": "unknown"}, {"text": "я" * 81}, {"source": "graphic"}])
+async def test_bad_cover_is_rejected_instead_of_charging_for_a_fallback(cover_service, extra):
+    client, log = cover_service
+    body = {"source": "generate", "job_id": JOB_ID, **extra}
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert r.status == 400 and not log.created and not log.queued
 
 
-async def test_a_cover_needs_the_source_or_an_own_photo(stand):
-    client, log = stand
-    log.jobs[JOB_ID] = done_job(files_purged_at=datetime(2026, 12, 1, tzinfo=timezone.utc))
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "plate", "text": "а"}, headers=auth())
-    assert r.status == 410 and log.created == []
-    # Со своим фото исходник не нужен; чужое фото не подставить.
-    own = "edit-media/2026/11/27/42/" + "b" * 32 + ".jpg"
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "plate", "text": "а", "photo_key": own},
-                          headers=auth())
-    assert r.status == 200 and log.created[0]["options"]["cover"]["photo_key"] == own
-    foreign = own.replace("/42/", "/77/")
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "plate", "text": "а", "photo_key": foreign},
-                          headers=auth())
-    assert r.status == 400 and len(log.created) == 1
-
-
-async def test_a_cover_is_not_made_for_somebody_elses_or_unfinished_reel(stand):
-    client, log = stand
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "plate"}, headers=auth(user_id=77))
+async def test_a_cover_is_not_made_for_somebody_elses_or_unavailable_reel(cover_service):
+    client, log = cover_service
+    body = {"source": "generate", "job_id": JOB_ID}
+    r = await client.post("/api/covers", json=body, headers=auth(user_id=77))
     assert r.status == 404
     log.jobs[JOB_ID] = done_job(status=JobStatus.RUNNING)
-    r = await client.post("/api/covers", json={"job_id": JOB_ID, "style": "plate"}, headers=auth())
-    assert r.status == 404 and log.created == []
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert r.status == 404
+    log.jobs[JOB_ID] = done_job(files_purged_at=log.jobs[JOB_ID].created_at)
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert r.status == 410 and not log.created
 
 
-async def test_bootstrap_lists_the_cover_styles_with_previews(stand):
-    from src.pipeline.cover import style_keys
+async def test_bootstrap_lists_the_cover_styles_with_previews(cover_service):
     from src.webapp.server import STATIC
 
-    client, _ = stand
+    client, _ = cover_service
     body = await (await client.get("/api/bootstrap", headers=auth())).json()
-    assert [s["key"] for s in body["cover"]["styles"]] == style_keys()
+    assert body["cover"]["enabled"]
+    assert [s["key"] for s in body["cover"]["styles"]] == ["cinema", "editorial", "collage", "neon"]
     assert body["cover"]["cost"] == 5 and body["cover"]["max_text"] == 80 and body["edit_cost"] == 4
     for style in body["cover"]["styles"]:
-        assert (STATIC / "covers" / f"{style['key']}.jpg").is_file(), style["key"]
+        assert (STATIC / style["preview"].removeprefix("/static/")).is_file(), style["key"]
 
 
 def test_a_cover_job_is_shown_as_a_picture_not_a_video():
@@ -517,11 +512,11 @@ def test_a_cover_job_is_shown_as_a_picture_not_a_video():
 
 @pytest.mark.parametrize("path,body", [
     (f"/api/jobs/{JOB_ID}/edit", {"edits": {"scenes": {"0": {"size": "l"}}}}),
-    ("/api/covers", {"job_id": JOB_ID, "style": "plate", "text": "а"}),
+    ("/api/covers", {"source": "generate", "job_id": JOB_ID, "text": "а"}),
 ])
-async def test_versions_and_covers_pass_the_same_gate_as_a_new_reel(stand, path, body):
+async def test_versions_and_covers_pass_the_same_gate_as_a_new_reel(cover_service, path, body):
     """Заблокированный, второй ролик в работе, полная очередь — отказ до списания."""
-    client, log = stand
+    client, log = cover_service
     log.blocked = True
     assert (await client.post(path, json=body, headers=auth())).status == 403
     log.blocked, log.active = False, 1
@@ -733,34 +728,33 @@ async def test_six_photos_upload_preview_and_edit_with_ownership(stand, monkeypa
     assert [broll["asset_key"], *[p["asset_key"] for p in broll["extra_photos"]]] == keys[::-1]
 
 
-@pytest.mark.parametrize("source,format,photo", [
-    ("graphic", "landscape", None),
-    ("photo", "square", "edit-media/2026/11/27/42/" + "a" * 32 + ".jpg"),
-])
-async def test_standalone_banner_orders_without_a_reel(stand, source, format, photo):
-    client, log = stand
+@pytest.mark.parametrize("shape", ["portrait", "landscape", "square"])
+async def test_standalone_cover_orders_without_a_reel(cover_service, shape):
+    client, log = cover_service
     log.jobs.clear()
-    r = await client.post("/api/covers", json={"source": source, "format": format,
-                          "text": "Новый выпуск", "photo_key": photo}, headers=auth())
+    r = await client.post("/api/covers", json={"source": "generate", "format": shape,
+                          "text": "Новый выпуск"}, headers=auth())
     assert r.status == 200
-    made = log.created[0]
+    made, = log.created
     assert made["kind"] == "cover" and made["root_id"] is None
     assert made["cost"] == 5 and made["charge"]
-    assert made["options"]["cover"]["source"] == source
-    assert made["options"]["cover"]["format"] == format
+    assert made["options"]["cover"]["source"] == "generate"
+    assert made["options"]["cover"]["format"] == shape
     assert len(log.queued) == 1
 
 
 @pytest.mark.parametrize("body", [
-    {"source": "graphic", "format": "9000x9000", "text": "Hello"},
-    {"source": "graphic", "format": "square", "text": "  "},
-    {"source": "photo", "format": "square"},
-    {"source": "photo", "format": "square", "photo_key": "edit-media/2026/11/27/77/" + "a" * 32 + ".jpg"},
+    {"format": "9000x9000", "text": "Hello"}, {"format": "square", "text": "  "},
+    {"format": "square"}, {"style": "custom", "text": "Hello"}, {"prompt": "x" * 4001},
+    {"text": "Test", "subject_key": "edit-media/2026/11/27/77/" + "a" * 32 + ".jpg"},
+    {"style": "custom", "text": "Hello", "style_key": "https://untrusted"},
+    {"job_id": JOB_ID, "photo_job_id": JOB_ID}, {"job_id": JOB_ID, "subject_key": "x"},
 ])
-async def test_invalid_standalone_banner_does_not_charge(stand, body):
-    client, log = stand
-    r = await client.post("/api/covers", json=body, headers=auth())
+async def test_invalid_standalone_cover_does_not_charge(cover_service, body):
+    client, log = cover_service
+    r = await client.post("/api/covers", json={"source": "generate", **body}, headers=auth())
     assert r.status == 400 and not log.created and not log.queued
+
 
 async def test_editor_link_and_auto_music_keep_absolute_volume(stand, tmp_path, monkeypatch):
     from src.core.proc import affmpeg

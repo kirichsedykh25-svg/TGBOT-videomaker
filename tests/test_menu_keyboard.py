@@ -228,13 +228,27 @@ async def test_start_is_one_localized_rich_card(starter, chosen, client_language
         image.verify()
     assert greeting.text == t("start.welcome", expected)
     assert [len(row.buttons) for row in rows] == [1, 1, 1]
-    for row, screen in zip(rows, ("edit", "photo", "video-gen"), strict=True):
+    for row, screen in zip(rows[:2], ("edit", "photo"), strict=True):
         button, = row.buttons
         assert button.style == "success" and not button.callback_data
         assert button.web_app.url == f"https://example.trycloudflare.com/?screen={screen}"
+    video, = rows[2].buttons
+    assert video.callback_data == "menu:video_soon" and not video.web_app
     common.apply_menu_button.assert_awaited_once_with(bot, 5, expected)
     repo.set_user_lang.assert_not_awaited()
     repo.set_user_settings.assert_not_awaited()
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+async def test_video_button_shows_only_a_localized_alert(monkeypatch, lang):
+    message = _message()
+    callback = SimpleNamespace(data="menu:video_soon", message=message,
+                               from_user=message.from_user, answer=AsyncMock())
+    monkeypatch.setattr(menu, "_db_user", AsyncMock(return_value=SimpleNamespace(lang=lang)))
+    monkeypatch.setattr(menu, "run_action", AsyncMock())
+    await menu.on_inline(callback, bot=None)
+    callback.answer.assert_awaited_once_with(t("video.coming_soon", lang), show_alert=True)
+    menu.run_action.assert_not_awaited()
 
 
 async def test_start_keeps_referrals_without_a_privacy_link(monkeypatch, starter):

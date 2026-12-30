@@ -57,7 +57,8 @@ from src.core.i18n import LANGS, error_text, lang_of, stage_title, t, tokens_tex
 from src.core.options import ACCENTS, FONTS, JobOptions, available_switches, theme_label
 from src.core.photo_gallery import gallery
 from src.core.photo_request import (
-    PHOTO_ORDER, EditPhoto, GeneratePhoto, StudioPhoto, current_upload,
+    COVER_HEADLINE, COVER_STYLES, PHOTO_ORDER, EditPhoto, GeneratedCover, GeneratePhoto,
+    StudioPhoto, current_upload, studio_keys,
     own_media_key as _own_media_key,
 )
 from src.core.preset import available, load_preset
@@ -549,6 +550,8 @@ def _job_view(
         # Только параметры для повторной генерации: без ключа исходника и маски.
         spec = (job.options or {}).get("photo") or {}
         view["photo"] = {key: spec.get(key) for key in GeneratePhoto.model_fields if key in spec}
+        if spec.get("mode") == "avatar" and "shape" in spec:
+            view["photo"]["shape"] = spec["shape"]
         view["image_url"] = None
     elif view["kind"] == "cover":
         spec = (job.options or {}).get("cover") if isinstance(job.options, dict) else None
@@ -1779,6 +1782,21 @@ async def _check_photo_file(request: web.Request, key: str, *, result: bool = Fa
     return None
 
 
+async def _check_studio_uploads(
+    request: web.Request, user_id: int, keys: list[str],
+) -> web.Response | None:
+    # Check all owners before looking up any of the private files.
+    if any(not _own_media_key(user_id, key) for key in keys):
+        return await _fail(request, 400, "api.photo_bad")
+    for key in dict.fromkeys(keys):
+        if not current_upload(key, request.app[CFG_KEY].storage_retention_days):
+            return await _fail(request, 410, "api.photo_missing")
+        error = await _check_photo_file(request, key)
+        if error is not None:
+            return error
+    return None
+
+
 async def photo_create(request: web.Request) -> web.Response:
     """Один заказ — одно изображение. Исходник принимаем только через edit-media."""
     cfg = request.app[CFG_KEY]
@@ -1803,15 +1821,9 @@ async def photo_create(request: web.Request) -> web.Response:
         mode="json", exclude_unset=True,
     )
     if isinstance(order, StudioPhoto):
-        keys = [key for key in (order.subject_key, order.style_key) if key]
-        if any(not _own_media_key(user.id, key) for key in keys):
-            return await _fail(request, 400, "api.photo_bad")
-        for key in dict.fromkeys(keys):
-            if not current_upload(key, cfg.storage_retention_days):
-                return await _fail(request, 410, "api.photo_missing")
-            error = await _check_photo_file(request, key)
-            if error is not None:
-                return error
+        error = await _check_studio_uploads(request, user.id, list(studio_keys(spec).values()))
+        if error is not None:
+            return error
     elif isinstance(order, EditPhoto):
         if not _own_media_key(user.id, order.photo_key):
             return await _fail(request, 400, "api.photo_bad")
@@ -1924,92 +1936,56 @@ def _photo_preview(path: Path, cache: Path) -> None:
 
 def _cover_view(cfg: Settings, *, lang: str) -> dict[str, Any]:
     """Что приложению нужно для экрана «Обложка»: стили, цена, предел надписи."""
-    from src.pipeline.cover import MAX_TEXT, STYLES
-
     return {
         "styles": [
-            {"key": s.key, "title": s.title.get(lang) or s.title["ru"], "preview": f"/static/covers/{s.key}.jpg"}
-            for s in STYLES
+            {"key": key, "title": en if lang == "en" else ru,
+             "preview": f"/static/img/studio/cover-{key}.webp"}
+            for key, (ru, en) in COVER_STYLES.items()
         ],
+        "enabled": _photo_view(cfg)["enabled"],
         "cost": cfg.tokens_per_cover if cfg.charges() else 0,
-        "max_text": MAX_TEXT,
+        "max_text": COVER_HEADLINE,
     }
 
 
 async def cover_create(request: web.Request) -> web.Response:
-    """Заказ обложки: ролик, стиль, надпись и — по желанию — своё фото.
-
-    Обложка — задача вида `cover`: своя строка в «Результатах», возврат токенов
-    при сбое и доставка в чат идут тем же путём, что у ролика.
-    """
-    from src.pipeline.cover import FORMATS, MAX_TEXT, style_keys
-
+    """Одна генерация сразу с надписью. Из ролика в Images уйдёт только один кадр."""
     cfg = request.app[CFG_KEY]
-    bot = request.app[BOT_KEY]
     user = await _db_user(request)
     lang = lang_of(user)
+    request[LANG_KEY] = lang
     try:
-        body = await request.json()
-    except ValueError:
-        body = None
-    if not isinstance(body, dict):
+        raw = await request.clone(client_max_size=32 * 1024).read()
+        order = GeneratedCover.model_validate_json(raw)
+    except (ValueError, web.HTTPRequestEntityTooLarge):
         return await _fail(request, 400, "api.cover_bad")
-    mode = body.get("source", "video")
-    format = body.get("format", "portrait")
-    if (mode not in ("video", "photo", "graphic", "ai")
-            or not isinstance(format, str) or format not in FORMATS
-            or (mode != "ai" and "photo_job_id" in body)):
-        return await _fail(request, 400, "api.cover_bad")
-    if mode == "ai" and (
-        set(body) != {"source", "photo_job_id", "format", "style", "text"}
-        or not isinstance(body.get("photo_job_id"), str)
-        or not isinstance(body.get("text"), str) or "\0" in body["text"]
-        or body.get("style") not in style_keys()
-    ):
-        return await _fail(request, 400, "api.cover_bad")
-    style = body.get("style") if body.get("style") in style_keys() else style_keys()[0]
-    text = " ".join(str(body.get("text") or "").split())[:MAX_TEXT]
-    photo_key = body.get("photo_key") or None
-    if photo_key is not None and not _own_media_key(user.id, photo_key):
-        return await _fail(request, 400, "api.cover_bad")
-    # Keep legacy video requests compatible. New standalone orders do not
-    # need a completed reel and do not expose a different user's inputs.
-    job = root = None
-    if mode == "video":
-        try:
-            job = await repo.get_job(str(body.get("job_id") or ""))
-        except ValueError:
-            pass
-        status = None if job is None else (job.status.value if isinstance(job.status, JobStatus) else str(job.status))
-        if job is None or job.user_id != user.id or getattr(job, "kind", "video") != "video" \
-                or status != JobStatus.DONE.value:
-            return await _fail(request, 404, "api.video_not_found")
-        root = getattr(job, "root_id", None) or job.id
-        if photo_key is None:
-            origin = job if root == job.id else await repo.get_job(root)
-            if origin is None or origin.user_id != user.id or origin.files_purged_at is not None:
-                return await _fail(request, 410, "api.cover_unavailable")
-    elif (mode == "photo" and not photo_key) or (mode == "graphic" and (photo_key or not text)):
-        return await _fail(request, 400, "api.cover_bad")
-    spec = {"style": style, "text": text, "photo_key": photo_key}
-    if mode == "ai":
-        try:
-            spec["photo_job_id"] = str(uuid.UUID(body["photo_job_id"]))
-        except ValueError:
-            return await _fail(request, 400, "api.cover_bad")
-        del spec["photo_key"]
-    if "source" in body:
-        spec["source"] = mode
-    if "format" in body:
-        spec["format"] = format
-    preset = job.preset if job is not None else cfg.default_preset
-    gate = await _new_job_gate(request, user, cfg)
+    config = _cover_view(cfg, lang=lang)
+    if not config["enabled"]:
+        return await _fail(request, 503, "api.cover_disabled")
+    gate = await _new_job_gate(request, user, cfg, busy_key="api.photo_busy")
     if gate is not None:
         return gate
 
-    if mode == "ai":
-        master = await repo.get_job(spec["photo_job_id"])
-        if master is None or master.user_id != user.id:
+    spec = order.model_dump(mode="json", exclude_none=True)
+    keys = [key for key in (order.subject_key, order.style_key) if key]
+    error = await _check_studio_uploads(request, user.id, keys)
+    if error is not None:
+        return error
+
+    root = None
+    if order.job_id:
+        job = await repo.get_job(str(order.job_id))
+        if (not job or job.user_id != user.id or job.kind != "video"
+                or job.status != JobStatus.DONE):
+            return await _fail(request, 404, "api.video_not_found")
+        root = job.root_id or job.id
+        origin = job if root == job.id else await repo.get_job(root)
+        if (not origin or origin.user_id != user.id or origin.kind != "video"
+                or origin.files_purged_at is not None or job.files_purged_at is not None):
+            return await _fail(request, 410, "api.cover_unavailable")
+    elif order.photo_job_id:
+        master = await repo.get_job(str(order.photo_job_id))
+        if not master or master.user_id != user.id:
             return await _fail(request, 404, "api.photo_missing")
         key = photo_pipeline.reusable_key(master, user.id, cfg.storage_retention_days)
         if not key:
@@ -2024,14 +2000,14 @@ async def cover_create(request: web.Request) -> web.Response:
             source_file_id=None,
             source_key=None,
             source_size=None,
-            preset=preset,
+            preset=cfg.default_preset,
             chat_id=user.id,
             options={"cover": spec},
-            charge=cfg.charges() and cfg.tokens_per_cover > 0,
-            cost=cfg.tokens_per_cover,
+            charge=config["cost"] > 0,
+            cost=config["cost"],
             queue_limit=cfg.queue_max_size,
             kind="cover",
-            single_active=mode == "ai" and not user.is_admin,
+            single_active=not user.is_admin,
             root_id=root,
         )
     except repo.QueueFull:
@@ -2049,10 +2025,10 @@ async def cover_create(request: web.Request) -> web.Response:
     except SubmissionError:
         return await _fail(request, 500, "api.enqueue_failed")
 
-    await _notify_queued_job(bot, made, user.id, t("cover.accepted", lang), preset)
-    latest = await repo.get_job(made.id)
+    request.setdefault(ACTIVITY_KEY, {}).update(reference_id=made.id, kind="cover")
+    _schedule_notification(request.app, made, user.id, t("cover.accepted", lang))
     return web.json_response(
-        {"job": _job_view(latest or made, live=None, secret=cfg.bot_token, lang=lang, cfg=cfg)}
+        {"job": _job_view(made, live=None, secret=cfg.bot_token, lang=lang, cfg=cfg)}
     )
 
 

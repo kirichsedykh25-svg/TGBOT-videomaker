@@ -359,12 +359,13 @@ async def test_photo_enqueue_does_not_wait_for_telegram(studio, monkeypatch):
         release.set()
 
 
-async def test_camera_upload_reaches_worker_and_signed_download(studio, monkeypatch, tmp_path):
+@pytest.mark.parametrize("requested,actual", [("1024x1024", (1024, 1024)), ("auto", (900, 1600))])
+async def test_camera_upload_reaches_worker_and_signed_download(studio, monkeypatch, tmp_path, requested, actual):
     from tests.test_photo_worker import image_reply, picture, transport
 
     client, log, cfg = studio
     original = io.BytesIO()
-    Image.new("RGB", (2400, 1800), "#202030").save(original, "JPEG", exif=Image.Exif().tobytes())
+    Image.new("RGB", (1800, 3200), "#202030").save(original, "JPEG", exif=Image.Exif().tobytes())
 
     async def chunks():
         data = original.getvalue()
@@ -374,14 +375,14 @@ async def test_camera_upload_reaches_worker_and_signed_download(studio, monkeypa
     uploaded = await client.post("/api/edit-media", data=chunks(), headers=auth())
     assert uploaded.status == 200
     body = dict(ORDER, mode="edit", photo_key=(await uploaded.json())["key"],
-                output_format="png", size="1024x1024", quality="auto", background="auto")
+                output_format="png", size=requested, quality="auto", background="auto")
     accepted = await client.post("/api/photos", json=body, headers=auth())
     assert accepted.status == 200
     job = log.jobs[(await accepted.json())["job"]["id"]]
     assert len(log.queued) == 1
     monkeypatch.setattr(tasks, "storage", server.storage)
     monkeypatch.setattr(tasks, "settings", cfg)
-    out = picture()
+    out = picture(size=actual)
     calls = transport(monkeypatch, image_reply(out))
     job.result_key = await tasks.build_photo(job, tmp_path, AsyncMock())
     assert len(calls) == 1 and calls[0].url.path == "/v1/images/edits"
@@ -433,11 +434,47 @@ async def test_studio_orders_keep_private_references_and_use_server_settings(stu
 SCENE = {"mode": "cover", "format": "portrait", "prompt": "City"}
 
 
+@pytest.mark.parametrize("mode,options,second,size", [
+    ("avatar", {"shape": "hexagon"}, None, "1024x1024"),
+    ("banner", {"prompt": "  Эфир в 18:00  "}, "style", "1536x864"),
+    ("infographic", {"prompt": "Три шага"}, None, "1024x1536"),
+    ("replace", {}, "template", "auto"),
+    ("replace", {"prompt": " Человек справа "}, "template", "auto"),
+])
+async def test_portrait_design_orders(studio, mode, options, second, size):
+    client, log, cfg = studio
+    refs = {"subject_key": await studio_upload(client, "blue")}
+    if second:
+        refs[second + "_key"] = await studio_upload(client, "yellow")
+    response = await client.post("/api/photos", headers=auth(), json={"mode": mode, **options, **refs})
+    assert response.status == 200, await response.text()
+    public = (await response.json())["job"]["photo"]
+    assert public == {
+        "mode": mode, **options, "prompt": options.get("prompt", "").strip(),
+        "size": size, "quality": "high", "background": "opaque", "output_format": "png",
+    }
+    assert "edit-media/" not in await response.text() + str(log.audit.await_args)
+    made, = log.created
+    assert made["options"]["photo"] == {**public, **refs}
+    assert made["charge"] and made["cost"] == cfg.tokens_per_photo and len(log.queued) == 1
+
+
 @pytest.mark.parametrize("body", [
     {"mode": "avatar"}, {"mode": "avatar", "style_key": KEY},
     {"mode": "avatar", "subject_key": KEY, "prompt": "no"},
     {"mode": "avatar", "subject_key": KEY, "format": "square"},
     {"mode": "avatar", "subject_key": KEY, "style_key": None},
+    {"mode": "avatar", "subject_key": KEY, "shape": "unknown"},
+    {"mode": "avatar", "subject_key": KEY, "template_key": KEY},
+    {"mode": "replace", "subject_key": KEY},
+    {"mode": "replace", "template_key": KEY},
+    {"mode": "replace", "subject_key": KEY, "template_key": KEY.replace("/42/", "/91/")},
+    {"mode": "replace", "subject_key": KEY, "template_key": KEY, "style_key": KEY},
+    {"mode": "replace", "subject_key": KEY, "template_key": KEY, "prompt": "x\0"},
+    {"mode": "banner", "subject_key": KEY, "prompt": "  "},
+    {"mode": "banner", "subject_key": KEY, "prompt": "Text", "size": "auto"},
+    {"mode": "infographic", "prompt": "Text"},
+    {"mode": "infographic", "subject_key": KEY, "prompt": "a" * 4001},
     {"mode": "cover", "prompt": "missing format"},
     *[{**SCENE, **extra} for extra in [
         {"prompt": " "}, {"prompt": "x" * 4001}, {"prompt": "x\0"}, {"prompt": False},
@@ -458,7 +495,8 @@ async def test_invalid_studio_variants_do_not_touch_storage_or_balance(studio, m
 
 
 @pytest.mark.parametrize("bad", ["missing", "corrupt", "large", "expired"])
-async def test_bad_second_reference_never_charged_or_logged(studio, bad, caplog):
+@pytest.mark.parametrize("params,role", [(SCENE, "style_key"), ({"mode": "replace"}, "template_key")])
+async def test_bad_second_reference_never_charged_or_logged(studio, bad, caplog, params, role):
     client, log, _ = studio
     key = await studio_upload(client, "blue")
     style = await studio_upload(client, "red")
@@ -474,7 +512,7 @@ async def test_bad_second_reference_never_charged_or_logged(studio, bad, caplog)
         old = server.storage._path(style)
         old.parent.mkdir(parents=True)
         path.rename(old)
-    r = await client.post("/api/photos", json={**SCENE, "subject_key": key, "style_key": style}, headers=auth())
+    r = await client.post("/api/photos", json={**params, "subject_key": key, role: style}, headers=auth())
     assert r.status == 410 and not log.created and not log.queued
     assert "edit-media/" not in await r.text() + caplog.text
 
@@ -490,15 +528,46 @@ def ai_cover(studio):
     path = server.storage._path(job.result_key)
     path.parent.mkdir(parents=True)
     Image.new("RGB", (1024, 1024), "blue").save(path)
-    return job, {"source": "ai", "photo_job_id": JOB_ID, "format": "square",
+    return job, {"source": "generate", "photo_job_id": JOB_ID, "format": "square", "prompt": "",
                  "style": "neon", "text": "Новый выпуск"}
 
 
+async def test_no_local_template_fallback_when_images_unavailable(studio, ai_cover):
+    client, log, cfg = studio
+    cfg.openai_api_key = ""
+    assert not (await (await client.get("/api/bootstrap", headers=auth())).json())["cover"]["enabled"]
+    r = await client.post("/api/covers", json=ai_cover[1], headers=auth())
+    assert r.status == 503 and not log.created and not log.queued
+
+
+@pytest.mark.parametrize("missing", [None, "style_key", "subject_key"])
+async def test_generated_cover_checks_both_uploads_before_billing(studio, missing):
+    client, log, cfg = studio
+    cfg.tokens_per_photo, cfg.tokens_per_cover = 7, 3
+    body = {
+        "source": "generate", "format": "portrait", "style": "custom",
+        "text": "Новый выпуск", "prompt": "Тёплый свет",
+        "subject_key": await studio_upload(client, "blue"),
+        "style_key": await studio_upload(client, "red"),
+    }
+    if missing:
+        server.storage._path(body[missing]).unlink()
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert "edit-media/" not in await r.text() + str(log.audit.await_args)
+    if missing:
+        assert r.status == 410 and not log.created and not log.queued
+    else:
+        assert r.status == 200
+        made, = log.created
+        assert made["options"] == {"cover": body}
+        assert made["cost"] == 3 and made["charge"] and len(log.queued) == 1
+
+
 @pytest.mark.parametrize("free", [True, False])
-async def test_reuse_offline_bills_only_the_explicit_render(studio, ai_cover, free):
+async def test_cover_bills_once_for_a_saved_photo(studio, ai_cover, free):
     client, log, cfg = studio
     job, body = ai_cover
-    cfg.openai_api_key, cfg.tokens_per_cover, cfg.free_videos = "", 9, free
+    cfg.tokens_per_cover, cfg.free_videos = 9, free
     r = await client.post("/api/covers", json=body, headers=auth())
     assert r.status == 200, await r.text()
     made, = log.created
@@ -680,3 +749,87 @@ async def test_builtin_examples_are_local_and_reach_the_job(studio):
     assert r.status == 200
     assert (await r.json())["job"]["photo"] == order
     assert log.created[0]["options"]["photo"] == order
+
+
+@pytest.mark.parametrize("source,shape,size,output", [
+    ("brief", "portrait", (864, 1536), (1080, 1920)),
+    ("upload", "square", (1024, 1024), (1080, 1080)),
+    ("video", "portrait", (864, 1536), (1080, 1920)),
+    ("saved", "landscape", (1536, 864), (1280, 720)),
+])
+async def test_one_generation_to_finished_cover(
+    studio, monkeypatch, tmp_path, source, shape, size, output,
+):
+    import json
+    from email.parser import BytesParser
+    from email.policy import default
+
+    from src.pipeline import cover
+    from tests.test_editor_api import JOB_ID
+    from tests.test_photo_worker import image_reply, picture, transport
+
+    client, log, cfg = studio
+    cfg.tokens_per_photo, cfg.tokens_per_cover = 7, 4
+    text = "" if source == "saved" else "Выше облаков"
+    body = {"source": "generate", "format": shape, "text": text, "prompt": "Горы на закате"}
+    if source == "video":
+        body["job_id"] = JOB_ID
+        frame = tmp_path / "frame.jpg"
+        frame.write_bytes(picture("JPEG", (128, 256)))
+        monkeypatch.setattr(tasks, "fetch_source", AsyncMock(return_value=tmp_path / "video.mp4"))
+        monkeypatch.setattr(cover, "pick_frame", lambda path: cover.read_image(frame))
+    elif source == "upload":
+        body.update(subject_key=await studio_upload(client, "red"), style="custom",
+                    style_key=await studio_upload(client, "blue"))
+    elif source == "saved":
+        body["photo_job_id"] = JOB_ID
+        master = log.jobs[JOB_ID]
+        master.kind, master.finished_at = "photo", datetime.now(UTC)
+        master.result_key = server.storage.key_for("results", JOB_ID, "photo.png")
+        path = server.storage._path(master.result_key)
+        path.parent.mkdir(parents=True)
+        path.write_bytes(picture())
+
+    accepted = await client.post("/api/covers", json=body, headers=auth())
+    assert accepted.status == 200, await accepted.text()
+    job = log.jobs[(await accepted.json())["job"]["id"]]
+    made, = log.created
+    assert made["cost"] == 4 and made["charge"] and made["kind"] == "cover"
+    assert len(log.queued) == 1
+    monkeypatch.setattr(tasks, "settings", cfg)
+    monkeypatch.setattr(tasks, "storage", server.storage)
+    monkeypatch.setattr(cover, "make_cover", lambda *a, **kw: pytest.fail("legacy template"))
+    calls = transport(monkeypatch, image_reply(picture(size=size)))
+    job.result_key = await tasks.build_cover(job, tmp_path, AsyncMock())
+    request, = calls
+    assert b"edit-media/" not in request.content and JOB_ID.encode() not in request.content
+    if source == "brief":
+        assert request.url.path.endswith("/generations")
+        fields = json.loads(request.content)
+    else:
+        assert request.url.path.endswith("/edits")
+        msg = BytesParser(policy=default).parsebytes(
+            f'Content-Type: {request.headers["content-type"]}\r\n\r\n'.encode() + request.content
+        )
+        files = [p for p in msg.iter_parts() if p.get_filename()]
+        assert [p.get_filename() for p in files] == (
+            ["subject.jpg", "style.jpg"] if source == "upload" else ["subject.jpg"]
+        )
+        assert all(p.get_content_type() == "image/jpeg" for p in files)
+        fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True).decode()
+                  for p in msg.iter_parts() if not p.get_filename()}
+    assert str(fields["n"]) == "1" and fields["quality"] == "high"
+    assert fields["size"] == f"{size[0]}x{size[1]}"
+    assert "Горы на закате" in fields["prompt"]
+    assert (text or "text-free") in fields["prompt"]
+    if source == "video":
+        assert "9:16 Reels" in fields["prompt"] and "Image 1: subject" in fields["prompt"]
+        tasks.fetch_source.assert_awaited_once()
+    job.status = JobStatus.DONE
+    view = server._job_view(job, live=None, secret=cfg.bot_token, lang="ru", cfg=cfg)
+    result = await client.get(view["image_url"] + "&dl=1")
+    assert result.status == 200 and result.content_type == "image/jpeg"
+    with Image.open(io.BytesIO(await result.read())) as image:
+        assert image.size == output and image.format == "JPEG"
+        # The synthetic response is solid. No second type or grading pass is allowed.
+        assert all(low == high for low, high in image.getextrema())

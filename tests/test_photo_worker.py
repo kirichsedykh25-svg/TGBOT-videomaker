@@ -14,6 +14,7 @@ import httpx
 import pytest
 from PIL import Image
 
+from src.core.photo_request import PHOTO_ORDER
 from src.db.models import JobStatus
 from src.pipeline import photo
 from src.pipeline.job import JobError
@@ -98,6 +99,7 @@ async def test_edits_send_oriented_pixels_and_optional_alpha_mask(tmp_path, monk
     assert src.size == (200, 100)
     if not masked:
         assert "mask" not in parts
+        assert src.format == "JPEG" and parts["image[]"] == source.read_bytes()
         return
     mask = Image.open(io.BytesIO(parts["mask"]))
     assert mask.size == src.size and mask.format == src.format == "PNG"
@@ -333,6 +335,73 @@ async def test_studio_sends_one_original_and_ordered_references(worker, monkeypa
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize("shape,alpha", [
+    ("square", [255, 255, 255]), ("rounded", [0, 255, 255]),
+    ("circle", [0, 0, 255]), ("hexagon", [0, 0, 0]),
+])
+async def test_avatar_download_has_selected_silhouette(tmp_path, monkeypatch, shape, alpha):
+    source = tmp_path / "input.jpg"
+    source.write_bytes(picture("JPEG", (100, 200)))
+    spec = PHOTO_ORDER.validate_python({
+        "mode": "avatar", "subject_key": "private", "shape": shape,
+    }).job_spec()
+    master = picture()
+    calls = transport(monkeypatch, image_reply(master))
+    data = await photo.make_photo(
+        spec, None, api_key="test", model="test", references={"subject": source},
+    )
+    request, = calls
+    if shape == "square":
+        assert data == master and b"circular" not in request.content
+    with Image.open(io.BytesIO(data)) as result:
+        assert result.format == "PNG" and result.size == (1024, 1024)
+        rgba = result.convert("RGBA")
+        assert rgba.getpixel((512, 512)) == (23, 35, 48, 255)
+        assert [rgba.getpixel(xy)[3] for xy in [(0, 0), (100, 100), (230, 100)]] == alpha
+        if shape != "square":
+            assert any(rgba.getchannel("A").histogram()[1:-1])  # antialiased edges
+
+
+@pytest.mark.parametrize("mode,roles,size", [
+    ("infographic", ["subject", "style"], (1024, 1536)),
+    ("banner", ["subject"], (1536, 864)),
+    ("replace", ["template", "subject"], (1536, 768)),
+])
+async def test_design_edits_use_correct_base_and_allow_text(worker, monkeypatch, mode, roles, size):
+    from datetime import UTC, datetime
+
+    job, ctx = worker
+    tasks.settings.storage_retention_days = 7
+    day = datetime.now(UTC).strftime("%Y/%m/%d")
+    keys = {role + "_key": f"edit-media/{day}/7/{i:032x}.jpg" for i, role in enumerate(roles)}
+    images = {key: picture("JPEG", (200, 100) if role == "template_key" else (100, 150))
+              for role, key in keys.items()}
+    tasks.storage.download.side_effect = lambda key, path: path.write_bytes(images[key])
+    brief = "Человек справа" if mode == "replace" else "Скидка 10%"
+    job.options["photo"] = PHOTO_ORDER.validate_python({
+        "mode": mode, "prompt": brief, **keys,
+    }).job_spec()
+    calls = transport(monkeypatch, image_reply(picture(size=size)))
+    assert (await tasks.process_job(ctx, job.id))["kind"] == "photo"
+    request, = calls
+    assert request.url.path.endswith("/edits") and b"edit-media/" not in request.content
+    msg = BytesParser(policy=default).parsebytes(
+        f'Content-Type: {request.headers["content-type"]}\r\n\r\n'.encode() + request.content
+    )
+    parts = {p.get_filename() or p.get_param("name", header="content-disposition"):
+             p.get_payload(decode=True) for p in msg.iter_parts()}
+    assert [name for name in parts if name.endswith(".jpg")] == [r + ".jpg" for r in roles]
+    assert [parts[r + ".jpg"] for r in roles] == list(images.values())
+    assert parts["size"].decode() == f"{size[0]}x{size[1]}" and parts["n"] == b"1"
+    prompt = parts["prompt"].decode()
+    assert brief in prompt and "No text" not in prompt
+    if mode == "replace":
+        assert "Image 1: template" in prompt and "Image 2: subject" in prompt
+        assert "text and numbers" in prompt and "Replace only" in prompt
+    else:
+        assert mode in prompt and "Image 1: subject" in prompt
+
+
 @pytest.mark.parametrize("bad", ["foreign", "stale", "missing", "large", "not_jpeg", "no_subject"])
 async def test_avatar_refunds_without_paid_fallback_on_bad_input(worker, monkeypatch, bad, caplog):
     from datetime import UTC, datetime
@@ -561,3 +630,117 @@ async def test_example_is_an_actual_image_after_any_masked_original(tmp_path, mo
         assert Image.open(io.BytesIO(fields["mask"])).size == images[0].size == (300, 450)
     else:
         assert "mask" not in fields
+
+
+@pytest.mark.parametrize("size", [(900, 1600), (944, 878), (1254, 1254), (1672, 941)])
+async def test_auto_accepts_decodable_unaligned_output_unchanged(size, monkeypatch):
+    data = picture(size=size)
+    calls = transport(monkeypatch, image_reply(data))
+    assert await generate(order(size="auto")) == data
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("size", [(32, 32), (4000, 1600), (3000, 3000)])
+async def test_auto_still_rejects_invalid_output_bounds(size, monkeypatch):
+    calls = transport(monkeypatch, image_reply(picture(size=size)))
+    with pytest.raises(photo.PhotoError, match="photo_failed"):
+        await generate(order(size="auto"))
+    assert len(calls) == 1
+
+
+async def test_generation_starts_before_remote_status_write_finishes(monkeypatch, tmp_path):
+    started = asyncio.Event()
+    published = []
+
+    async def publish(title, fraction, key):
+        if key == "photo_generate":
+            await asyncio.wait_for(started.wait(), timeout=1)
+        published.append(key)
+
+    async def make_photo(*args, **kwargs):
+        started.set()
+        return picture()
+
+    job = SimpleNamespace(id="id", options={"photo": order()})
+    monkeypatch.setattr(photo, "make_photo", make_photo)
+    monkeypatch.setattr(tasks.storage, "upload", AsyncMock())
+    await tasks.build_photo(job, tmp_path, publish)
+    assert published == ["photo_generate", "upload"]
+
+
+async def test_provider_failure_has_safe_diagnostics(monkeypatch, caplog):
+    response = httpx.Response(400, headers={"x-request-id": "req_ab1234"}, json={
+        "error": {"code": "invalid_value", "message": "private-text", "param": "size"},
+    })
+    calls = transport(monkeypatch, response)
+    with pytest.raises(photo.PhotoError):
+        await generate(order(prompt="private-prompt"))
+    assert len(calls) == 1
+    assert "status=400" in caplog.text and "invalid_value" in caplog.text and "req_ab1234" in caplog.text
+    assert "private-text" not in caplog.text and "private-prompt" not in caplog.text
+    assert "test-key" not in caplog.text
+
+
+@pytest.mark.parametrize("size", [(900, 1600), (736, 1600), (944, 878), (1600, 900), (1024, 1024)])
+async def test_auto_uses_the_source_aspect_even_with_example(tmp_path, monkeypatch, size):
+    source = tmp_path / "source.jpg"
+    source.write_bytes(picture("JPEG", size))
+    calls = transport(monkeypatch, image_reply(picture(size=size)))
+    await generate(order(mode="edit", size="auto", quality="auto", reference="night"), source)
+    request, = calls
+    msg = BytesParser(policy=default).parsebytes(
+        f'Content-Type: {request.headers["content-type"]}\r\n\r\n'.encode() + request.content
+    )
+    fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True)
+              for p in msg.iter_parts()}
+    w, h = map(int, fields["size"].split(b"x"))
+    assert 655_360 <= w * h <= 1_600_000 and w % 16 == h % 16 == 0
+    assert w / h == pytest.approx(size[0] / size[1], rel=.02)
+    assert fields["quality"] == b"medium"
+
+
+async def test_auto_without_a_source_has_predictable_workload(monkeypatch):
+    calls = transport(monkeypatch, image_reply(picture()))
+    await generate(order(size="auto", quality="auto"))
+    fields = json.loads(calls[0].content)
+    assert fields["size"] == "1024x1024" and fields["quality"] == "medium"
+    assert fields["output_format"] == "png"
+
+
+async def test_bad_progress_write_cannot_lose_paid_result(worker, monkeypatch, caplog):
+    job, ctx = worker
+    tasks.repo.update_job.side_effect = RuntimeError("private backend details")
+    calls = transport(monkeypatch, image_reply(picture()))
+    result = await tasks.process_job(ctx, job.id)
+    assert result["kind"] == "photo" and len(calls) == 1
+    tasks.repo.finish_if_running.assert_awaited_once()
+    tasks.repo.fail_if_still.assert_not_awaited()
+    assert "private backend details" not in caplog.text
+
+
+@pytest.mark.parametrize("failure", ["unavailable", "foreign", "expired", "bad_output"])
+async def test_generated_cover_never_falls_back_or_repeats_a_charge(
+    render_job, monkeypatch, caplog, failure,
+):
+    from datetime import timedelta
+
+    job, ctx, master = render_job
+    job.options["cover"].update(source="generate", prompt="Private scene")
+    if failure == "foreign":
+        master.user_id += 1
+    if failure == "expired":
+        master.finished_at -= timedelta(days=30)
+    tasks.storage.download.side_effect = lambda key, path: path.write_bytes(picture())
+    reply = image_reply(picture()) if failure == "bad_output" else httpx.Response(503)
+    calls = transport(monkeypatch, reply)
+    with pytest.raises(JobError, match="cover_failed"):
+        await tasks.process_job(ctx, job.id)
+    tasks.repo.fail_if_still.assert_awaited_once_with(
+        job.id, "cover_failed", code="cover_failed", expect=JobStatus.RUNNING, refund=True,
+    )
+    tasks.repo.mark_running.return_value = False
+    assert (await tasks.process_job({**ctx, "job_try": 2}, job.id))["skipped"] == "not_queued"
+    assert not tasks.repo.mark_running.await_args.kwargs["resume"]
+    assert len(calls) == (0 if failure in ("foreign", "expired") else 1)
+    tasks.storage.upload.assert_not_awaited()
+    assert master.result_key not in caplog.text and "Private scene" not in caplog.text

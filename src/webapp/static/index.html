@@ -222,7 +222,7 @@
               <span class="hero__sub" data-i18n="hero.photo_sub">Создание и изменение</span>
             </button>
 
-            <button class="hero hero--poster" type="button" data-nav="video-gen">
+            <button class="hero hero--poster" type="button" data-nav="video-gen" aria-haspopup="dialog">
               <img class="hero__visual" src="/static/img/hero-motion.webp" alt="" width="640" height="800" decoding="async">
               <span class="hero__soon" data-i18n="motion.soon">Скоро</span>
               <b class="hero__title">
@@ -237,15 +237,15 @@
           <button class="card list-row list-row--card" type="button" data-nav="cover">
             <span class="cover-stack" id="cover-stack" aria-hidden="true"></span>
             <span class="list-row__text">
-              <b data-i18n="cover.title">Баннеры и обложки</b>
-              <span class="muted" data-i18n="cover.sub">Для Reels, YouTube и соцсетей</span>
+              <b data-i18n="cover.title">ИИ-обложки</b>
+              <span class="muted" data-i18n="cover.sub">По описанию, фото или кадру из ролика</span>
             </span>
             <svg width="18" height="18" class="chev"><use href="#i-chevron"/></svg>
           </button>
           <button class="card list-row list-row--card" type="button" id="avatar-entry">
             <img class="avatar-example" src="/static/img/studio/avatar.webp" alt="" width="52" height="52" decoding="async">
             <span class="list-row__text">
-              <b data-i18n="avatar.title">Аватар из селфи</b>
+              <b data-i18n="avatar.entry">Аватары и макеты</b>
               <span class="muted" data-i18n="avatar.intro"></span>
             </span>
             <svg width="18" height="18" class="chev" aria-hidden="true"><use href="#i-chevron"/></svg>
@@ -256,19 +256,57 @@
           <div id="photo-modes" role="group" data-i18n-aria="photo.modes">
             <button type="button" data-value="gallery" data-i18n="photo.examples"></button>
             <button type="button" data-value="mine" data-i18n="photo.recent"></button>
-            <button type="button" data-value="avatar"><img src="/static/img/studio/avatar.webp" alt="" width="22" height="22"><span data-i18n="photo.avatar"></span></button>
           </div>
           <section id="avatar-panel" hidden>
-            <div class="avatar-intro">
-              <img class="avatar-example" src="/static/img/studio/avatar.webp" alt="" width="116" height="116">
-              <div>
-                <h2 data-i18n="avatar.title"></h2>
-                <p data-i18n="avatar.look"></p>
-                <b>1024 × 1024 · PNG</b>
+            <div id="avatar-modes" role="group" data-i18n-aria="avatar.entry">
+              <button type="button" data-value="avatar">
+                <svg width="21" height="21" aria-hidden="true"><use href="#i-user"/></svg>
+                <span data-i18n="photo.avatar"></span>
+              </button>
+              <button type="button" data-value="replace">
+                <svg width="21" height="21" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>
+                <span data-i18n="photo.replace_person"></span>
+              </button>
+              <button type="button" data-value="infographic">
+                <svg width="21" height="21" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 16v-3m4 3V8m4 8v-5"/></svg>
+                <span data-i18n="photo.infographic"></span>
+              </button>
+              <button type="button" data-value="banner">
+                <svg width="21" height="21" aria-hidden="true"><use href="#i-panel"/></svg>
+                <span data-i18n="photo.banner"></span>
+              </button>
+            </div>
+            <div class="avatar-settings">
+              <div class="avatar-intro">
+                <div class="avatar-art" aria-hidden="true">
+                  <img class="avatar-before" src="/static/img/studio/portrait.webp" alt="" width="100" height="100">
+                  <img class="avatar-after" src="/static/img/studio/avatar.webp" alt="" width="116" height="116">
+                  <svg width="24" height="24"><use href="#i-arrow"/></svg>
+                </div>
+                <div aria-live="polite">
+                  <h2 id="avatar-title"></h2>
+                  <p id="avatar-description"></p>
+                  <b id="avatar-size"></b>
+                </div>
+              </div>
+              <div id="avatar-crop">
+                <span class="lab-label" id="avatar-shape-label" data-i18n="avatar.shape"></span>
+                <div class="lab-ratios" id="avatar-shapes" role="group" aria-labelledby="avatar-shape-label">
+                  <button type="button" data-value="square"><i></i><span data-i18n="avatar.square"></span></button>
+                  <button type="button" data-value="rounded"><i></i><span data-i18n="avatar.rounded"></span></button>
+                  <button type="button" data-value="circle"><i></i><span data-i18n="avatar.circle"></span></button>
+                  <button type="button" data-value="hexagon"><i></i><span data-i18n="avatar.hexagon"></span></button>
+                </div>
               </div>
             </div>
             <div class="lab-order">
               <div id="avatar-inputs" class="lab-references"></div>
+              <div id="avatar-brief" hidden>
+                <label class="lab-label" for="avatar-prompt"></label>
+                <div class="lab-compose">
+                  <textarea id="avatar-prompt" rows="3" maxlength="4000" dir="auto"></textarea>
+                </div>
+              </div>
               <p class="lab-note" id="avatar-notice"></p>
               <p class="lab-warning" id="avatar-error" role="alert"></p>
               <button type="button" id="avatar-go" class="lab-action" aria-describedby="avatar-notice" disabled></button>
@@ -353,7 +391,7 @@
                   <svg width="17" height="17"><use href="#i-arrow"/></svg>
                 </button>
               </div>
-              <p class="lab-note" id="photo-notice"></p>
+              <p class="lab-note" id="photo-notice" hidden></p>
             </div>
           </div>
         </section>
@@ -403,75 +441,66 @@
         </section>
 
         <!-- ============================================================ Обложка -->
-        <section class="screen" data-screen="cover" hidden>
-          <div class="card pad">
-            <div class="cover-head"><h3 data-i18n="cover.format">Формат</h3></div>
-            <div class="seg seg--wide" id="cover-format" role="radiogroup" data-i18n-aria="cover.format"></div>
-          </div>
-          <div class="card pad">
-            <div class="cover-head"><h3 data-i18n="cover.who">Кто на обложке</h3></div>
-            <div class="seg seg--wide" id="cover-who" role="radiogroup" data-i18n-aria="cover.who"></div>
-            <p class="muted small" id="cover-who-hint"></p>
-            <input type="file" id="cover-photo-input" accept="image/*" hidden />
-            <button class="btn-soft" type="button" id="cover-photo" hidden></button>
-          </div>
-          <section class="lab" id="scene" hidden>
-            <div id="scene-form" class="lab-order">
-              <div class="lab-compose">
-                <label class="lab-label" for="scene-prompt" data-i18n="scene.prompt"></label>
-                <textarea rows="2" id="scene-prompt" maxlength="4000" data-i18n-placeholder="scene.example"></textarea>
-                <span class="lab-note" data-i18n="scene.help"></span>
+        <section class="screen lab" data-screen="cover" hidden>
+          <div id="cover-editor">
+            <div class="cover-column">
+              <div class="lab-ratios" id="cover-format" role="group" data-i18n-aria="cover.format">
+                <button type="button" data-value="portrait"><i></i>Reels 9:16</button>
+                <button type="button" data-value="square"><i></i><span data-i18n="cover.square"></span></button>
+                <button type="button" data-value="landscape"><i></i>YouTube 16:9</button>
               </div>
-              <div id="scene-inputs" class="lab-references"></div>
-              <p class="lab-note" data-i18n="ref.notice"></p>
-              <p id="scene-cost"></p>
-              <button type="button" class="lab-action" id="scene-go" aria-describedby="scene-cost" disabled></button>
+              <div>
+                <div class="lab-head">
+                  <h2 class="lab-label" id="cover-style-label" data-i18n="cover.style"></h2>
+                  <button type="button" id="cover-custom" aria-controls="scene-style-slot"></button>
+                </div>
+                <div id="cover-grid" role="group" aria-labelledby="cover-style-label"></div>
+                <div id="scene-style-slot" hidden></div>
+              </div>
             </div>
-            <p class="lab-note" id="scene-status" role="status"></p>
-            <div class="lab-order" id="scene-preview-wait" hidden>
-              <p class="lab-note" id="scene-preview-status" role="status"></p>
-              <button class="btn-soft" type="button" id="scene-preview-retry" data-i18n="scene.preview_retry" hidden></button>
+            <div class="cover-column">
+              <div id="cover-source">
+                <div id="cover-who" class="lab-modes" role="group" data-i18n-aria="cover.who">
+                  <button type="button" data-value="prompt" data-i18n="cover.from_text"></button>
+                  <button type="button" data-value="video" data-i18n="cover.from_video"></button>
+                  <button type="button" data-value="photo" data-i18n="cover.from_photo"></button>
+                </div>
+                <div id="cover-reel-card" hidden>
+                  <div class="cover-reels" id="cover-reels" role="group" data-i18n-aria="cover.from_video"></div>
+                  <p class="lab-note" id="cover-video-hint"></p>
+                </div>
+                <div id="cover-photo-card" hidden>
+                  <div id="scene-inputs" class="lab-references"></div>
+                  <div class="lab-order" id="scene-preview-wait" hidden>
+                    <p class="lab-note" id="scene-preview-status" role="status"></p>
+                    <button class="btn-soft" type="button" id="scene-preview-retry" data-i18n="scene.preview_retry" hidden></button>
+                  </div>
+                  <div id="scene-selected" hidden>
+                    <button type="button" id="scene-open"><img id="scene-preview" alt=""><span data-i18n="scene.selected"></span></button>
+                    <button type="button" id="scene-remove" class="icon-btn" data-i18n-aria="photo.remove"><svg width="18" height="18"><use href="#i-close"/></svg></button>
+                  </div>
+                  <div class="scene-actions">
+                    <button type="button" id="scene-choose" data-i18n="scene.choose"></button>
+                    <button type="button" id="scene-upload" data-i18n="scene.upload" hidden></button>
+                  </div>
+                </div>
+              </div>
+              <div class="lab-compose cover-brief">
+                <div class="lab-head">
+                  <label class="lab-label" for="cover-text" data-i18n="cover.caption"></label>
+                  <span class="lab-note" id="cover-count"></span>
+                </div>
+                <input id="cover-text" type="text" autocomplete="off" dir="auto" data-i18n-placeholder="cover.caption_example" />
+                <label class="lab-label" for="scene-prompt" data-i18n="scene.prompt"></label>
+                <textarea id="scene-prompt" rows="3" maxlength="4000" dir="auto" data-i18n-placeholder="scene.example"></textarea>
+              </div>
+              <div class="lab-order">
+                <p class="lab-note" id="cover-hint"></p>
+                <p class="lab-warning" id="scene-status" role="alert"></p>
+                <button type="button" class="lab-action" id="cover-go" aria-describedby="cover-hint" disabled></button>
+              </div>
             </div>
-            <button type="button" id="scene-selected" hidden>
-              <img id="scene-preview" alt="">
-              <span id="scene-reuse"></span>
-            </button>
-            <div class="scene-actions">
-              <button class="link-hint" type="button" id="scene-again" data-i18n="scene.again" hidden></button>
-              <button class="link-hint" type="button" id="scene-choose" data-i18n="scene.choose"></button>
-            </div>
-          </section>
-          <div class="card pad" id="cover-reel-card">
-            <div class="label" data-i18n="cover.reel">Ролик</div>
-            <div class="cover-reels" id="cover-reels"></div>
           </div>
-
-          <div class="card pad cover-styles">
-            <div class="cover-grid" id="cover-grid" role="radiogroup" data-i18n-aria="cover.all"></div>
-            <div class="cover-grid__foot">
-              <button class="link-hint" type="button" id="cover-shuffle"><svg width="16" height="16"><use href="#i-dice"/></svg><span data-i18n="cover.random">Случайные</span></button>
-              <button class="link-quiet" type="button" id="cover-all"></button>
-            </div>
-          </div>
-
-          <div class="card pad">
-            <div class="cover-head"><h3 data-i18n="cover.caption">Надпись</h3><span class="muted" id="cover-count"></span></div>
-            <div class="field">
-              <input class="field__input" id="cover-text" type="text" autocomplete="off" enterkeyhint="done" data-i18n-aria="cover.caption" />
-              <button class="icon-btn icon-btn--sm" type="button" id="cover-clear" data-i18n-aria="close" hidden><svg width="15" height="15"><use href="#i-close"/></svg></button>
-            </div>
-          </div>
-
-
-
-          <div class="lab-order" id="scene-render" hidden>
-            <p class="lab-note" id="scene-render-status" role="status"></p>
-            <button type="button" class="btn-soft" id="scene-result" data-i18n="scene.render" hidden></button>
-          </div>
-          <button class="cta" id="cover-go" type="button">
-            <span class="cta__title" id="cover-go-title"></span>
-            <span class="cta__sub" id="cover-go-sub"></span>
-          </button>
         </section>
 
         <!-- ============================================================ Монтаж -->

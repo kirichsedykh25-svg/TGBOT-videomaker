@@ -118,7 +118,7 @@ async def on_legacy_web_app(message: Message, bot: Bot) -> None:
 
 
 # Инлайн-кнопки под сообщениями меню: `menu:<действие>`.
-INLINE_ACTIONS = ("start", "referral", "faq", "operator", "partner", "ref_terms")
+INLINE_ACTIONS = ("start", "referral", "faq", "operator", "partner", "ref_terms", "video_soon")
 
 
 @router.callback_query(lambda c: bool(c.data) and c.data.startswith("menu:"))
@@ -131,6 +131,9 @@ async def on_inline(callback: CallbackQuery, bot: Bot) -> None:
         await callback.answer()
         return
     db_user = await _db_user(callback.from_user)
+    if action == "video_soon":
+        await callback.answer(t("video.coming_soon", lang_of(db_user)), show_alert=True)
+        return
     await callback.answer()
     log.info("инлайн-кнопка %r от %s", action, callback.from_user.id)
     await run_action(action, callback.message, db_user, bot, user=callback.from_user)

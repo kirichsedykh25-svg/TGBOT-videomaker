@@ -25,3 +25,13 @@ street.webp https://images.unsplash.com/photo-1517841905240-472988babdf9
 snow.webp https://images.unsplash.com/photo-1531366936337-7c912a4589a7
 house.webp https://images.unsplash.com/photo-1600585154340-be6161a56a0c
 coffee.webp https://images.unsplash.com/photo-1495474472287-4d71bcdd2085
+
+cover-cinema.webp, cover-editorial.webp, cover-collage.webp, cover-neon.webp
+Original ClipLy style previews generated with built-in ImageGen as a four-panel strip.
+Prompt:
+One single wide contact strip, aspect ratio 2.25:1, made up of EXACTLY FOUR equal-width vertical 9:16 Reels cover artworks edge to edge in a row, boundaries exactly at 25%, 50% and 75%. For a professional creator app's style chooser, four individually composed, ambitious, stunningly good art-directed posters with huge legible Cyrillic typography integrated within the scene. Four completely independent full-bleed rectangular artworks touching each other, no gaps, padding, frames or borders. NOT a mockup, no UI. Within each panel, leave breathing space above and below, only ONE title, centered horizontally inside that panel, inset 10% from panel sides. No other text anywhere.
+1. Left quarter: CINEMATIC travel adventure film poster of a tiny orange-jacket mountaineer beneath a towering sharply backlit snowy mountain, warm bright orange blazing sunset cutting across dark teal jagged peaks, depth, moody analog film texture. Big tightly kerned cream condensed bold title "ВЫШЕ" over "ОБЛАКОВ" placed in central dark negative space, figure hero below.
+2. Second quarter: MAGAZINE, pale blush ivory background, editorial studio closeup of a striking young adult female fashion model with slicked-back hair, red sunglasses, red couture high collar, looking over her shoulder. Stylish elegant oversized high contrast black serif Cyrillic headline "СВОЙ" over "СТИЛЬ" above face, partially behind her hair like a luxurious glossy magazine masthead.
+3. Third quarter: POP, high-energy street sports graphic collage: dramatic perspective of a male adult skater doing a trick in the air, sharp cut-out photo, torn paper, acid chartreuse background, black ink texture, cobalt marker doodles. Huge slanted bold black letters "БЕЗ" over "ПРАВИЛ" in lower middle, expressive graphic composition.
+4. Right quarter: NEON futuristic sound artwork, mysterious close-up side profile of an adult male DJ with headphones, dramatic saturated blue and hot pink lighting, light trails, dark purple night. Large luminous italic futuristic white heading "НОЧНОЙ" over "РИТМ" across the dark lower middle.
+Each title should be spelled precisely as written without quote marks. Absolutely no tiny filler copy, signatures, brands, watermark, icon, or small print. No panel overlaps. All four pictures fill the entire image.

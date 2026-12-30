@@ -144,18 +144,14 @@ def share_keyboard(link: str, lang: str | None = None, *, partner: bool = False)
 
 
 def welcome_inline_keyboard(lang: str | None = None) -> InlineKeyboardMarkup:
-    """Три прямых входа в Mini App. Без туннеля доступен только монтаж в чате."""
+    """Монтаж и фото открывают Mini App, видео показывает уведомление в чате."""
     kb = InlineKeyboardBuilder()
-    for section, label in (
-        ("edit", "btn.edit_reel"),
-        ("photo", "btn.generate_photo"),
-        ("video-gen", "btn.generate_video"),
-    ):
-        url = _app_url(section)
-        if not url:
-            kb.button(text=t("btn.send_help", lang), callback_data="menu:start", style="success")
-            break
-        kb.button(text=t(label, lang), web_app=WebAppInfo(url=url), style="success")
+    if _webapp_url:
+        for section, label in (("edit", "btn.edit_reel"), ("photo", "btn.generate_photo")):
+            kb.button(text=t(label, lang), web_app=WebAppInfo(url=_app_url(section)), style="success")
+        kb.button(text=t("btn.generate_video", lang), callback_data="menu:video_soon", style="success")
+    else:
+        kb.button(text=t("btn.send_help", lang), callback_data="menu:start", style="success")
     kb.adjust(1)
     return kb.as_markup()
 

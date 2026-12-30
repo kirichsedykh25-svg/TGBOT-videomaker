@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
 
@@ -59,13 +60,28 @@ class EditPhoto(PhotoParams):
 
 
 UploadKey = Annotated[str, Field(min_length=1, max_length=128)]
-COVER_SIZES = {"portrait": "864x1536", "square": "1024x1024", "landscape": "1536x864"}
+StudioPrompt = Annotated[str, StringConstraints(
+    strip_whitespace=True, min_length=1, max_length=4000, pattern=r"^[^\x00]*$",
+)]
+STUDIO_SIZES = {
+    "portrait": "864x1536", "square": "1024x1024", "landscape": "1536x864",
+    "avatar": "1024x1024", "infographic": "1024x1536", "banner": "1536x864", "replace": "auto",
+}
+# Order matters: the first file is the image being edited, not a style example.
+STUDIO_ROLES = {
+    "avatar": ("subject", "style"), "cover": ("subject", "style"),
+    "infographic": ("subject", "style"), "banner": ("subject", "style"),
+    "replace": ("template", "subject"),
+    "poster": ("subject", "style"),
+}
+
+
+def studio_keys(spec: dict) -> dict[str, str]:
+    return {r: spec[r + "_key"] for r in STUDIO_ROLES[spec["mode"]] if r + "_key" in spec}
 
 
 class StudioPhoto(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-
-    style_key: UploadKey | None = None
 
     @model_validator(mode="after")
     def _omit_unused(self) -> Self:
@@ -76,30 +92,85 @@ class StudioPhoto(BaseModel):
     def job_spec(self) -> dict:
         spec = self.model_dump(exclude_unset=True)
         spec.setdefault("prompt", "")
-        size = COVER_SIZES[spec.pop("format", "square")]
+        size = STUDIO_SIZES[spec.pop("format", spec["mode"])]
         return dict(spec, size=size, quality="high", output_format="png", background="opaque")
 
 
-class AvatarPhoto(StudioPhoto):
-    mode: Literal["avatar"]
+class PortraitPhoto(StudioPhoto):
     subject_key: UploadKey
+    style_key: UploadKey | None = None
+
+
+class AvatarPhoto(PortraitPhoto):
+    mode: Literal["avatar"]
+    # Old clients request a circle-safe portrait, not a pre-cut PNG.
+    shape: Literal["square", "rounded", "circle", "hexagon"] | None = None
+
+
+class DesignPhoto(PortraitPhoto):
+    mode: Literal["infographic", "banner"]
+    prompt: StudioPrompt
+
+
+class ReplacePerson(StudioPhoto):
+    mode: Literal["replace"]
+    subject_key: UploadKey
+    template_key: UploadKey
+    prompt: StudioPrompt | None = None
 
 
 class CoverPhoto(StudioPhoto):
     mode: Literal["cover"]
     subject_key: UploadKey | None = None
+    style_key: UploadKey | None = None
     format: Literal["portrait", "square", "landscape"]
-    prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    prompt: StudioPrompt
+
+
+COVER_STYLES = {
+    "cinema": ("Кино", "Cinema"),
+    "editorial": ("Журнал", "Editorial"),
+    "collage": ("Коллаж", "Collage"),
+    "neon": ("Неон", "Neon"),
+}
+COVER_HEADLINE = 80
+
+
+class GeneratedCover(BaseModel):
+    """One finished cover. Never send an old local-render request to an external model."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source: Literal["generate"]
+    format: Literal["portrait", "square", "landscape"] = "portrait"
+    style: str = "cinema"
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=COVER_HEADLINE)] = ""
+    prompt: Annotated[str, StringConstraints(
+        strip_whitespace=True, max_length=4000, pattern=r"^[^\x00]*$",
+    )] = ""
+    job_id: UUID | None = None
+    photo_job_id: UUID | None = None
+    subject_key: UploadKey | None = None
+    style_key: UploadKey | None = None
 
     @model_validator(mode="after")
-    def _valid_scene(self) -> Self:
-        if "\0" in self.prompt:
-            raise ValueError("invalid prompt")
+    def _consistent(self) -> Self:
+        if any(getattr(self, name) is None for name in self.model_fields_set):
+            raise ValueError("omit unused fields")
+        sources = (self.job_id, self.photo_job_id, self.subject_key)
+        if sum(bool(source) for source in sources) > 1:
+            raise ValueError("choose one subject")
+        if not (self.text or self.prompt or any(sources)) or "\0" in self.text:
+            raise ValueError("missing or invalid brief")
+        if self.style not in COVER_STYLES and self.style != "custom":
+            raise ValueError("unknown cover style")
+        if (self.style == "custom") != bool(self.style_key):
+            raise ValueError("custom style needs a reference")
         return self
 
 
 PHOTO_ORDER = TypeAdapter(Annotated[
-    GeneratePhoto | EditPhoto | AvatarPhoto | CoverPhoto, Field(discriminator="mode"),
+    GeneratePhoto | EditPhoto | AvatarPhoto | DesignPhoto | ReplacePerson | CoverPhoto,
+    Field(discriminator="mode"),
 ])
 
 

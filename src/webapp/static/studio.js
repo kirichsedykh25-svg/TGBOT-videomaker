@@ -14,6 +14,8 @@ const studio = (() => {
   const source = { photo: null, motion: null };
   const strokes = [];
   let avatarRefs;
+  let avatarMode = "avatar", avatarShape = "rounded";
+  const briefs = { replace: "", infographic: "", banner: "" };
   let drawing = null;
 
   function choice(value, contents) {
@@ -59,9 +61,10 @@ const studio = (() => {
   function renderMode() {
     const edit = !!source.photo;
     markChoice($("#photo-modes"), mode);
+    $("#photo-modes").hidden = mode === "avatar";
     $("#avatar-panel").hidden = mode !== "avatar";
     $("#photo-workspace").hidden = mode === "avatar";
-    if (mode === "avatar") { updateCta(); return; }
+    if (mode === "avatar") { renderAvatar(); return; }
     $("#photo-ideas").hidden = mode !== "gallery" || selecting;
     $("#photo-library").hidden = mode !== "mine" || selecting;
     $("#photo-preview").hidden = !edit;
@@ -91,8 +94,11 @@ const studio = (() => {
     const cost = config?.cost || 0;
     const short = config?.enabled && cost > state.boot.user.balance;
     if (mode === "avatar") {
-      $("#avatar-go").disabled = !config?.enabled || submitting || !avatarRefs.ready();
-      $("#avatar-go").textContent = orderLabel(short ? "cta.topup" : "avatar.go", submitting);
+      const prompt = $("#avatar-prompt");
+      const action = avatarMode === "avatar" ? "avatar.go" : "avatar." + avatarMode + ".go";
+      $("#avatar-go").disabled = !config?.enabled || submitting || !avatarRefs.ready() ||
+        (prompt.required && !prompt.value.trim());
+      $("#avatar-go").textContent = orderLabel(short ? "cta.topup" : action, submitting);
       $("#avatar-notice").textContent = tr(config?.enabled ? "ref.notice" : "ref.offline");
       return;
     }
@@ -103,7 +109,9 @@ const studio = (() => {
     const fileError = !!$("#photo-file-error").textContent;
     $("#photo-dismiss").hidden = !fileError || !!source.photo?.failed;
     $("#photo-dismiss").textContent = tr(source.photo ? "photo.keep" : "photo.skip");
-    $("#photo-notice").textContent = tr(!config?.enabled ? "photo.offline" : length > 4000 ? "photo.too_long" : "photo.notice");
+    const notice = $("#photo-notice");
+    notice.textContent = !config?.enabled ? tr("photo.offline") : length > 4000 ? tr("photo.too_long") : "";
+    notice.hidden = !notice.textContent;
     $("#photo-go").disabled = !config?.enabled || submitting || readingPhoto || fileError || !!drawing ||
       (!short && (!length || length > 4000 || (source.photo && !source.photo.key)));
     const action = source.photo ? "photo.change" : "photo.create";
@@ -180,14 +188,19 @@ const studio = (() => {
     if (submitting || $(avatar ? "#avatar-go" : "#photo-go").disabled) return;
     if (state.boot.photo.cost > state.boot.user.balance) { go("tariffs"); return; }
     const picture = avatar ? null : source.photo;
-    const body = avatar ? { mode } : { mode: picture ? "edit" : "generate", prompt: composedPrompt(), size,
+    const body = avatar ? { mode: avatarMode } : { mode: picture ? "edit" : "generate", prompt: composedPrompt(), size,
       quality: "auto", output_format: "png", background: "auto" };
+    if (avatar) {
+      const brief = $("#avatar-prompt").value.trim();
+      if (avatarMode === "avatar") body.shape = avatarShape;
+      else if (brief) body.prompt = brief;
+    }
     if (!avatar && example) body.reference = example.id;
     if (picture && strokes.length) body.strokes = strokes;
     submitting = true;
     const error = $(avatar ? "#avatar-error" : "#photo-error");
     error.textContent = "";
-    const controls = $(avatar ? "#avatar-inputs" : "#photo-workspace");
+    const controls = $(avatar ? "#avatar-panel" : "#photo-workspace");
     controls.inert = true;
     $("#photo-modes").inert = true;
     updateCta();
@@ -266,11 +279,12 @@ const studio = (() => {
   // the thumbnail has its own short-lived URL and never becomes an input.
   function initReferences(prefix, update) {
     const container = $("#" + prefix + "-inputs");
-    const fields = ["subject", "style"].map(role => {
+    const roles = prefix === "avatar" ? ["subject", "template", "style"] : ["subject", "style"];
+    const fields = roles.map(role => {
       const id = prefix + "-" + role;
-      const required = prefix === "avatar" && role === "subject";
-      const label = role === "style" ? "ref.style" : prefix + ".subject";
-      const hint = role === "style" ? "ref.hint" : prefix + ".hint";
+      const required = prefix === "scene" || role !== "style";
+      const label = role === "style" && prefix === "avatar" ? "ref.style" : prefix + "." + role;
+      const hint = role === "subject" ? prefix + ".hint" : label === "ref.style" ? "ref.hint" : label + "_hint";
       const preview = el("img", { id: id + "-preview", alt: "", hidden: true });
       const input = el("input", { type: "file", id: id + "-input", hidden: true, accept: "image/jpeg,image/png,image/webp" });
       const add = icon("plus", 23);
@@ -281,9 +295,14 @@ const studio = (() => {
       const remove = el("button", { type: "button", id: id + "-remove", class: "ref-remove", hidden: true }, icon("close", 18));
       const error = el("p", { class: "lab-warning", role: "alert" });
       const meter = el("progress", { max: 100, hidden: true, "aria-labelledby": id + "-hint" });
-      container.append(el("div", { class: "ref-field" }, [input, pick, remove, meter, error]));
+      const field = el("div", { class: "ref-field" }, [input, pick, remove, meter, error]);
+      ($("#" + id + "-slot") || container).append(field);
       let revision = 0, reading = false, file = null;
       function relabel() {
+        if (prefix === "avatar") {
+          if (role === "template") field.hidden = avatarMode !== "replace";
+          if (role === "style") field.hidden = avatarMode === "replace";
+        }
         pick.setAttribute("aria-label", tr(file ? "photo.replace" : "photo.pick") + ": " + tr(label));
         remove.setAttribute("aria-label", tr("photo.remove") + ": " + tr(label));
         pick.querySelector("small").textContent = tr(file ? "photo.replace" : hint);
@@ -293,6 +312,11 @@ const studio = (() => {
         if (preview.src) URL.revokeObjectURL(preview.src);
         if (url) preview.src = url;
         else preview.removeAttribute("src");
+        if (prefix === "avatar") {
+          if (role === "subject") $(".avatar-after").src = url || imagePath("avatar");
+          if (role === "template") $(".avatar-before").src = url || imagePath("portrait");
+          $("#avatar-error").textContent = "";
+        }
         file = next;
         reading = false;
         remove.hidden = preview.hidden = !file;
@@ -321,7 +345,7 @@ const studio = (() => {
         }
       });
       async function upload(body) {
-        if (!file) return;
+        if (field.hidden || !file) return;
         const status = pick.querySelector("small");
         meter.hidden = false;
         meter.removeAttribute("value");
@@ -340,11 +364,17 @@ const studio = (() => {
           relabel();
         }
       }
-      return { relabel, ready: () => !reading && (!required || !!file), upload };
+      return {
+        relabel, ready: () => field.hidden || (!reading && (!required || (!!file && !error.textContent))), upload,
+        show: roles => { field.hidden = !roles.includes(role); },
+        replace(picture) { revision++; set(picture.file, picture.url); },
+      };
     });
     return {
       ready: () => fields.every(field => field.ready()),
       relabel: () => fields.forEach(field => field.relabel()),
+      show: roles => fields.forEach(field => field.show(roles)),
+      setSubject: picture => fields[0].replace(picture),
       async upload(body) {
         for (const field of fields) await field.upload(body);
       },
@@ -535,7 +565,7 @@ const studio = (() => {
         onclick: () => openPlayer(job) }, jobThumb(job))));
   }
 
-  async function editResult(job, button) {
+  async function editResult(job, button, asAvatar = false) {
     if (submitting || button.disabled) return;
     button.disabled = true;
     try {
@@ -545,6 +575,11 @@ const studio = (() => {
       if (!response.ok) throw new Error();
       const picture = await readPicture(await response.blob());
       if (!button.isConnected) { URL.revokeObjectURL(picture.url); return; }
+      if (asAvatar) {
+        avatarRefs.setSubject(picture);
+        openAvatar({ mode: "infographic" });
+        return;
+      }
       mode = "gallery";
       example = null;
       $("#photo-prompt").value = "";
@@ -590,9 +625,38 @@ const studio = (() => {
     $("#motion-duration").addEventListener("change", renderMotionFrame);
   }
 
-  function openAvatar() {
+  function renderAvatar() {
+    const portrait = avatarMode === "avatar";
+    const panel = $("#avatar-panel");
+    panel.dataset.mode = avatarMode;
+    panel.dataset.shape = avatarShape;
+    markChoice($("#avatar-modes"), avatarMode);
+    markChoice($("#avatar-shapes"), avatarShape);
+    const key = portrait ? "avatar" : "avatar." + avatarMode;
+    $("#avatar-title").textContent = tr(portrait ? "avatar.title" : avatarTitles[avatarMode]);
+    $("#avatar-description").textContent = tr(portrait && avatarShape === "square" ? "avatar.full" : key + ".look");
+    const sizes = { avatar: "1024 × 1024", infographic: "1024 × 1536", banner: "1536 × 864", replace: tr("avatar.replace.size") };
+    $("#avatar-size").textContent = sizes[avatarMode] + " · PNG";
+    $("#avatar-crop").hidden = !portrait;
+    $("#avatar-brief").hidden = portrait;
+    const prompt = $("#avatar-prompt");
+    prompt.required = avatarMode === "infographic" || avatarMode === "banner";
+    if (!portrait) {
+      $("#avatar-brief label").textContent = tr(key + ".prompt");
+      prompt.placeholder = tr(key + ".example");
+      prompt.value = briefs[avatarMode];
+    }
+    avatarRefs.relabel();
+    updateCta();
+  }
+
+  function openAvatar(draft = {}) {
     if (submitting) return;
     mode = "avatar";
+    avatarMode = draft.mode || avatarMode;
+    if (draft.shape) avatarShape = draft.shape;
+    if (avatarMode !== "avatar" && draft.prompt != null) briefs[avatarMode] = draft.prompt;
+    $("#avatar-error").textContent = "";
     haptic();
     go("photo");
   }
@@ -612,7 +676,21 @@ const studio = (() => {
   function init() {
     window.visualViewport?.addEventListener("resize", syncHeight, { passive: true });
     avatarRefs = initReferences("avatar", updateCta);
-    $("#avatar-entry").addEventListener("click", openAvatar);
+    $("#avatar-entry").addEventListener("click", () => openAvatar());
+    select("#avatar-modes", value => {
+      avatarMode = value;
+      $("#avatar-error").textContent = "";
+      renderAvatar();
+    });
+    select("#avatar-shapes", value => {
+      avatarShape = value;
+      renderAvatar();
+    });
+    $("#avatar-prompt").addEventListener("input", event => {
+      briefs[avatarMode] = event.target.value;
+      $("#avatar-error").textContent = "";
+      updateCta();
+    });
     $('.hero[data-nav="photo"]').addEventListener("click", () => {
       if (!submitting && mode === "avatar") mode = "gallery";
     });
@@ -664,7 +742,6 @@ const studio = (() => {
   function render(screen) {
     if (screen === "video-gen") { renderMotion(); return; }
     syncHeight();
-    avatarRefs.relabel();
     renderOptions();
     renderMode();
     renderRecent();

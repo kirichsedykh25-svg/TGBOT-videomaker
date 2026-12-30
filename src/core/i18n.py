@@ -253,6 +253,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "start.welcome": {"ru": "Привет! Что создадим сегодня? 👇", "en": "Hi! What shall we create today? 👇"},
     "btn.edit_reel": {"ru": "🎬 Смонтировать ролик", "en": "🎬 Edit a reel"},
     "btn.generate_photo": {"ru": "📷 Генерировать фото", "en": "📷 Generate a photo"},
+    "video.coming_soon": {"ru": "Скоро добавим генерацию видео!", "en": "Video generation is coming soon!"},
     "btn.generate_video": {"ru": "🎥 Генерировать видео", "en": "🎥 Generate a video"},
     "start.upload_chat": {"ru": "Пришлите видео в этот чат.", "en": "Send a video in this chat."},
     "btn.send_help": {"ru": "Как отправить видео", "en": "How to send a video"},
@@ -605,12 +606,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "The photo studio is temporarily unavailable. Try later. No tokens were charged.",
     },
     "err.photo_moderation": {
-        "ru": "Запрос не прошёл проверку безопасности OpenAI. Измените описание или фото. Токены не списаны.",
-        "en": "This request failed OpenAI’s safety check. Change the prompt or image. No tokens were charged.",
+        "ru": "Запрос не прошёл проверку безопасности. Измените описание или фото. Токены не списаны.",
+        "en": "This request failed the safety check. Change the prompt or image. No tokens were charged.",
     },
     "err.photo_timeout": {
-        "ru": "OpenAI не ответил вовремя. Попробуйте позже. Токены не списаны.",
-        "en": "OpenAI did not respond in time. Try later. No tokens were charged.",
+        "ru": "Не удалось обработать фото вовремя. Попробуйте позже. Токены не списаны.",
+        "en": "Photo processing timed out. Try later. No tokens were charged.",
     },
     "err.photo_failed": {
         "ru": "Не получилось обработать фото. Попробуйте ещё раз. Токены не списаны.",
@@ -640,6 +641,8 @@ TEXTS: dict[str, dict[str, str]] = {
                           "en": "The cover is unavailable. Try opening it later."},
     "api.cover_bad": {"ru": "Не получилось принять заказ обложки. Попробуйте ещё раз.",
                       "en": "Couldn't take the cover order. Please try again."},
+    "api.cover_disabled": {"ru": "Генерация обложек временно недоступна.",
+                           "en": "Cover generation is temporarily unavailable."},
     "photo.accepted": {"ru": "Готовлю фото…", "en": "Preparing your photo…"},
     "api.photo_bad": {"ru": "Проверьте описание, параметры фото и выделенную область.",
                       "en": "Check the prompt, image settings and selected area."},

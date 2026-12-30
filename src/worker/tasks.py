@@ -30,7 +30,7 @@ from sqlalchemy.exc import DBAPIError
 from src.core.config import CLAIMED_PREFIX, EDIT_MUSIC_PREFIX, MUSIC_PREFIX, UPLOAD_PREFIX, settings
 from src.core.i18n import t
 from src.core.logging import setup_logging
-from src.core.photo_request import current_upload, own_media_key
+from src.core.photo_request import STUDIO_ROLES, STUDIO_SIZES, current_upload, own_media_key, studio_keys
 from src.core.progress import display_progress
 from src.db import audit, repo
 from src.db.models import JobStatus
@@ -260,43 +260,59 @@ async def build_version(
     )
 
 
+@asynccontextmanager
+async def _photo_stage(publish: Any, stage: str) -> AsyncIterator[None]:
+    """Пишем статус параллельно работе, но не оставляем запись после завершения этапа."""
+    started = time.monotonic()
+    status = asyncio.create_task(publish(t(f"stage.{stage}", "ru"), 0.0, stage))
+    try:
+        yield
+    finally:
+        try:
+            await status
+        except Exception as exc:
+            # Даже если БД не приняла промежуточный статус, не теряем результат.
+            log.warning("photo: progress stage=%s error=%s", stage, type(exc).__name__)
+        log.info("photo: stage=%s elapsed=%.2fs", stage, time.monotonic() - started)
+
+
 async def build_photo(job: Any, work: Path, publish: Any) -> str:
     """В OpenAI уходит только собственный нормализованный файл, не URL из заказа."""
     spec = job.options["photo"]
     keys = {}
     if spec["mode"] == "edit":
         keys["input"] = spec.get("photo_key")
-    elif spec["mode"] in ("avatar", "cover"):
-        keys = {r: spec[r + "_key"] for r in ("subject", "style") if r + "_key" in spec}
+    elif spec["mode"] in STUDIO_ROLES:
+        keys = studio_keys(spec)
     paths = {}
     if keys:
         if any(not own_media_key(job.user_id, key) or (
                 role != "input" and not current_upload(key, settings.storage_retention_days)
         ) for role, key in keys.items()):
             raise photo.PhotoError("photo_input")
-        await publish(t("stage.download", "ru"), 0.0, "download")
-        for role, key in keys.items():
-            paths[role] = work / f"{role}.jpg"
-            try:
-                await storage.download(key, paths[role])
-            except FileNotFoundError:
-                raise photo.PhotoError("photo_input") from None
+        async with _photo_stage(publish, "download"):
+            for role, key in keys.items():
+                paths[role] = work / f"{role}.jpg"
+                try:
+                    await storage.download(key, paths[role])
+                except FileNotFoundError:
+                    raise photo.PhotoError("photo_input") from None
 
     stage = "photo_edit" if keys else "photo_generate"
-    await publish(t(f"stage.{stage}", "ru"), 0.0, stage)
-    original = await photo.make_photo(
-        spec, paths.pop("input", None), references=paths,
-        api_key=settings.openai_api_key, model=settings.photo_model,
-    )
-    fmt = spec["output_format"]
-    name = "photo." + {"jpeg": "jpg", "png": "png", "webp": "webp"}[fmt]
-    out = work / name
-    await asyncio.to_thread(out.write_bytes, original)
-    await publish(t("stage.upload", "ru"), 0.0, "upload")
-    key = storage.key_for(RESULTS, str(job.id), name)
-    await through_outage(
-        "загрузка фото", lambda: storage.upload(out, key, content_type=f"image/{fmt}"),
-    )
+    async with _photo_stage(publish, stage):
+        original = await photo.make_photo(
+            spec, paths.pop("input", None), references=paths,
+            api_key=settings.openai_api_key, model=settings.photo_model,
+        )
+    async with _photo_stage(publish, "upload"):
+        fmt = spec["output_format"]
+        name = "photo." + {"jpeg": "jpg", "png": "png", "webp": "webp"}[fmt]
+        out = work / name
+        await asyncio.to_thread(out.write_bytes, original)
+        key = storage.key_for(RESULTS, str(job.id), name)
+        await through_outage(
+            "загрузка фото", lambda: storage.upload(out, key, content_type=f"image/{fmt}"),
+        )
     return key
 
 
@@ -306,7 +322,7 @@ def _private_image_failure(job: Any) -> str | None:
         return "photo_failed"
     if getattr(job, "kind", None) == "cover":
         spec = (getattr(job, "options", None) or {}).get("cover") or {}
-        if spec.get("source") == "ai":
+        if spec.get("source") in ("ai", "generate"):
             return "cover_failed"
     return None
 
@@ -334,16 +350,68 @@ async def _fail_image(
     return failed
 
 
-async def build_cover(job: Any, work: Path, publish: Any) -> str:
-    """Обложка для ролика: кадр исходника (или фото человека) + надпись в стиле.
+def _cover_needs_download(spec: dict) -> bool:
+    if spec.get("source") != "generate":
+        return spec.get("source") != "graphic"
+    return any(spec.get(key) for key in ("subject_key", "style_key", "job_id", "photo_job_id"))
 
-    Задача обложки (`Job.kind == "cover"`) несёт заказ в `options["cover"]`:
-    стиль, текст и, если человек прислал своё фото, ключ файла. Возвращает ключ
-    готовой картинки в хранилище.
-    """
+
+async def _generate_cover(job: Any, work: Path, publish: Any) -> str:
+    from src.pipeline.cover import export_poster, prepare_subject
+
+    spec = job.options["cover"]
+    days = settings.storage_retention_days
+    params = dict(spec, mode="poster", size=STUDIO_SIZES[spec["format"]],
+                  quality="high", output_format="png", background="opaque")
+    refs = {}
+    if _cover_needs_download(spec):
+        async with _photo_stage(publish, "download"):
+            for role, key in studio_keys(params).items():
+                if not own_media_key(job.user_id, key) or not current_upload(key, days):
+                    raise photo.PhotoError("photo_input")
+                refs[role] = work / f"{role}.jpg"
+                await storage.download(key, refs[role])
+            if spec.get("photo_job_id"):
+                master = await repo.get_job(spec["photo_job_id"])
+                key = photo.reusable_key(master, job.user_id, days)
+                if not key:
+                    raise photo.PhotoError("photo_input")
+                src = work / "master"
+                await storage.download(key, src)
+                await asyncio.to_thread(photo.check_input, src, result=True)
+                refs["subject"] = work / "subject.jpg"
+                await asyncio.to_thread(prepare_subject, src, refs["subject"], from_video=False)
+            elif spec.get("job_id"):
+                origin = await source_job(job)
+                if origin.user_id != job.user_id or origin.kind != "video":
+                    raise photo.PhotoError("photo_input")
+                src = await fetch_source(origin, work / "source.mp4")
+                if getattr(origin, "source_parts", None):
+                    src = await join_source_parts(origin, src, work)
+                refs["subject"] = work / "subject.jpg"
+                await asyncio.to_thread(prepare_subject, src, refs["subject"], from_video=True)
+
+    out = work / "cover.jpg"
+    async with _photo_stage(publish, "cover"):
+        data = await photo.make_photo(
+            params, None, references=refs, api_key=settings.openai_api_key, model=settings.photo_model,
+        )
+        await asyncio.to_thread(export_poster, data, out, spec["format"])
+    async with _photo_stage(publish, "upload"):
+        key = storage.key_for(RESULTS, str(job.id), out.name)
+        await through_outage(
+            "загрузка обложки", lambda: storage.upload(out, key, content_type="image/jpeg"),
+        )
+    return key
+
+
+async def build_cover(job: Any, work: Path, publish: Any) -> str:
+    """Новые обложки генерируются целиком. Старые заказы завершаем локально."""
+    spec = (job.options or {}).get("cover") or {}
+    if spec.get("source") == "generate":
+        return await _generate_cover(job, work, publish)
     from src.pipeline.cover import CoverError, make_cover
 
-    spec = (job.options or {}).get("cover") or {}
     if spec.get("source") != "graphic":
         await publish("Скачиваю файл", 0.0, "download")
     if spec.get("source") == "graphic":
@@ -621,7 +689,7 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
                 # Обложка — та же задача по жизненному циклу (полоса, возврат
                 # токенов, доставка в чат), но без монтажа.
                 spec = (job.options or {}).get("cover") or {}
-                if spec.get("source") != "graphic":
+                if _cover_needs_download(spec):
                     steps.append("download")
                 steps.extend(["cover", "upload"])
                 result_key = await build_cover(job, work, publish)

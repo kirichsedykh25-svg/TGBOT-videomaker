@@ -38,14 +38,15 @@ def _rows(markup):
     ("ru", ["🎬 Смонтировать ролик", "📷 Генерировать фото", "🎥 Генерировать видео"]),
     ("en", ["🎬 Edit a reel", "📷 Generate a photo", "🎥 Generate a video"]),
 ])
-def test_welcome_buttons_open_the_three_tools_even_with_channel_configured(lang, labels):
+def test_welcome_offers_two_tools_and_video_alert_even_with_channel_configured(lang, labels):
     kb = keyboards.welcome_inline_keyboard(lang)
     assert _rows(kb) == [[(label, "success")] for label in labels]
-    assert [row[0].web_app.url for row in kb.inline_keyboard] == [
+    assert [row[0].web_app.url for row in kb.inline_keyboard[:2]] == [
         f"https://example.trycloudflare.com/?screen={screen}"
-        for screen in ("edit", "photo", "video-gen")
+        for screen in ("edit", "photo")
     ]
-    assert all(not row[0].callback_data and not row[0].url for row in kb.inline_keyboard)
+    video = kb.inline_keyboard[2][0]
+    assert video.callback_data == "menu:video_soon" and not video.web_app
 
 
 def test_welcome_falls_back_to_chat_without_current_app_url():
@@ -185,7 +186,7 @@ async def test_every_inline_button_answers(monkeypatch, action):
     answered = []
 
     async def cb_answer(*a, **k):
-        answered.append(True)
+        answered.append((a, k))
 
     callback = SimpleNamespace(
         data=f"menu:{action}", message=msg, answer=cb_answer,
@@ -193,6 +194,10 @@ async def test_every_inline_button_answers(monkeypatch, action):
     )
     assert Message  # настоящий тип подменён двойником только внутри menu
     await menu.on_inline(callback, bot=_Bot())
+    if action == "video_soon":
+        assert answered == [((t("video.coming_soon", "ru"),), {"show_alert": True})]
+        assert not msg.sent
+        return
     assert answered and msg.sent, action
     if action == "start":
         (text, markup), = msg.sent
