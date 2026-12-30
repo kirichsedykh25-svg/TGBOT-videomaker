@@ -75,7 +75,14 @@ def cut_times(edl: EDL, *, apply_cuts: bool, duration: float) -> list[float]:
 
 def _matched_times(edl: EDL, timeline: Timeline) -> list[float]:
     leads = picture_advances(edl)
-    return [timeline.map(t) - leads.get(t, 0.0) for t in matched_starts(edl)]
+    # The picture can change up to 350 ms before the new phrase. Protect
+    # both clocks, otherwise the first word can trigger a second, late kick.
+    times = set()
+    for t in matched_starts(edl):
+        audio = timeline.map(t, clamp=False)
+        if audio is not None:
+            times.update((audio, audio - leads.get(t, 0.0)))
+    return sorted(times)
 
 
 def _scene_guards(plan: Any) -> list[tuple[float, float]]:

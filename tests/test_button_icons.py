@@ -54,9 +54,11 @@ def test_old_emoji_labels_still_work_in_every_language():
             assert menu.action_for(menu.PREVIOUS_LABELS[action][lang]) == action
 
 
-def test_the_new_keyboard_is_delivered_once_more():
-    """Кто уже получил клавиатуру с цветными эмодзи, получит новую — отметка другая."""
-    assert menu.SEEN_FLAG not in ("kb", "kb2", "kb3", "kb4")
+def test_welcome_keeps_its_icons_and_green_colour_without_premium():
+    icons.disable("тест")
+    kb = keyboards.welcome_inline_keyboard("ru")
+    assert [row[0].text.split()[0] for row in kb.inline_keyboard] == ["🎬", "📷", "🎥"]
+    assert all(row[0].style == "success" and not row[0].icon_custom_emoji_id for row in kb.inline_keyboard)
 
 
 def test_icons_can_be_switched_off():

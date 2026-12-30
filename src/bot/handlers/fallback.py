@@ -16,7 +16,7 @@ from aiogram import F, Router
 from aiogram.types import Message, ReplyKeyboardRemove
 
 from src.bot.handlers import common
-from src.bot.keyboards import app_keyboard, welcome_keyboard
+from src.bot.keyboards import app_keyboard
 from src.core.i18n import lang_of, t, tokens_text
 from src.db import repo
 
@@ -65,12 +65,13 @@ async def on_text(message: Message) -> None:
         return
 
     log.info("старая кнопка %r от %s", message.text, user.id)
+    if action == "start":
+        await common.greet_with_menu(message, lang, db_user, remove_keyboard=True)
+        return
     # Сначала убираем клавиатуру: у сообщения одна разметка, и инлайн-кнопки
     # приложения едут следующим сообщением.
     await message.answer(t("fallback.keyboard_removed", lang), reply_markup=ReplyKeyboardRemove())
-    if action == "start":
-        await message.answer(common.welcome_text(lang), reply_markup=welcome_keyboard(lang))
-    elif action == "balance":
+    if action == "balance":
         await message.answer(
             t("stats.balance", lang, n=tokens_text(db_user.balance, lang)),
             reply_markup=app_keyboard("balance", lang),

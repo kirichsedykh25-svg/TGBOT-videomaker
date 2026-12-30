@@ -111,7 +111,7 @@ function status() {
   await page.locator('.tabbar [data-nav="videos"]').click();
   await page.getByRole("radio",{name:"Обложки"}).click();
   await page.locator('.tabbar [data-nav="studio"]').click();
-  await page.locator(".studio-hero").click();
+  await page.locator('.hero[data-nav="edit"]').click();
   await page.locator("#file-input").setInputFiles(process.env.CLIPLY_CONVERSION_VIDEO);
   await page.locator("#next:not(.is-idle)").waitFor();
   await page.getByRole("radio",{name:/Два видео/}).check();
@@ -294,6 +294,7 @@ function status() {
     lang = language;
     await page.setViewportSize({width, height: 844});
     await page.goto("https://fixture.invalid/?screen=home");
+    await page.locator('[data-screen="studio"]:visible').waitFor();
     const wallet = page.locator(".topbar-wallet");
     const tariff = wallet.locator(".tariff-pill");
     await tariff.waitFor();

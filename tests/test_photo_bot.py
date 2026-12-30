@@ -20,7 +20,8 @@ async def test_photo_command_and_help_offer_the_real_studio(monkeypatch, lang):
     monkeypatch.setattr(common, "_upsert", AsyncMock(return_value=user))
     message = SimpleNamespace(from_user=user, answer=AsyncMock())
     await common.on_photo(message)
-    assert "/photo" in common.welcome_text(lang)
+    photo = keyboards.welcome_inline_keyboard(lang).inline_keyboard[1][0]
+    assert photo.web_app.url == "https://studio.test/?screen=photo"
     assert "/photo" in t("help.text", lang)
     button = message.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
     assert button.web_app.url == "https://studio.test/?screen=photo"

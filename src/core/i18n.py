@@ -234,13 +234,11 @@ TEXTS: dict[str, dict[str, str]] = {
     },
 
     # ------------------------------------------------------------ старт и помощь
-    "start.welcome": {
-        "ru": "{brand} сделает из видео с речью вертикальный ролик 9:16 с субтитрами. Длинные паузы можно вырезать по желанию.",
-        "en": "{brand} turns a video with speech into a vertical 9:16 reel with captions. You can also trim long pauses.",
-    },
-    "start.upload_app": {"ru": "Пришлите видео в этот чат или выберите файл в приложении.", "en": "Send a video in this chat or choose a file in the app."},
+    "start.welcome": {"ru": "👇 Выбирай, что хочешь сделать:", "en": "👇 What would you like to do?"},
+    "btn.edit_reel": {"ru": "🎬 Смонтировать ролик", "en": "🎬 Edit a reel"},
+    "btn.generate_photo": {"ru": "📷 Генерировать фото", "en": "📷 Generate a photo"},
+    "btn.generate_video": {"ru": "🎥 Генерировать видео", "en": "🎥 Generate a video"},
     "start.upload_chat": {"ru": "Пришлите видео в этот чат.", "en": "Send a video in this chat."},
-    "start.no_video": {"ru": "Нет видео под рукой? Вернитесь, когда оно будет готово.", "en": "No video handy? Come back when you have one."},
     "btn.send_help": {"ru": "Как отправить видео", "en": "How to send a video"},
     "start.trial": {
         "ru": "Пробный монтаж: бесплатное превью с водяным знаком. Покупать пакет, чтобы посмотреть или сохранить превью, не нужно.",
@@ -250,8 +248,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "<a href='https://cliply.studychinese.app/legal/privacy'>Политика конфиденциальности</a>.",
         "en": "<a href='https://cliply.studychinese.app/legal/privacy'>Privacy policy</a>.",
     },
-    "btn.try_free": {"ru": "Выбрать видео для пробы", "en": "Choose a video to try"},
-    "btn.channel": {"ru": "Официальный канал", "en": "Official channel"},
     "start.steps": {
         "ru": "Выберите видео с разборчивой речью: от {min_s} с до {max_m} мин. Можно прислать его прямо сюда. Ролик придёт в этот чат; статус виден в «Моих роликах».",
         "en": "Choose a video with clear speech ({min_s} s to {max_m} min), or send it here. The reel will arrive in this chat. Check progress in My reels.",
@@ -294,7 +290,6 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "menu.channel_soon": {"ru": "Канал пока недоступен.", "en": "The channel isn't available yet."},
     "btn.open_channel": {"ru": "Открыть канал", "en": "Open the channel"},
-    "kb.ready": {"ru": "Меню внизу 👇", "en": "Menu below 👇"},
     "menu.videos": {
         "ru": "Готовые ролики и статус монтажа",
         "en": "Finished reels and editing status",
@@ -534,8 +529,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Send a video with speech or upload one in the app.",
     },
     "fallback.keyboard_removed": {
-        "ru": "Кнопки обновились. Теперь всё в меню «Монтаж» и в приложении.",
-        "en": "The buttons have changed. Everything is now in the “Editor” menu and the app.",
+        "ru": "Меню обновлено. Баланс и поддержка — в /help.",
+        "en": "Menu updated. Find your balance and support in /help.",
     },
 
     # ------------------------------------------------------------ приём видео
@@ -567,10 +562,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Couldn't download the file from Telegram. Please try sending it again.",
     },
     "btn.photo": {"ru": "Открыть фотостудию", "en": "Open photo studio"},
-    "photo.welcome": {
-        "ru": "/photo — создать изображение по описанию или изменить своё фото.",
-        "en": "/photo — generate an image from text or edit your own photo.",
-    },
     "photo.no_app": {
         "ru": "Фотостудия сейчас недоступна. Попробуйте открыть /photo позже.",
         "en": "The photo studio is unavailable. Try /photo again later.",

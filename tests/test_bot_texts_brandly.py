@@ -24,7 +24,7 @@ def _env(monkeypatch):
     monkeypatch.setattr(icons, "_enabled", True)
     was = keyboards.webapp_url()
     keyboards.set_webapp_url("https://example.trycloudflare.com")
-    monkeypatch.setattr(keyboards.settings, "channel_url", "https://t.me/brand_channel")
+    monkeypatch.setattr(menu.settings, "channel_url", "https://t.me/brand_channel")
     monkeypatch.setattr(menu.settings, "brand_name", "Brandly")
     yield
     keyboards.set_webapp_url(was)
@@ -34,21 +34,25 @@ def _rows(markup):
     return [[(b.text, b.style) for b in row] for row in markup.inline_keyboard]
 
 
-def test_welcome_buttons_green_trial_and_neutral_channel():
-    kb = keyboards.welcome_inline_keyboard("ru", trial=True)
-    assert _rows(kb) == [[("Выбрать видео для пробы", "success")], [("Официальный канал", None)]]
-    assert kb.inline_keyboard[0][0].web_app.url == "https://example.trycloudflare.com/?screen=edit"
-    assert kb.inline_keyboard[1][0].url == "https://t.me/brand_channel"
+@pytest.mark.parametrize("lang,labels", [
+    ("ru", ["🎬 Смонтировать ролик", "📷 Генерировать фото", "🎥 Генерировать видео"]),
+    ("en", ["🎬 Edit a reel", "📷 Generate a photo", "🎥 Generate a video"]),
+])
+def test_welcome_buttons_open_the_three_tools_even_with_channel_configured(lang, labels):
+    kb = keyboards.welcome_inline_keyboard(lang)
+    assert _rows(kb) == [[(label, "success")] for label in labels]
+    assert [row[0].web_app.url for row in kb.inline_keyboard] == [
+        f"https://example.trycloudflare.com/?screen={screen}"
+        for screen in ("edit", "photo", "video-gen")
+    ]
+    assert all(not row[0].callback_data and not row[0].url for row in kb.inline_keyboard)
 
 
-def test_trial_welcome_falls_back_without_current_app_url():
+def test_welcome_falls_back_to_chat_without_current_app_url():
     keyboards.set_webapp_url(None)
-    assert keyboards.welcome_inline_keyboard("ru", trial=True).inline_keyboard[0][0].callback_data == "menu:start"
-
-
-def test_no_channel_button_without_a_channel(monkeypatch):
-    monkeypatch.setattr(keyboards.settings, "channel_url", "")
-    assert _rows(keyboards.welcome_inline_keyboard("ru")) == [[("Начать монтаж", "success")]]
+    kb = keyboards.welcome_inline_keyboard("ru")
+    assert _rows(kb) == [[("Как отправить видео", "success")]]
+    assert kb.inline_keyboard[0][0].callback_data == "menu:start"
 
 
 def test_bottom_menu_colours():
@@ -58,7 +62,6 @@ def test_bottom_menu_colours():
         [("Баланс", "success"), ("Мои ролики", "primary")],
         [("Реф. программа", None), ("Поддержка", None)],
     ]
-    assert t("kb.ready", "ru") == "Меню внизу 👇"
 
 
 def test_balance_screen():

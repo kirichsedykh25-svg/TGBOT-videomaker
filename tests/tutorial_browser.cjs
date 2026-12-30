@@ -2,8 +2,8 @@
 const {chromium}=require("playwright"),fs=require("fs"),path=require("path"),assert=require("node:assert/strict");
 const root=path.join(__dirname,"../src/webapp/static");
 const boot=JSON.parse(fs.readFileSync(process.env.CLIPLY_CONVERSION_BOOT,"utf8"));
-const screens=["home","studio","upload","cut","style","videos","profile","tariffs","invite"];
-const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut-seg","#mode-seg","#jobs-filter",".profile-token-balance","#packages [aria-checked='true'] .package__price","#invite-link"];
+const screens=["studio","upload","cut","style","videos","profile","tariffs","invite"];
+const selectors=['.hero[data-nav="edit"] .hero__cta',"#drop-empty-title","#cut-seg","#mode-seg","#jobs-filter",".profile-token-balance","#packages [aria-checked='true'] .package__price","#invite-link"];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:["--no-sandbox"]});
  try {
@@ -36,7 +36,7 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
      return json({});
    });
    const tour=page.locator("#guide"), next=page.locator("#guide-next"), skip=page.locator("#guide-skip");
-   const homeGuide=page.locator("#home-guide");
+   const studioGuide=page.locator("#studio-guide");
    const sheet=page.getByRole("dialog",{name:lang==="ru"?"Как пользоваться":"Quick guide"});
    const proof=async name=>{
      if(!process.env.CLIPLY_TUTORIAL_PROOF_DIR)return;
@@ -44,11 +44,19 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
      await page.screenshot({path:path.join(process.env.CLIPLY_TUTORIAL_PROOF_DIR,name+"-"+width+"-"+lang+".png")});
    };
    const focused=async id=>assert.equal(await page.evaluate(()=>document.activeElement?.id),id);
-   const fromHome=async()=>{
-     await homeGuide.click();
+   const checkStudioButton=async()=>{
+     if(width>=720)return;
+     const button=page.locator('.tabbar [data-nav="studio"]');
+     assert.equal(await button.innerText(),"");
+     assert.equal(await button.getAttribute("aria-label"),lang==="ru"?"Студия":"Studio");
+     const plus=await button.locator(".tabbar__orb").boundingBox();
+     assert(plus.width>=52 && Math.abs(plus.x+plus.width/2-width/2)<1);
+   };
+   const fromStudio=async()=>{
+     await studioGuide.click();
      await sheet.getByRole("button",{name:lang==="ru"?"Показать по шагам":"Take the guided tour"}).click();
      assert(await sheet.isHidden());
-     await assertStep("home");
+     await assertStep("studio");
    };
    const replay=async()=>{
      await page.locator((width<720?".tabbar":".side-nav")+' [data-nav="profile"]').click();
@@ -69,26 +77,27 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
      assert.equal(dims.focus,"guide-next");
    };
    await page.goto("https://fixture.invalid/");
-   await assertStep("home");
+   await assertStep("studio");
+   await checkStudioButton();
    assert.equal(await skip.innerText(),lang==="ru"?"Пропустить":"Skip");
    if(process.env.CLIPLY_TUTORIAL_PROOF_DIR && width===390&&lang==="ru") {
      fs.mkdirSync(process.env.CLIPLY_TUTORIAL_PROOF_DIR,{recursive:true});
-     await page.screenshot({path:path.join(process.env.CLIPLY_TUTORIAL_PROOF_DIR,"home-dark-390.png")});
+     await page.screenshot({path:path.join(process.env.CLIPLY_TUTORIAL_PROOF_DIR,"studio-dark-390.png")});
    }
    await skip.click();
    assert(await tour.isHidden());
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:100")),"skipped");
-   await page.reload(); await page.locator(".hero__cta:visible").waitFor();
+   await page.reload(); await page.locator(selectors[0]).waitFor();
    assert(await tour.isHidden());
    await replay();
    for(const [i,id] of screens.entries()){
      await assertStep(id);
      if(process.env.CLIPLY_TUTORIAL_PROOF_DIR && (id==="upload" || id==="style") && width<=390)
        await page.screenshot({path:path.join(process.env.CLIPLY_TUTORIAL_PROOF_DIR,id+"-"+width+"-"+lang+".png")});
-     if(id==="studio"){
+     if(id==="upload"){
        await page.locator("#guide-back").click();
-       await assertStep("home");
-       await next.click();await assertStep("studio");
+       await assertStep("studio");
+       await next.click();await assertStep("upload");
      }
      await next.click();
    }
@@ -96,17 +105,17 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
    await focused("guide-replay");
    assert(await tour.isHidden());
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:100")),"completed");
-   await page.reload(); await page.locator(".hero__cta:visible").waitFor(); assert(await tour.isHidden());
+   await page.reload(); await page.locator(selectors[0]).waitFor(); assert(await tour.isHidden());
    // A normal return visit always offers help, without launching a tour.
    if(width<720)await page.evaluate(()=>document.documentElement.style.setProperty("--tg-safe-area-inset-bottom","24px"));
-   await homeGuide.waitFor();
-   assert(await homeGuide.evaluate(button=>{
+   await studioGuide.waitFor();
+   assert(await studioGuide.evaluate(button=>{
      const r=button.getBoundingClientRect(),nav=document.querySelector(".tabbar");
      const end=nav.getClientRects().length?nav.getBoundingClientRect().top-20:innerHeight;
      return r.top>=0&&r.bottom<=end&&r.left>=0&&r.right<=innerWidth&&r.height>=44&&button.scrollWidth<=button.clientWidth;
    }),JSON.stringify({width,lang}));
    await proof("card");
-   await homeGuide.focus();
+   await studioGuide.focus();
    await page.keyboard.press("Enter");
    await sheet.waitFor();
    assert.equal(await sheet.getByRole("listitem").count(),3);
@@ -116,23 +125,23 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
    await proof("summary");
    await page.keyboard.press("Escape");
    assert(await sheet.isHidden());
-   await focused("home-guide");
-   await fromHome();
-   await next.click();await assertStep("studio");
+   await focused("studio-guide");
+   await fromStudio();
+   await next.click();await assertStep("upload");
    await skip.click();
-   await focused("home-guide");
+   await focused("studio-guide");
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:100")),"completed");
-   await fromHome();
+   await fromStudio();
    for(const id of screens){await assertStep(id);await next.click();}
    assert(await tour.isHidden());
-   await focused("home-guide");
-   await page.reload();await homeGuide.waitFor();assert(await tour.isHidden());
+   await focused("studio-guide");
+   await page.reload();await studioGuide.waitFor();assert(await tour.isHidden());
    await replay();await skip.click();await focused("guide-replay");
    // A second account on the same origin sees its own initial tour.
    owner=101;
-   await page.reload(); await assertStep("home");
+   await page.reload(); await assertStep("studio");
    // The actual highlighted upload button works, not a blocking modal.
-   await page.locator(".hero__cta").click();
+   await page.locator(selectors[0]).click();
    await page.locator("#dropzone:visible").waitFor();
    assert(await tour.isHidden());
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:101")),"skipped");
@@ -144,20 +153,21 @@ const selectors=[".hero__cta",".studio-hero .pill-btn","#drop-empty-title","#cut
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:102")),null);
    // Existing customers won't get an unsolicited tour after deployment.
    old=true;owner=103;await page.goto("https://fixture.invalid/");
-   await page.locator(".hero__cta:visible").waitFor();assert(await tour.isHidden());
-   await homeGuide.click();await sheet.waitFor();
-   await sheet.locator("[data-sheet-close]").click();await focused("home-guide");
+   await page.locator(selectors[0]).waitFor();assert(await tour.isHidden());
+   await studioGuide.click();await sheet.waitFor();
+   await sheet.locator("[data-sheet-close]").click();await focused("studio-guide");
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:103")),null);
    // Optional missing targets are skipped and Escape closes a replay.
    old=false;referral=false;packs=false;owner=104;
-   await page.goto("https://fixture.invalid/");await assertStep("home");await page.keyboard.press("Escape");assert(await tour.isHidden());
+   await page.goto("https://fixture.invalid/");await assertStep("studio");await page.keyboard.press("Escape");assert(await tour.isHidden());
+   await checkStudioButton();
    await replay();
-   for(const id of screens.slice(0,7)){await assertStep(id);await next.click();}
+   for(const id of screens.slice(0,-2)){await assertStep(id);await next.click();}
    assert(await tour.isHidden());
    assert.equal(await page.evaluate(()=>localStorage.getItem("cliply-guide-v1:104")),"completed");
    assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
    await context.close();
-   console.log("PASS",width,height,lang,"home card/sheet, safe area, home + profile replay focus on skip/done, reload, account isolation, deep link, missing target, no mutations");
+   console.log("PASS",width,height,lang,"studio help/sheet, safe area, studio + profile replay focus on skip/done, reload, account isolation, deep link, missing target, no mutations");
  }
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

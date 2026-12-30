@@ -352,3 +352,15 @@ def test_matched_join_has_no_second_kick_or_orphan_swish():
     ])
     assert [c["at"] for c in cuts_of(edl)] == [19.0]
     assert transition_swishes(edl) == [42]
+
+
+def test_matched_picture_lead_also_protects_the_spoken_cut():
+    from src.core.transitions import transition_swishes
+
+    edl = talk(cuts=three_pieces())
+    edl.cuts[1].shot_offset = (.01, .01)
+    edl.cuts[1].picture_lead = .3
+    edl.words[20].start = 10.1
+    edl.visuals = Visuals(transitions=[Transition(word_idx=20, kind="slide_left")])
+    assert not cuts_of(edl)
+    assert not transition_swishes(edl)

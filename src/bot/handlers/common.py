@@ -6,14 +6,20 @@ import contextlib
 import logging
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, Message, User
+from aiogram.types import CallbackQuery, FSInputFile, Message, ReplyKeyboardRemove, User
 
 from src.bot import stats
 from src.bot.keyboards import (
-    app_keyboard, language_keyboard, presets_keyboard, webapp_url, welcome_inline_keyboard,
+    app_keyboard,
+    language_keyboard,
+    main_keyboard,
+    presets_keyboard,
+    webapp_url,
+    welcome_inline_keyboard,
 )
-from src.core.config import settings
+from src.core.config import REPO_ROOT, settings
 from src.core.i18n import DEFAULT_LANG, LANGS, lang_of, t, tokens_text, videos_word
 from src.core.options import theme_label
 from src.core.preset import available, load_preset
@@ -23,6 +29,9 @@ from src.db.models import User as DbUser
 
 log = logging.getLogger(__name__)
 router = Router(name="common")
+MENU_ASSETS = REPO_ROOT / "assets" / "bot"
+REPLY_KEYBOARD_FLAG = "kb6"
+REPLY_KEYBOARD_FLAGS = ("kb", "kb2", "kb3", "kb4", "kb5", REPLY_KEYBOARD_FLAG)
 
 
 async def _upsert(user: User):
@@ -36,11 +45,7 @@ async def _upsert(user: User):
 
 
 def offer_text(lang: str) -> str:
-    """Условия одной строкой: что бесплатно и сколько стоит следующий ролик.
-
-    Стоят на первом экране намеренно. Раньше о цене человек узнавал отказом —
-    прислал видео и получил «на балансе нет роликов».
-    """
+    """Условия одной строкой: что бесплатно и сколько стоит следующий ролик."""
     if settings.free_videos:
         # Строку «Сейчас монтаж бесплатный» владелец попросил убрать (15.11.2026):
         # режим работает, но в приветствии о нём не говорим.
@@ -77,17 +82,10 @@ async def can_try_first_reel(db_user: DbUser) -> bool:
     ) and not await repo.clean_export_unlocked(db_user.id)
 
 
-def welcome_text(lang: str, *, trial: bool = False) -> str:
-    upload = t("start.upload_app" if webapp_url() else "start.upload_chat", lang)
-    text = f"{t('start.welcome', lang, brand=settings.brand_name)}\n\n{upload}"
-    if webapp_url():
-        text += f"\n\n{t('photo.welcome', lang)}"
-    else:
-        text += f" {t('start.no_video', lang)}"
-    if trial:
-        text += f"\n\n{t('start.trial', lang)}"
+def welcome_text(lang: str) -> str:
+    text = t("start.welcome" if webapp_url() else "start.upload_chat", lang)
     if settings.notify_admin_media:
-        text += f"\n\n{t('start.privacy', lang)}"
+        text += f"\n{t('start.privacy', lang)}"
     return text
 
 
@@ -160,23 +158,37 @@ async def on_start(message: Message, command: CommandObject | None = None, bot: 
         await apply_menu_button(bot, message.chat.id, lang)
 
 
-async def greet_with_menu(message: Message, lang: str, db_user: DbUser) -> None:
-    """Приветствие с инлайн-кнопками, следом «Меню внизу 👇» с нижним меню.
+async def greet_with_menu(
+    message: Message, lang: str, db_user: DbUser, *, remove_keyboard: bool = False,
+) -> None:
+    """Одна карточка с прямыми переходами, в том числе после смены языка."""
+    # Telegram хранит нижнюю клавиатуру до явного снятия. ReplyKeyboardRemove
+    # нельзя совместить с inline-кнопками, поэтому удаляем служебное сообщение.
+    saved = db_user.settings or {}
+    flags = {key: 0 for key in REPLY_KEYBOARD_FLAGS if saved.get(key)}
+    if flags or remove_keyboard:
+        try:
+            notice = await message.answer(
+                t("fallback.keyboard_removed", lang), reply_markup=ReplyKeyboardRemove(),
+                disable_notification=True,
+            )
+            with contextlib.suppress(TelegramBadRequest):
+                await notice.delete()
+            if flags:
+                await repo.set_user_settings(db_user.id, **flags)
+        except Exception as exc:  # noqa: BLE001 — старое меню не должно мешать запуску
+            log.warning("Не удалось снять старую клавиатуру: %s", type(exc).__name__)
 
-    Два сообщения, как у Brandly (просьба владельца 19.11.2026): к приветствию
-    с инлайн-кнопками реплай-клавиатуру не прицепить — разметка у сообщения
-    одна. Отметка `SEEN_FLAG` — чтобы разовая доставка клавиатуры
-    (`menu.KeyboardOnce`) не прислала её следом ещё раз.
-    """
-    from src.bot.handlers import menu  # круговой импорт: menu тянет common
-
-    trial = await can_try_first_reel(db_user)
-    await message.answer(
-        welcome_text(lang, trial=trial), reply_markup=welcome_inline_keyboard(lang, trial=trial),
-    )
-    await menu.show_keyboard(message, lang)
-    with contextlib.suppress(Exception):  # отметка — удобство, приветствие уже ушло
-        await repo.set_user_settings(message.chat.id, **{menu.SEEN_FLAG: 1})
+    caption = welcome_text(lang)
+    markup = welcome_inline_keyboard(lang)
+    banner = MENU_ASSETS / f"menu-{lang}.jpg"
+    if banner.is_file():
+        try:
+            await message.answer_photo(photo=FSInputFile(banner), caption=caption, reply_markup=markup)
+            return
+        except (OSError, TelegramBadRequest) as exc:
+            log.warning("Не удалось отправить баннер меню: %s", type(exc).__name__)
+    await message.answer(caption, reply_markup=markup)
 
 
 @router.message(Command("language"))
@@ -201,8 +213,7 @@ async def on_language_pick(callback: CallbackQuery, bot: Bot) -> None:
     await repo.set_user_lang(callback.from_user.id, lang)
     await callback.answer(t("lang.set", lang))
     if isinstance(callback.message, Message):
-        # Выбор языка убирается, на его месте — приветствие на выбранном языке
-        # вместе с нижним меню, одним сообщением.
+        # Вместо выбора языка — карточка меню на выбранном языке.
         with contextlib.suppress(Exception):
             await callback.message.delete()
         await apply_menu_button(bot, callback.message.chat.id, lang)
@@ -212,9 +223,13 @@ async def on_language_pick(callback: CallbackQuery, bot: Bot) -> None:
 @router.message(Command("help"))
 async def on_help(message: Message) -> None:
     user = message.from_user
-    db_user = await repo.get_user(user.id) if user else None
-    lang = lang_of(db_user) if db_user else lang_of(user)
-    await message.answer(t("help.text", lang), reply_markup=app_keyboard("photo", lang, "btn.photo"))
+    if user is None:
+        return
+    db_user = await _upsert(user)
+    lang = lang_of(db_user)
+    await message.answer(t("help.text", lang), reply_markup=main_keyboard(lang))
+    with contextlib.suppress(Exception):
+        await repo.set_user_settings(user.id, **{REPLY_KEYBOARD_FLAG: 1})
 
 
 @router.message(Command("photo"))

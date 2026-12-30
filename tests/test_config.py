@@ -267,7 +267,7 @@ def test_every_theme_has_its_own_plain_label():
 
 
 def test_the_terms_are_in_the_faq(monkeypatch):
-    """Проба — в приветствии, условия — в FAQ, текущие цены — в «Тарифах»."""
+    """Условия пробы — в FAQ, текущие цены — в «Тарифах», а не на старте."""
     from src.bot.handlers import common, menu
 
     from src.core.config import Settings
@@ -275,13 +275,11 @@ def test_the_terms_are_in_the_faq(monkeypatch):
     monkeypatch.setattr(common.settings, "free_videos", False)
     monkeypatch.setattr(common.settings, "token_packages", Settings(_env_file=None).token_packages)
     monkeypatch.setattr(common.settings, "tokens_per_video", 23)
-    monkeypatch.setattr(common.settings, "brand_name", "Reelmaker")
 
     monkeypatch.setattr(common.settings, "trial_videos", 1)
-    text = common.welcome_text("ru", trial=True)
-    assert "Reelmaker" in text and "{brand}" not in text
+    text = common.welcome_text("ru")
     assert "23 токена" not in text and "199 ₽" not in text
-    assert "бесплатное превью с водяным знаком" in text
+    assert "бесплатное превью с водяным знаком" not in text
     faq = menu.faq_text("ru")
     assert "Первое превью бесплатно, с водяным знаком" in faq and "23 токена" in faq
     assert "Тарифах" in faq and "1290 ₽" not in faq

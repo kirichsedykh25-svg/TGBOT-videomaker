@@ -20,6 +20,7 @@ from src.pipeline.cover import _Face, _face_finder
 log = logging.getLogger(__name__)
 
 LOOKBACK = 0.5
+POSE_LOOKBACK = 0.8  # includes the quiet handle after a sentence
 MAX_LEAD = 0.30
 RETAKE_LEAD = 0.35  # только при подтверждённой тишине перед повторным дублем
 TAIL_PAD = 0.04
@@ -134,7 +135,7 @@ def _scan(
             inside = (
                 0.8 <= resume - edge <= 1.5 or fillers and edge in fillers
             ) and edge <= t <= resume
-            if not inside and not edge - 0.8 <= t < edge + 0.28 and t < resume - RETAKE_LEAD - 0.04:
+            if not inside and not edge - POSE_LOOKBACK <= t < edge + 0.28 and t < resume - RETAKE_LEAD - 0.04:
                 continue
             ok, frame = cap.retrieve()
             if not ok:
@@ -376,7 +377,18 @@ def refine_gaze_cuts(
         last_sound = max(
             (t for t in speech_tails if previous.src_in < t <= gap.src_in), default=None
         )
-        if last_sound is None or gap.src_in - last_sound > LOOKBACK:
+        last = next((w for w in reversed(edl.words) if previous.src_in <= w.mid < gap.src_in), None)
+        last_word = last.end if last else previous.src_in
+        # Sentence padding is measured from ASR, not from the acoustic tail.
+        # A small difference between them must not disable the entire pose
+        # match. Only use the extra frames when both agree on the last word.
+        padded = (
+            gap.reason == "drop_silence" and last_sound is not None and last is not None
+            and 0 <= gap.src_in - last_word <= LOOKBACK
+            and 0 <= last_word - last_sound <= POSE_LOOKBACK - LOOKBACK
+            and not any(a < gap.src_in < b for a, b in speech_edges)
+        )
+        if last_sound is None or (gap.src_in - last_sound > LOOKBACK and not padded):
             if gap.reason == "drop_filler" and edl.camera and i + 1 < len(edl.cuts):
                 lead = 0.0
                 if gap.src_in in departures and not any(
@@ -398,9 +410,6 @@ def refine_gaze_cuts(
                 # моргание успеет закончиться, не мелькнёт подпись второго дубля.
                 late = 0.0
                 dropped = [w for w in edl.words if gap.src_in <= w.mid < gap.src_out]
-                last = next(
-                    (w for w in reversed(edl.words) if previous.src_in <= w.mid < gap.src_in), None
-                )
                 if (
                     last
                     and len(dropped) == 1
@@ -411,8 +420,6 @@ def refine_gaze_cuts(
                     late = max(0.0, min(0.14, edl.cuts[i + 1].duration - min_segment))
                 _match_retake(gap, poses, lead, None if late else departures.get(gap.src_in), late)
             continue
-        last = next((w for w in reversed(edl.words) if previous.src_in <= w.mid < gap.src_in), None)
-        last_word = last.end if last else previous.src_in
         # На тишине можно уйти на кадр раньше пика движения. Во время
         # слова оставляем артикуляцию до последнего спокойного кадра.
         departure = departures.get(gap.src_in, gap.src_in)

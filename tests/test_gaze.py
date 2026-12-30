@@ -166,3 +166,30 @@ def test_matching_a_repeated_word_can_wait_for_blink_without_moving_sound(monkey
     gap=next(c for c in edl.cuts if not c.kept)
     assert gap.picture_lead == pytest.approx(-.12)
     assert (gap.src_in,gap.src_out)==(1.,2.)
+
+
+def test_sentence_padding_does_not_hide_the_turn_after_the_last_sound(monkeypatch, tmp_path):
+    """The padded edge is 540ms past speech, only 400ms past the ASR end."""
+    from src.core.edl import Cut
+
+    cuts = [
+        Cut(src_in=0, src_out=2.54, reason="keep"),
+        Cut(src_in=2.54, src_out=4.9, reason="drop_silence"),
+        Cut(src_in=4.9, src_out=6, reason="keep"),
+    ]
+    words = [Word(idx=0, text="рассказ.", start=1.5, end=2.14),
+             Word(idx=1, text="Продолжение", start=5.08, end=5.9)]
+    edl = EDL(source_duration=6, words=words, cuts=cuts, captions=[])
+    patch = np.random.default_rng(4).integers(10, 223, (60, 64), dtype=np.uint8)
+    faces = [
+        gaze._Pose(i / 30, np.array([.5, .4]), np.array([.18, .1]), patch,
+                   .24 if 60 <= i < 78 else .01)
+        for i in [*range(53, 79), *range(142, 158)]
+    ]
+    monkeypatch.setattr(gaze, "_scan", lambda *_: ({}, faces))
+    gaze.refine_gaze_cuts(edl, tmp_path / "clip.mp4", [(0, 2), (5.05, 6)], .3)
+    left, gap, right = edl.cuts
+    assert left.src_out == gap.src_in >= 2.14
+    assert right.src_in == gap.src_out <= 5.05
+    assert gap.src_in - gap.picture_lead <= 2.01
+    assert gap.shot_offset is not None

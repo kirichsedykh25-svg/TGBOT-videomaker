@@ -14,14 +14,14 @@ import contextlib
 import logging
 from datetime import datetime, timezone
 
-from aiogram import BaseMiddleware, Bot, F, Router
+from aiogram import Bot, F, Router
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from src.bot.handlers.common import can_try_first_reel
 from src.bot.handlers.payments import share_text
 from src.bot.keyboards import (
-    app_keyboard, balance_keyboard, main_keyboard, share_keyboard, support_keyboard,
+    app_keyboard, balance_keyboard, share_keyboard, support_keyboard,
 )
 from src.core.config import settings
 from src.core.i18n import (
@@ -302,43 +302,3 @@ def faq_text(lang: str) -> str:
         storage,
         t("faq.more", lang),
     ])
-
-
-async def show_keyboard(message: Message, lang: str) -> None:
-    """Прислать саму клавиатуру. Отдельным сообщением: к тексту с инлайн-кнопками
-    её не прицепить — разметка у сообщения одна."""
-    await message.answer(t("kb.ready", lang), reply_markup=main_keyboard(lang))
-
-
-# Отметка в `users.settings`: клавиатуру этому человеку уже присылали.
-# Заменяем сохранённую клавиатуру с прямым запуском без initData один раз,
-# при следующем сообщении пользователя (включая web_app_data старой кнопки).
-SEEN_FLAG = "kb6"
-
-
-class KeyboardOnce(BaseMiddleware):
-    """Один раз довезти клавиатуру тем, у кого её ещё нет.
-
-    Прежняя версия бота свою клавиатуру снимала, а новую Telegram сам не
-    покажет: реплай-клавиатура приходит только с сообщением. Без этого новые
-    кнопки увидели бы лишь те, кто сам наберёт /start, — то есть почти никто.
-
-    Отметка живёт в `users.settings`, поэтому переживает перезапуск и приходит
-    ровно один раз. Любой сбой здесь гасится: клавиатура — удобство, а не
-    повод не ответить на сообщение.
-    """
-
-    async def __call__(self, handler, event, data):
-        result = await handler(event, data)
-        user = getattr(event, "from_user", None)
-        if user is None or not isinstance(event, Message) or event.chat.type != "private":
-            return result
-        try:
-            db_user = await repo.get_user(user.id)
-            if db_user is None or (db_user.settings or {}).get(SEEN_FLAG):
-                return result
-            await show_keyboard(event, lang_of(db_user))
-            await repo.set_user_settings(user.id, **{SEEN_FLAG: 1})
-        except Exception as e:  # noqa: BLE001
-            log.warning("клавиатуру не довезли пользователю %s: %s", user.id, e)
-        return result

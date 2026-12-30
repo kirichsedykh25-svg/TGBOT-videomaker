@@ -1,28 +1,21 @@
 /* Photography contact sheets and camera controls, shared by both themes. */
-.lab-entries, .lab-examples, .lab-styles, .lab-fields, .lab-ratios, .lab-modes {
+.lab-examples, .lab-styles, .lab-fields, .lab-ratios, .lab-modes {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px;
 }
-.lab-entries button, .lab-examples button {
+.lab-examples button {
   position: relative; isolation: isolate; overflow: hidden; display: flex;
   flex-direction: column; align-items: flex-start; justify-content: flex-end;
   background: var(--stage); color: white; border-radius: 18px; padding: 14px;
 }
-.lab-entries button { min-height: clamp(155px, 36vw, 220px); gap: 4px; }
-.lab-entries img, .lab-examples img, .lab-entries button::before, .lab-examples button::before {
+.lab-examples img, .lab-examples button::before {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2;
 }
-.lab-entries button::before, .lab-examples button::before {
+.lab-examples button::before {
   content: ""; z-index: -1; background: linear-gradient(transparent 26%, rgb(8 7 15 / 80%));
-}
-.lab-entries b { font: 800 clamp(17px, 3.4vw, 22px)/1.15 var(--display); letter-spacing: -.025em; }
-.lab-entries button > span:last-child { font-size: 13px; line-height: 1.25; }
-.lab-entry-icon {
-  display: inline-flex; align-items: center; gap: 5px; margin-bottom: auto; padding: 7px;
-  background: rgb(0 0 0 / 58%); border-radius: 12px; font-size: 12px; font-weight: 600;
 }
 .lab { --active: #6ee893; --tint: rgb(110 232 147 / 12%); --gap: 17px; }
 [data-theme="light"] .lab { --active: #116b35; --tint: #d5f4e0; }
-.lab button:focus-visible, .lab select:focus-visible, .lab-entries button:focus-visible {
+.lab button:focus-visible, .lab select:focus-visible {
   outline: 3px solid var(--text); outline-offset: 2px;
 }
 .lab-modes { padding: 4px; background: var(--card-2); border-radius: 15px; gap: 3px; }
@@ -129,7 +122,6 @@
 .lab-details { margin-bottom: 14px; font-size: 14px; }
 .lab-details summary { min-height: 32px; cursor: pointer; }
 .lab-details p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; max-height: 24vh; overflow: auto; }
-#home-recent .thumb--image.has-image::after { display: none; }
 #photo-recent { display: grid; gap: 8px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #photo-recent .thumb { display: flex; width: 100%; height: auto; aspect-ratio: 1; }
 .lab-viewfinder {
@@ -160,9 +152,6 @@
   .lab-compose textarea { min-height: 104px; }
 }
 @media (max-width: 375px) {
-  .lab-entries button { padding: 10px; }
-  .lab-entries b { font-size: 16px; }
-  .lab-entries button > span:last-child { font-size: 12px; }
   .lab-styles, .lab-examples { gap: 8px; }
   .lab-styles button { font-size: 11px; }
   .lab-examples b { font-size: 12px; }
@@ -171,8 +160,8 @@
   .main:has(.lab:not([hidden])) .topbar h1 { font-size: 17px; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .lab-examples img, .lab-entries img { transition: transform .22s ease-out; }
-  .lab-examples button:hover img, .lab-entries button:hover img { transform: scale(1.05); }
+  .lab-examples img { transition: transform .22s ease-out; }
+  .lab-examples button:hover img { transform: scale(1.05); }
   .lab-ratios button:hover, .lab-fields select:hover { border-color: var(--muted); }
 }
 

@@ -194,7 +194,7 @@ async def _get_me_persistently(bot: Bot):
 
 
 async def sync_bot_name(bot: Bot, current: str | None) -> None:
-    """Имя бота в Telegram — то же, что в приветствии и в приложении.
+    """Имя бота в Telegram — то же, что в приложении.
 
     Название одно (`Settings.brand_name`), а имя бота задавалось отдельно в
     @BotFather и разошлось с ним. Вызов идёт, только когда имена различаются:
@@ -239,9 +239,6 @@ async def main() -> None:
     dp.include_router(video.router)
     # До fallback: кнопки нижней клавиатуры шлют обычный текст, а тот ловит всё.
     dp.include_router(menu.router)
-    # Клавиатуру один раз довозим тем, у кого её ещё нет: прежняя версия
-    # бота свою сняла, а новая приходит только вместе с сообщением.
-    dp.message.middleware(menu.KeyboardOnce())
     # Последним: подбирает текст, который не взял никто, включая старые кнопки.
     dp.include_router(fallback.router)
 

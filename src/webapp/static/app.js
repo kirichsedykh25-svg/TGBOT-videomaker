@@ -1,4 +1,4 @@
-/* Mini App. Без сборки и фреймворка: семь экранов, история переходов, API на том же хосте. */
+/* Mini App. Без сборки и фреймворка: история переходов, API на том же хосте. */
 "use strict";
 
 const tg = window.Telegram?.WebApp;
@@ -13,7 +13,7 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 const I18N = {
   ru: {
     "photo.title": "Фотостудия", "photo.reset_prompt": "Очистить описание",
-    "photo.tag": "Создание и ретушь",
+    "photo.all": "Все",
     "photo.create": "Создать",
     "photo.edit": "Изменить",
     "photo.edit_again": "Изменить фото",
@@ -78,7 +78,6 @@ const I18N = {
     "photo.expired": "Не удалось открыть фото. Обновите результаты.",
     "jobs.photos": "Фото", "photo.progress": "в обработке",
     "motion.title": "ИИ-видео",
-    "motion.tag": "Генерация видео",
     "motion.soon": "Скоро",
     "motion.mode": "Источник видео",
     "motion.text": "Из текста",
@@ -97,19 +96,21 @@ const I18N = {
     "motion.seconds": "{n} с",
     "motion.go": "Создать видео · скоро",
     theme: "Сменить тему", back: "Назад", forward: "Вперёд", close: "Закрыть",
-    "nav.home": "Главная", "nav.invite": "Рефералка", "nav.studio": "Студия", "nav.edit": "Монтаж", "nav.videos": "Результаты",
+    "nav.invite": "Рефералка", "nav.studio": "Студия", "nav.edit": "Монтаж", "nav.videos": "Результаты",
     "nav.tariffs": "Тарифы", "nav.profile": "Профиль", "nav.collapse": "Свернуть панель",
     "title.invite": "Приглашайте друзей", "step": "Шаг {n} из 2",
-    "home.new": "Новый ролик",
     "hero.title": "Готовый ролик", "hero.title2": "для Reels",
     "hero.sub": "Субтитры, кадр 9:16 и нарезка пауз по желанию.",
     "hero.cta": "Загрузить видео",
-    "home.guide": "Как пользоваться", "home.guide_hint": "Монтаж за 3 шага",
-    "home.recent": "Последнее", "home.all": "Все", "home.invite": "Пригласить друзей",
-    "home.invite_sub": "Бонус с каждой покупки", "home.invite_bonus": "+{p}% токенов",
+    "hero.photo_accent": "с ИИ",
+    "hero.photo_sub": "Создайте фото с нуля или измените своё.",
+    "hero.photo_cta": "Создать фото",
+    "hero.video_title": "Генерация", "hero.video_accent": "видео с ИИ",
+    "hero.video_sub": "Выберите первый кадр и движение камеры.",
+    "hero.video_cta": "Задать сцену",
+    "studio.guide": "Как пользоваться",
     "notif.title": "Уведомления", "notif.empty": "Пока нет уведомлений",
     "notif.done": "Ролик готов", "notif.failed": "Ролик не получился", "notif.failed_sub": "Токены вернулись на баланс",
-    "home.empty": "Смонтировать первый ролик",
     "preview.pause": "Пауза", "preview.play": "Воспроизвести",
     "preview.place": "Новый фон",
     "preview.s1": ["это", "пример", "субтитров", "в", "стиле"],
@@ -321,7 +322,6 @@ const I18N = {
     "invite.lead_partner": "{p}% от покупок друзей — деньгами.{s}",
     "invite.second": " Оплаты тех, кого пригласят ваши друзья, принесут вам ещё {p}%.",
     "invite.second_title": "Друзья друзей · {p}%:",
-    "home.invite_bonus_partner": "+{p}% деньгами",
     "profile.invite_sub_partner": "{p}% с покупок друзей деньгами",
     "invite.text": "ClipLy монтирует видео для Reels: субтитры, кадр 9:16, нарезка пауз.",
     "profile.noname": "Без имени",
@@ -340,7 +340,7 @@ const I18N = {
   },
   en: {
     "photo.title": "Photo studio", "photo.reset_prompt": "Clear prompt",
-    "photo.tag": "Create & retouch",
+    "photo.all": "All",
     "photo.create": "Create",
     "photo.edit": "Edit",
     "photo.edit_again": "Edit photo",
@@ -405,7 +405,6 @@ const I18N = {
     "photo.expired": "Can’t open this photo. Refresh your results.",
     "jobs.photos": "Photos", "photo.progress": "processing",
     "motion.title": "AI video",
-    "motion.tag": "Video generation",
     "motion.soon": "Coming soon",
     "motion.mode": "Video source",
     "motion.text": "From text",
@@ -424,19 +423,21 @@ const I18N = {
     "motion.seconds": "{n} sec",
     "motion.go": "Create video · coming soon",
     theme: "Toggle theme", back: "Back", forward: "Forward", close: "Close",
-    "nav.home": "Home", "nav.invite": "Referrals", "nav.studio": "Studio", "nav.edit": "Editor", "nav.videos": "Results",
+    "nav.invite": "Referrals", "nav.studio": "Studio", "nav.edit": "Editor", "nav.videos": "Results",
     "nav.tariffs": "Pricing", "nav.profile": "Profile", "nav.collapse": "Collapse sidebar",
     "title.invite": "Invite friends", "step": "Step {n} of 2",
-    "home.new": "New reel",
     "hero.title": "Your video,", "hero.title2": "ready for Reels",
     "hero.sub": "Captions, 9:16 framing and optional pause trimming.",
     "hero.cta": "Upload video",
-    "home.guide": "Quick guide", "home.guide_hint": "Edit a video in 3 steps",
-    "home.recent": "Recent", "home.all": "All", "home.invite": "Invite friends",
-    "home.invite_sub": "Earn on each purchase", "home.invite_bonus": "+{p}% tokens",
+    "hero.photo_accent": "with AI",
+    "hero.photo_sub": "Describe a new photo or retouch your own.",
+    "hero.photo_cta": "Create photo",
+    "hero.video_title": "AI video", "hero.video_accent": "generator",
+    "hero.video_sub": "Choose the first frame and camera movement.",
+    "hero.video_cta": "Set the scene",
+    "studio.guide": "Quick guide",
     "notif.title": "Notifications", "notif.empty": "No notifications yet",
     "notif.done": "Your reel is ready", "notif.failed": "The reel failed", "notif.failed_sub": "The tokens went back to your balance",
-    "home.empty": "Make your first reel",
     "preview.pause": "Pause", "preview.play": "Play",
     "preview.place": "New background",
     "preview.s1": ["these", "are", "captions", "set", "in"],
@@ -648,7 +649,6 @@ const I18N = {
     "invite.lead_partner": "{p}% of friends' purchases, in cash.{s}",
     "invite.second": " Payments by people your friends invite bring you another {p}%.",
     "invite.second_title": "Friends of friends · {p}%:",
-    "home.invite_bonus_partner": "+{p}% in money",
     "profile.invite_sub_partner": "{p}% cash on friends' purchases",
     "invite.text": "ClipLy edits videos for Reels: captions, 9:16 framing and shorter pauses.",
     "profile.noname": "No name",
@@ -667,14 +667,14 @@ const I18N = {
   },
 };
 
-const SCREENS = ["home", "invite", "studio", "edit", "editor", "cover", "photo", "video-gen", "videos", "tariffs", "profile"];
+const SCREENS = ["studio", "invite", "edit", "editor", "cover", "photo", "video-gen", "videos", "tariffs", "profile"];
 // Вкладки нижней панели. У них в шапке логотип, тема, уведомления и баланс;
 // у вложенных экранов (монтаж, тарифы) — «назад» и название.
-const ROOT_SCREENS = ["home", "invite", "studio", "videos", "profile"];
+const ROOT_SCREENS = ["studio", "invite", "videos", "profile"];
 // Какая вкладка подсвечена на вложенном экране: монтаж открывают из «Студии».
 const NAV_OF = { photo: "studio", "video-gen": "studio", edit: "studio", cover: "studio" };
-// Старые имена вкладок: бот присылает кнопки с `?screen=balance`.
-const SCREEN_ALIASES = { balance: "tariffs" };
+// Поддерживаем старые ссылки из чата.
+const SCREEN_ALIASES = { balance: "tariffs", home: "studio" };
 
 function currentLang() {
   if (state.boot && state.boot.user && I18N[state.boot.user.lang]) return state.boot.user.lang;
@@ -2701,7 +2701,7 @@ async function uploadAndStart() {
   }
 }
 
-// ------------------------------------------------------------------ «Главная»
+// ------------------------------------------------------------------ Задачи
 
 function jobTitle(j) {
   if (j && isPhoto(j)) return tr(j.photo?.mode === "edit" ? "photo.edited" : "photo.created");
@@ -2938,7 +2938,7 @@ function maybeTrialOffer() {
     }
     return;
   }
-  if (!["home", "studio", "videos"].includes(state.screen)) return;
+  if (!["studio", "videos"].includes(state.screen)) return;
   if (state.trialTarget) {
     const target = state.jobs.find((j) => j.id === state.trialTarget && playable(j));
     if (target) {
@@ -2999,58 +2999,15 @@ function openPlayer(j) {
   ]);
 }
 
-function renderHome() {
-  const box = $("#home-recent");
-  if (!state.jobsLoaded) {
-    box.replaceChildren(el("div", { class: "skeleton skeleton--flat" }));
-    return;
-  }
-  const recent = state.jobs.slice(0, 3);
-  if (!recent.length) {
-    box.replaceChildren(el("button", { class: "list-row", type: "button", onclick: () => go("edit") }, [
-      el("span", { class: "thumb" }, [icon("film", 20)]),
-      el("span", { class: "list-row__text" }, el("b", { text: tr("home.empty") })),
-      icon("chevron", 18, "chev"),
-    ]));
-    return;
-  }
-  box.replaceChildren(...recent.map((j) =>
-    el("button", { class: "list-row", type: "button", onclick: () => openJob(j) }, [
-      jobThumb(j),
-      el("span", { class: "list-row__text" }, [
-        el("b", { text: jobTitle(j) }),
-        el("span", { class: "muted", text: jobSub(j), "data-job-progress": j.status === "running" && j.id }),
-      ]),
-      jobTimer(j) || el("span", { class: "more-btn", "aria-hidden": "true" }, [icon("more", 18)]),
-    ])));
-}
-
 // ------------------------------------------------------------------ «Студия»
 
-// Экран телефона в карточке: кадр последнего готового ролика. Ставится только
-// после загрузки картинки — до неё (и если кадра нет) виден нарисованный.
 function renderStudio() {
-  const phone = $("#studio-phone");
-  const last = state.jobs.find((j) => j.thumb_url && !isImage(j));
-  const url = last ? thumbOf(last) : "";
   // Стопка у строки «Обложка» — превью первых трёх стилей.
   const stack = $("#cover-stack");
   const styles = (state.boot.cover && state.boot.cover.styles) || [];
   if (!stack.childElementCount && styles.length) {
     stack.replaceChildren(...styles.slice(0, 3).map((s) => el("img", { src: s.preview, alt: "", loading: "lazy" })));
   }
-  if (phone.dataset.url === url) return;
-  phone.dataset.url = url;
-  phone.classList.remove("has-image");
-  phone.style.backgroundImage = "";
-  if (!url) return;
-  const img = new Image();
-  img.onload = () => {
-    if (phone.dataset.url !== url) return;
-    phone.style.backgroundImage = `url("${url}")`;
-    phone.classList.add("has-image");
-  };
-  img.src = url;
 }
 
 // ------------------------------------------------------------------ «Результаты»
@@ -3230,8 +3187,6 @@ async function loadJobs() {
     // сбрасывался бы каждые три секунды посреди просмотра.
     if (changed) {
       if (state.screen === "videos") renderJobs();
-      if (state.screen === "home") renderHome();
-      if (state.screen === "studio") renderStudio();
       if (state.screen === "photo") studio.renderRecent();
       if (state.screen === "cover") renderCover();
     } else {
@@ -5325,7 +5280,6 @@ function renderUser() {
   const p = state.boot.referral ? state.boot.referral.percent : 0;
   const partner = isPartner();
   $("#profile-invite-sub").textContent = tr(partner ? "profile.invite_sub_partner" : "profile.invite_sub", { p });
-  $("#home-invite-bonus").textContent = tr(partner ? "home.invite_bonus_partner" : "home.invite_bonus", { p });
 }
 
 function renderProfile() {
@@ -5414,7 +5368,7 @@ function rerenderAll() {
 
 // ------------------------------------------------------------------ навигация
 
-const TITLES = { photo: "photo.title", "video-gen": "motion.title", home: "nav.home", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "cover.title", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
+const TITLES = { photo: "photo.title", "video-gen": "motion.title", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "cover.title", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
 
 const isRoot = () => ROOT_SCREENS.includes(state.screen);
 
@@ -5431,11 +5385,11 @@ function renderHeader() {
   $("#topbar-title").hidden = root;
   for (const n of $$("[data-root-only]")) n.hidden = !root;
   const designing = state.screen === "edit" && state.step === 2;
-  $("#page-title").textContent = tr(designing ? "design.title" : TITLES[state.screen] || "nav.home");
+  $("#page-title").textContent = tr(designing ? "design.title" : TITLES[state.screen] || "nav.studio");
   const step = $("#page-step");
   step.hidden = state.screen !== "edit";
   step.textContent = designing ? "2 / 2" : tr("step", { n: state.step });
-  document.title = `${tr(TITLES[state.screen] || "nav.home")} · ${(state.boot && state.boot.bot_name) || "Reels"}`;
+  document.title = `${tr(TITLES[state.screen] || "nav.studio")} · ${(state.boot && state.boot.bot_name) || "Reels"}`;
 }
 
 function canGoBack() {
@@ -5455,8 +5409,7 @@ function goBack() {
   const prev = state.history.pop();
   // Вложенный экран открыли сразу (кнопкой из чата) — возвращаемся туда,
   // откуда в него попадают: монтаж из «Студии», редактор из «Результатов».
-  const home = { edit: "studio", editor: "videos", photo: "studio", "video-gen": "studio" }[state.screen] || "home";
-  go(prev || home, { push: false });
+  go(prev || (state.screen === "editor" ? "videos" : "studio"), { push: false });
 }
 
 // Две кнопки «назад» — Telegram и своя в шапке — живут от одного условия:
@@ -5470,7 +5423,6 @@ function syncBackButton() {
 }
 
 function renderScreen(screen) {
-  if (screen === "home") renderHome();
   if (screen === "studio") renderStudio();
   if (screen === "videos") renderJobs();
   if (screen === "editor") renderEditor();
@@ -5484,7 +5436,7 @@ function renderScreen(screen) {
 function go(screen, { push = true, replace = false } = {}) {
   guide.interrupt();
   screen = SCREEN_ALIASES[screen] || screen;
-  if (!SCREENS.includes(screen)) screen = "home";
+  if (!SCREENS.includes(screen)) screen = "studio";
   if (screen === "invite" && !state.boot.referral) { shareInvite(); return; }
   // Редактор открывают на конкретном ролике; без него показывать нечего.
   if (screen === "editor" && !editor.jobId) screen = "videos";
@@ -5492,9 +5444,9 @@ function go(screen, { push = true, replace = false } = {}) {
   const entered = screen !== state.screen;
   if (entered && state.screen === "editor") edStop();
   if (screen !== state.screen) {
-    // Главная — корень: дойдя до неё, историю дальше не копим, иначе «назад»
+    // Студия — корень: дойдя до неё, историю дальше не копим, иначе «назад»
     // водил бы кругами по всем когда-то открытым вкладкам.
-    if (screen === "home") state.history = [];
+    if (screen === "studio") state.history = [];
     else if (push && !replace && state.screen) state.history.push(state.screen);
     state.screen = screen;
   }
@@ -5506,7 +5458,7 @@ function go(screen, { push = true, replace = false } = {}) {
   syncBackButton();
   syncPreview();
   renderScreen(screen);
-  if (["videos", "home", "studio", "cover"].includes(screen)) loadJobs();
+  if (["videos", "studio", "cover"].includes(screen)) loadJobs();
   if (screen === "invite") loadReferrals();
   if (screen === "editor") {
     // Тот же ролик (вернулись из тарифов) — правки на месте; другой — грузим заново.
@@ -5735,8 +5687,8 @@ async function main() {
     if (document.visibilityState === "visible" && state.boot && !state.boot.user.clean_export_unlocked)
       refreshBoot().catch(() => {});
   });
-  go(query.get("screen") || (state.trialTarget && state.boot.user.clean_export_unlocked ? "videos" : "home"), { push: false });
-  if (!["home", "videos", "studio", "cover"].includes(state.screen)) loadJobs();
+  go(query.get("screen") || (state.trialTarget && state.boot.user.clean_export_unlocked ? "videos" : "studio"), { push: false });
+  if (!["videos", "studio", "cover"].includes(state.screen)) loadJobs();
   guide.init(query);
 }
 
@@ -5754,8 +5706,7 @@ const guide = (() => {
         ["Настройте монтаж", "По желанию включите «Вырезать паузы». Выберите оформление и нажмите «Смонтировать»."],
         ["Сохраните ролик", "Откройте «Результаты». Там можно поправить монтаж и скачать ролик."],
       ],
-      home: ["Первый ролик", "Загрузите видео, и ClipLy поможет смонтировать его для Reels."],
-      studio: ["Ваша студия", "Здесь можно создавать и менять фото, монтировать ролики и делать обложки."],
+      studio: ["Ваша студия", "Загрузите видео, чтобы смонтировать ролик для Reels."],
       upload: ["Выберите видео", "Добавьте один или несколько клипов. Подойдёт и горизонтальное видео."],
       cut: ["Уберите лишние паузы", "Включите нарезку, если хотите сократить тишину между фразами."],
       style: ["Выберите оформление", "После загрузки выбирайте шаблон, субтитры, эффекты и музыку. Пример покажет результат."],
@@ -5772,8 +5723,7 @@ const guide = (() => {
         ["Choose a look", "Turn on “Cut pauses” if you like. Pick a style and tap “Create reel”."],
         ["Save your reel", "Open “Results” to make final edits and download your reel."],
       ],
-      home: ["Your first reel", "Upload a video and ClipLy will help edit it for Reels."],
-      studio: ["Your studio", "Create and edit photos, edit reels and design covers here."],
+      studio: ["Your studio", "Upload a video and ClipLy will help edit it for Reels."],
       upload: ["Choose a video", "Add one or more clips. Landscape videos work too."],
       cut: ["Remove extra pauses", "Turn on pause cutting to shorten silence between phrases."],
       style: ["Choose a look", "After uploading, choose a template, captions, effects and music. The preview shows the look."],
@@ -5784,8 +5734,7 @@ const guide = (() => {
     },
   };
   const steps = [
-    { id: "home", screen: "home", selector: ".hero__cta" },
-    { id: "studio", screen: "studio", selector: ".studio-hero .pill-btn" },
+    { id: "studio", screen: "studio", selector: '.hero[data-nav="edit"] .hero__cta' },
     { id: "upload", screen: "edit", step: 1, selector: "#drop-empty-title" },
     { id: "cut", screen: "edit", step: 1, selector: "#cut-seg" },
     { id: "style", screen: "edit", step: 2, selector: "#mode-seg" },
@@ -5909,7 +5858,7 @@ const guide = (() => {
         syncBackButton();
       } finally { moving = false; }
       if (focus) {
-        const to = trigger || $(".hero__cta");
+        const to = trigger || $('.hero[data-nav="edit"]');
         to.focus({ preventScroll: true });
         if (trigger) to.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
@@ -5929,7 +5878,7 @@ const guide = (() => {
     });
     // Touch taps need not focus buttons in every WebView.
     trigger.focus({ preventScroll: true });
-    openSheet(tr("home.guide"), [steps, replay]);
+    openSheet(tr("studio.guide"), [steps, replay]);
   }
   function start(trigger = null) {
     if (active || !state.boot?.user?.id || !$("#sheet").hidden || state.busy) return;
@@ -5940,7 +5889,7 @@ const guide = (() => {
   function init(query) {
     $("#guide-replay-label").textContent = words().replay;
     $("#guide-replay").addEventListener("click", ev => start(ev.currentTarget));
-    $("#home-guide").addEventListener("click", ev => quickGuide(ev.currentTarget));
+    $("#studio-guide").addEventListener("click", ev => quickGuide(ev.currentTarget));
     $("#guide-next").addEventListener("click", () => { if (active) { active.index++; render(); } });
     $("#guide-back").addEventListener("click", () => { if (active && active.index > 0) { active.index--; render(-1); } });
     $("#guide-skip").addEventListener("click", () => finish("skipped"));
@@ -5956,11 +5905,11 @@ const guide = (() => {
     addEventListener("resize", repaint, { passive: true });
     window.visualViewport?.addEventListener("resize", repaint, { passive: true });
     if (document.fonts) document.fonts.ready.then(repaint);
-    // New users on the ordinary home screen only. Existing customers, task
+    // New users on the default Studio screen only. Existing customers, task
     // deep links and unlock/checkout flows must not be interrupted.
     const user = state.boot.user;
     if (!query.has("screen") && !query.has("unlock_job") && !state.trialTarget &&
-        state.screen === "home" && !user.videos_done && !user.clean_export_unlocked && !user.is_admin && !seen()) start();
+        state.screen === "studio" && !user.videos_done && !user.clean_export_unlocked && !user.is_admin && !seen()) start();
   }
   return { init, interrupt, finish, active: () => !!active, relabel: () => {
     $("#guide-replay-label").textContent = words().replay;

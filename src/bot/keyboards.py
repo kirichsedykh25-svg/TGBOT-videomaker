@@ -10,7 +10,6 @@ from aiogram.types import (
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from src.core.config import settings
 from src.bot import icons
 from src.core.i18n import LANG_NAMES, LANGS, t
 from src.core.options import theme_label
@@ -136,23 +135,19 @@ def share_keyboard(link: str, lang: str | None = None, *, partner: bool = False)
     return kb.as_markup()
 
 
-def welcome_inline_keyboard(lang: str | None = None, *, trial: bool = False) -> InlineKeyboardMarkup:
-    """Под приветствием: зелёная кнопка монтажа и нейтральная ссылка на канал.
-
-    Канал — только при заданном `CHANNEL_URL`: кнопка в никуда хуже, чем её нет.
-    """
+def welcome_inline_keyboard(lang: str | None = None) -> InlineKeyboardMarkup:
+    """Три прямых входа в Mini App. Без туннеля доступен только монтаж в чате."""
     kb = InlineKeyboardBuilder()
-    direct = _app_url("edit")
-    kb.button(
-        text=t(("btn.try_free" if trial else "kb.start") if direct else "btn.send_help", lang),
-        web_app=WebAppInfo(url=direct) if direct else None,
-        callback_data=None if direct else "menu:start",
-        icon_custom_emoji_id=None if trial else icons.icon("start"),
-        style="success",
-    )
-    url = settings.channel_url.strip()
-    if url:
-        kb.button(text=t("btn.channel", lang), url=url, icon_custom_emoji_id=icons.icon("channel"))
+    for section, label in (
+        ("edit", "btn.edit_reel"),
+        ("photo", "btn.generate_photo"),
+        ("video-gen", "btn.generate_video"),
+    ):
+        url = _app_url(section)
+        if not url:
+            kb.button(text=t("btn.send_help", lang), callback_data="menu:start", style="success")
+            break
+        kb.button(text=t(label, lang), web_app=WebAppInfo(url=url), style="success")
     kb.adjust(1)
     return kb.as_markup()
 
@@ -197,7 +192,7 @@ MAIN_BUTTONS: tuple[tuple[str, ...], ...] = (
 
 
 def main_keyboard(lang: str | None = None) -> ReplyKeyboardMarkup:
-    """Постоянная клавиатура под полем ввода: пять кнопок в три ряда.
+    """Клавиатура под полем ввода по команде /help: пять кнопок в три ряда.
 
     Telegram не передаёт initData при запуске из KeyboardButton.web_app.
     Поэтому «Начать монтаж» отправляет текст, а бот отвечает inline-кнопкой
@@ -215,17 +210,3 @@ def main_keyboard(lang: str | None = None) -> ReplyKeyboardMarkup:
         for row in MAIN_BUTTONS
     ]
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True, is_persistent=True)
-
-
-def welcome_keyboard(lang: str) -> InlineKeyboardMarkup:
-    """Приветствие: открыть приложение и тут же сменить язык, не вспоминая команду."""
-    kb = InlineKeyboardBuilder()
-    url = _app_url(None)
-    if url:
-        kb.button(text=t("btn.open_app", lang), web_app=WebAppInfo(url=url),
-                  icon_custom_emoji_id=icons.icon("app"))
-    other = [code for code in LANGS if code != lang]
-    for code in other:
-        kb.button(text=LANG_NAMES[code], callback_data=f"lang:{code}")
-    kb.adjust(1, len(other))
-    return kb.as_markup()
