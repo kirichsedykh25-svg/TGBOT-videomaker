@@ -114,3 +114,34 @@ def test_static_framing_aligns_two_joins_without_moving_the_middle_shot():
     assert np.all(positions[:, 1] == 0)
     # Static frames need no drift or zoom, even with a lot of texture.
     assert seams._fixed_positions(np.stack([left, left])) == [(0, 0), (0, 0)]
+
+
+def test_articulation_only_moves_the_lower_face(monkeypatch):
+    face = SimpleNamespace(eyes=((88, 80), (152, 80)), score=.98)
+    monkeypatch.setattr(seams, "_face_finder", lambda: SimpleNamespace(find=lambda _: [face]))
+    left = np.full((240, 240), 100, np.uint8)
+    left[125:157, 98:142] = np.random.default_rng(13).integers(30, 200, (32, 44), np.uint8)
+    right = np.roll(left, 2, axis=1)
+    frames = np.stack([left, left, right, right])
+    field = seams._articulation(frames)
+    assert field is not None
+    assert not field[:100].any() and not field[:, :60].any()
+    assert np.linalg.norm(field, axis=2).max() <= 64 * .15 + .01
+    # Continuous motion, scene changes and multiple faces must retain the original frames.
+    assert seams._articulation(np.stack([right, left, right, left])) is None
+    assert seams._articulation(np.stack([left, left, 255 - left, 255 - left])) is None
+    monkeypatch.setattr(seams, "_face_finder", lambda: SimpleNamespace(find=lambda _: [face, face]))
+    assert seams._articulation(frames) is None
+
+
+def test_correct_only_matched_pairs_on_the_actual_rolled_frame_grid():
+    from src.pipeline.motion import Shot, View
+
+    flat = [0., 0., 1., 0., 0., 1., 1., 1.]
+    view = View(flat, flat)
+    # Extra shot boundary from a camera move, then a 2-frame roll, then an unmatched cut.
+    moves = [Shot(a, b, 0, 0, view) for a, b in [(0, 9), (9, 32), (62, 90), (120, 150)]]
+    ranges = [(0, 30), (60, 90), (120, 150)]
+    windows, _ = seams._camera_windows(moves, ranges, [True, False], 30)
+    assert windows == [(32, 32, 62, 2)]
+    assert not seams._camera_windows(moves, ranges, [False, False], 30)[0]

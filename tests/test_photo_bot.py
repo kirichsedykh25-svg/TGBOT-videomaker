@@ -121,3 +121,16 @@ async def test_incoming_images_route_to_consent_not_video(monkeypatch, kind):
     else:
         Message.answer.assert_awaited_once()
         assert Message.answer.await_args.args == (t("photo.open", "ru"),)
+
+
+@pytest.mark.parametrize("kind", ["photo", "cover"])
+async def test_missing_image_delivery_does_not_log_the_key(delivery, kind, caplog):
+    job, bot = delivery
+    job.kind = kind
+    job.result_key = f"results/2026/12/30/{job.id}/{kind}.jpg"
+    video.storage.download.side_effect = FileNotFoundError(job.result_key)
+    await video._deliver(bot, job.user_id, 42, str(job.id), "preset")
+    assert job.result_key not in caplog.text
+    bot.send_document.assert_not_awaited()
+    video.repo.mark_delivered.assert_not_awaited()
+    bot.edit_message_text.assert_awaited_once()

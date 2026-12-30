@@ -4,8 +4,16 @@ from __future__ import annotations
 
 from aiogram.types import (
     InlineKeyboardMarkup,
+    InputFile,
+    InputMediaPhoto,
+    InputRichBlockButtons,
+    InputRichBlockParagraph,
+    InputRichBlockPhoto,
+    InputRichBlockUnion,
+    InputRichMessage,
     KeyboardButton,
     ReplyKeyboardMarkup,
+    RichMessageButton,
     WebAppInfo,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -150,6 +158,23 @@ def welcome_inline_keyboard(lang: str | None = None) -> InlineKeyboardMarkup:
         kb.button(text=t(label, lang), web_app=WebAppInfo(url=url), style="success")
     kb.adjust(1)
     return kb.as_markup()
+
+
+def welcome_card(text: str, menu: InlineKeyboardMarkup, photo: InputFile | None) -> InputRichMessage:
+    """Кнопки — блоки внутри сообщения, а не отдельная клавиатура под ним."""
+    blocks: list[InputRichBlockUnion] = []
+    if photo is not None:
+        blocks.append(InputRichBlockPhoto(photo=InputMediaPhoto(media=photo, parse_mode=None)))
+    blocks.append(InputRichBlockParagraph(text=text))
+    for row in menu.inline_keyboard:
+        blocks.append(InputRichBlockButtons(buttons=[
+            RichMessageButton(
+                text=button.text, style=button.style,
+                web_app=button.web_app, callback_data=button.callback_data,
+            )
+            for button in row
+        ]))
+    return InputRichMessage(blocks=blocks)
 
 
 def balance_keyboard(lang: str | None = None) -> InlineKeyboardMarkup:

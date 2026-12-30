@@ -1194,3 +1194,23 @@ async def test_pipeline_reports_measured_stages_without_claiming_delivery(harnes
     await process_video(src, work, preset="pulse", cfg=cfg, progress=progress)
     assert [(k, v) for k, v in events if v] == [("cut", 0.25), ("crop", 0.5), ("render", 0.75)]
     assert not {"clean", "audio", "done"}.intersection(key for key, _ in events)
+
+
+@pytest.mark.parametrize("camera", [False, True])
+async def test_camera_option_reaches_gaze_matching_before_cut(harness, monkeypatch, camera):
+    from src.core.options import JobOptions
+    from src.pipeline import job
+
+    src, work, _ = harness
+    asr = job.transcribe(src)
+    asr.meta["speech_edges"] = [(0.1, 4.0)]
+    observed = []
+    monkeypatch.setattr(job, "transcribe", lambda *args, **kwargs: asr)
+    monkeypatch.setattr(job, "refine_gaze_cuts", lambda edl, *a, **kw: observed.append(edl.camera))
+    await job.process_video(
+        src,
+        work,
+        options=JobOptions(camera=camera, visuals=False),
+        cfg=Settings(_env_file=None, audio_post_enabled=False),
+    )
+    assert observed == [camera]

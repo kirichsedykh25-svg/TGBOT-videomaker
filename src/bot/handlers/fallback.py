@@ -66,7 +66,7 @@ async def on_text(message: Message) -> None:
 
     log.info("старая кнопка %r от %s", message.text, user.id)
     if action == "start":
-        await common.greet_with_menu(message, lang, db_user, remove_keyboard=True)
+        await common.greet_with_menu(message, lang)
         return
     # Сначала убираем клавиатуру: у сообщения одна разметка, и инлайн-кнопки
     # приложения едут следующим сообщением.

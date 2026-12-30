@@ -3,7 +3,7 @@ const {chromium}=require("playwright"),fs=require("fs"),path=require("path"),ass
 const root=path.join(__dirname,"../src/webapp/static");
 const boot=JSON.parse(fs.readFileSync(process.env.CLIPLY_CONVERSION_BOOT,"utf8"));
 const screens=["studio","upload","cut","style","videos","profile","tariffs","invite"];
-const selectors=['.hero[data-nav="edit"] .hero__cta',"#drop-empty-title","#cut-seg","#mode-seg","#jobs-filter",".profile-token-balance","#packages [aria-checked='true'] .package__price","#invite-link"];
+const selectors=['.hero[data-nav="edit"] .hero__cta',"#drop-empty-title","#cut-seg","#design-flow:not([hidden]), #mode-seg:not([hidden])","#jobs-filter",".profile-token-balance","#packages [aria-checked='true'] .package__price","#invite-link"];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:["--no-sandbox"]});
  try {
@@ -137,6 +137,10 @@ const selectors=['.hero[data-nav="edit"] .hero__cta',"#drop-empty-title","#cut-s
    await focused("studio-guide");
    await page.reload();await studioGuide.waitFor();assert(await tour.isHidden());
    await replay();await skip.click();await focused("guide-replay");
+   // The visible logo returns from Profile to Studio without restarting the tour.
+   await page.locator("button[data-brand]:visible").click();
+   await studioGuide.waitFor();
+   assert(await tour.isHidden());
    // A second account on the same origin sees its own initial tour.
    owner=101;
    await page.reload(); await assertStep("studio");

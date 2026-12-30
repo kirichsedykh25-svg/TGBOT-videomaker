@@ -307,3 +307,355 @@ async def test_sql_diagnostics_do_not_disclose_photo_request(studio, monkeypatch
     response = await client.post("/api/photos", json=ORDER, headers=auth())
     assert response.status == 503 and (await response.json())["error"]
     assert not log.queued and ORDER["prompt"] not in caplog.text + await response.text()
+
+
+async def test_broken_photo_stream_does_not_become_an_internal_error(studio, monkeypatch):
+    from aiohttp.streams import StreamReader
+
+    client, log, _ = studio
+
+    async def interrupted(*args):
+        raise ConnectionResetError("interrupted")
+
+    monkeypatch.setattr(StreamReader, "readany", interrupted)
+    monkeypatch.setattr(StreamReader, "read", interrupted)
+    r = await client.post("/api/edit-media", data=b"data", headers=auth())
+    assert r.status == 499
+    assert not log.queued
+
+
+async def test_upload_storage_failure_is_retryable_and_not_billed(studio, monkeypatch):
+    client, log, _ = studio
+    write = server.storage.upload
+    monkeypatch.setattr(server.storage, "upload", AsyncMock(side_effect=OSError("private path")))
+    buf = io.BytesIO()
+    Image.new("RGB", (450, 600)).save(buf, format="JPEG")
+    r = await client.post("/api/edit-media", data=buf.getvalue(), headers=auth())
+    assert r.status == 503 and (await r.json())["error"]
+    assert "private path" not in await r.text()
+    assert not log.queued and not log.created
+    monkeypatch.setattr(server.storage, "upload", write)
+    retry = await client.post("/api/edit-media", data=buf.getvalue(), headers=auth())
+    assert retry.status == 200 and (await retry.json())["key"]
+
+
+async def test_photo_enqueue_does_not_wait_for_telegram(studio, monkeypatch):
+    client, log, _ = studio
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def slow_chat(*args, **kwargs):
+        started.set()
+        await release.wait()
+        return type("Message", (), {"message_id": 7})()
+
+    monkeypatch.setattr(client.app[server.BOT_KEY], "send_message", slow_chat)
+    try:
+        response = await asyncio.wait_for(client.post("/api/photos", json=ORDER, headers=auth()), 2)
+        await asyncio.wait_for(started.wait(), 2)
+        assert response.status == 200
+        assert (await response.json())["job"]["status"] == "queued"
+        assert len(log.queued) == 1
+    finally:
+        release.set()
+
+
+async def test_camera_upload_reaches_worker_and_signed_download(studio, monkeypatch, tmp_path):
+    from tests.test_photo_worker import image_reply, picture, transport
+
+    client, log, cfg = studio
+    original = io.BytesIO()
+    Image.new("RGB", (2400, 1800), "#202030").save(original, "JPEG", exif=Image.Exif().tobytes())
+
+    async def chunks():
+        data = original.getvalue()
+        for i in range(0, len(data), 4096):
+            yield data[i:i+4096]
+
+    uploaded = await client.post("/api/edit-media", data=chunks(), headers=auth())
+    assert uploaded.status == 200
+    body = dict(ORDER, mode="edit", photo_key=(await uploaded.json())["key"],
+                output_format="png", size="1024x1024", quality="auto", background="auto")
+    accepted = await client.post("/api/photos", json=body, headers=auth())
+    assert accepted.status == 200
+    job = log.jobs[(await accepted.json())["job"]["id"]]
+    assert len(log.queued) == 1
+    monkeypatch.setattr(tasks, "storage", server.storage)
+    monkeypatch.setattr(tasks, "settings", cfg)
+    out = picture()
+    calls = transport(monkeypatch, image_reply(out))
+    job.result_key = await tasks.build_photo(job, tmp_path, AsyncMock())
+    assert len(calls) == 1 and calls[0].url.path == "/v1/images/edits"
+    job.status = JobStatus.DONE
+    job.finished_at = datetime.now(UTC)
+    monkeypatch.setattr(repo, "user_jobs", AsyncMock(return_value=[job]))
+    view = (await (await client.get("/api/jobs", headers=auth())).json())["jobs"][0]
+    assert await (await client.get(view["image_url"])).read() == out
+    assert (await client.get(view["thumb_url"])).content_type == "image/jpeg"
+
+
+async def studio_upload(client, color):
+    buf = io.BytesIO()
+    Image.new("RGB", (100, 200), color).save(buf, "PNG")
+    response = await client.post("/api/edit-media", data=buf.getvalue(), headers=auth())
+    assert response.status == 200
+    return (await response.json())["key"]
+
+
+@pytest.mark.parametrize("mode,shape,size,roles", [
+    ("avatar", None, "1024x1024", ["subject"]),
+    ("avatar", None, "1024x1024", ["subject", "style"]),
+    ("cover", "portrait", "864x1536", []),
+    ("cover", "landscape", "1536x864", ["subject"]),
+    ("cover", "square", "1024x1024", ["style"]),
+    ("cover", "portrait", "864x1536", ["subject", "style"]),
+])
+async def test_studio_orders_keep_private_references_and_use_server_settings(studio, mode, shape, size, roles):
+    client, log, cfg = studio
+    cfg.tokens_per_photo = 8
+    refs = {role + "_key": await studio_upload(client, color)
+            for role, color in zip(roles, ["blue", "yellow"])}
+    body = {"mode": mode, **refs}
+    if shape:
+        body.update(format=shape, prompt="  In the mountains\n")
+    response = await client.post("/api/photos", headers=auth(), json=body)
+    assert response.status == 200, await response.text()
+    view = (await response.json())["job"]
+    public = {"mode": mode, "prompt": "In the mountains" if shape else "", "size": size,
+              "quality": "high", "background": "opaque", "output_format": "png"}
+    assert view["kind"] == "photo" and view["photo"] == public
+    assert "edit-media/" not in await response.text() + str(log.audit.await_args)
+    made, = log.created
+    assert made["options"] == {"photo": {**public, **refs}}
+    assert made["charge"] and made["cost"] == 8 and made["single_active"]
+    assert len(log.queued) == 1
+
+
+SCENE = {"mode": "cover", "format": "portrait", "prompt": "City"}
+
+
+@pytest.mark.parametrize("body", [
+    {"mode": "avatar"}, {"mode": "avatar", "style_key": KEY},
+    {"mode": "avatar", "subject_key": KEY, "prompt": "no"},
+    {"mode": "avatar", "subject_key": KEY, "format": "square"},
+    {"mode": "avatar", "subject_key": KEY, "style_key": None},
+    {"mode": "cover", "prompt": "missing format"},
+    *[{**SCENE, **extra} for extra in [
+        {"prompt": " "}, {"prompt": "x" * 4001}, {"prompt": "x\0"}, {"prompt": False},
+        {"format": "auto"}, {"size": "auto"}, {"quality": "low"}, {"model": "override"},
+        {"n": 2}, {"strokes": []}, {"cost": 0}, {"photo_key": KEY}, {"subject_key": ""},
+        {"subject_key": "https://invalid"}, {"style_key": "data:image/jpeg;base64,a"},
+        {"subject_key": KEY, "style_key": KEY.replace("/42/", "/91/")},
+    ]],
+])
+async def test_invalid_studio_variants_do_not_touch_storage_or_balance(studio, monkeypatch, body):
+    client, log, _ = studio
+    exists = AsyncMock()
+    monkeypatch.setattr(server.storage, "exists", exists)
+    r = await client.post("/api/photos", json=body, headers=auth())
+    assert r.status == 400 and (await r.json())["error"]
+    exists.assert_not_awaited()
+    assert not log.created and not log.queued
+
+
+@pytest.mark.parametrize("bad", ["missing", "corrupt", "large", "expired"])
+async def test_bad_second_reference_never_charged_or_logged(studio, bad, caplog):
+    client, log, _ = studio
+    key = await studio_upload(client, "blue")
+    style = await studio_upload(client, "red")
+    path = server.storage._path(style)
+    if bad == "missing":
+        path.unlink()
+    elif bad == "corrupt":
+        path.write_bytes(b"not an image")
+    elif bad == "large":
+        Image.new("RGB", (1601, 300)).save(path, "JPEG")
+    else:
+        style = "edit-media/2000/01/01/42/" + path.name
+        old = server.storage._path(style)
+        old.parent.mkdir(parents=True)
+        path.rename(old)
+    r = await client.post("/api/photos", json={**SCENE, "subject_key": key, "style_key": style}, headers=auth())
+    assert r.status == 410 and not log.created and not log.queued
+    assert "edit-media/" not in await r.text() + caplog.text
+
+
+@pytest.fixture
+def ai_cover(studio):
+    from tests.test_editor_api import JOB_ID
+
+    _, log, _ = studio
+    job = log.jobs[JOB_ID]
+    job.kind, job.finished_at = "photo", datetime.now(UTC)
+    job.result_key = server.storage.key_for("results", JOB_ID, "photo.png")
+    path = server.storage._path(job.result_key)
+    path.parent.mkdir(parents=True)
+    Image.new("RGB", (1024, 1024), "blue").save(path)
+    return job, {"source": "ai", "photo_job_id": JOB_ID, "format": "square",
+                 "style": "neon", "text": "Новый выпуск"}
+
+
+@pytest.mark.parametrize("free", [True, False])
+async def test_reuse_offline_bills_only_the_explicit_render(studio, ai_cover, free):
+    client, log, cfg = studio
+    job, body = ai_cover
+    cfg.openai_api_key, cfg.tokens_per_cover, cfg.free_videos = "", 9, free
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert r.status == 200, await r.text()
+    made, = log.created
+    assert made["options"] == {"cover": body}
+    assert made["kind"] == "cover" and made["root_id"] is None and made["single_active"]
+    assert made["charge"] is not free and (free or made["cost"] == 9)
+    view = (await r.json())["job"]
+    assert view["kind"] == "cover" and view["cover"] == {"style": "neon", "text": "Новый выпуск"}
+    assert job.result_key not in await r.text() + str(log.audit.await_args)
+    assert len(log.queued) == len(log.watched) == len(log.said) == 1
+
+
+@pytest.mark.parametrize("bad", [
+    {"source": "graphic"}, {"source": "photo", "photo_key": KEY}, {"job_id": ""},
+    {"photo_key": None}, {"photo_job_id": None}, {"photo_job_id": "https://example.org"},
+    {"text": True}, {"text": "a\0"}, {"style": "unknown"}, {"price": 1}, {"format": "wide"},
+])
+async def test_mixed_or_invalid_ai_sources_never_charge(studio, ai_cover, bad):
+    client, log, _ = studio
+    _, body = ai_cover
+    r = await client.post("/api/covers", json={**body, **bad}, headers=auth())
+    assert r.status == 400 and not log.queued and not log.created
+
+
+@pytest.mark.parametrize("bad", ["foreign", "expired", "purged", "missing", "video", "failed",
+                                 "wrong_key", "invalid_image", "unavailable"])
+async def test_reuse_requires_an_available_owned_photo(studio, ai_cover, bad):
+    client, log, _ = studio
+    job, body = ai_cover
+    if bad == "foreign":
+        job.user_id = 77
+    elif bad == "expired":
+        job.finished_at -= timedelta(days=30)
+    elif bad == "purged":
+        job.files_purged_at = datetime.now(UTC)
+    elif bad == "missing":
+        log.jobs.clear()
+    elif bad == "video":
+        job.kind = "video"
+    elif bad == "failed":
+        job.status = JobStatus.FAILED
+    elif bad == "wrong_key":
+        job.result_key = KEY
+    elif bad == "invalid_image":
+        server.storage._path(job.result_key).write_bytes(b"broken")
+    else:
+        server.storage._path(job.result_key).unlink()
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert r.status in (404, 410) and (await r.json())["error"]
+    assert not log.created and not log.queued
+
+
+async def test_reuse_shortfall_race_and_queue_failure_do_not_refund_the_photo(studio, ai_cover, monkeypatch):
+    client, log, _ = studio
+    job, body = ai_cover
+    log.no_balance = True
+    r = await client.post("/api/covers", json=body, headers=auth())
+    assert r.status == 402 and (await r.json())["balance"] == log.balance and not log.queued
+    log.no_balance = False
+    with monkeypatch.context() as patch:
+        patch.setattr(repo, "create_job", AsyncMock(side_effect=repo.ActiveJob))
+        assert (await client.post("/api/covers", json=body, headers=auth())).status == 429
+    fail = AsyncMock(return_value=True)
+    monkeypatch.setattr(repo, "fail_if_still", fail)
+    monkeypatch.setattr(tasks, "get_queue", AsyncMock(side_effect=ConnectionError()))
+    assert (await client.post("/api/covers", json=body, headers=auth())).status == 500
+    fail.assert_awaited_once()
+    assert fail.await_args.args[0] != job.id and fail.await_args.kwargs["refund"]
+    assert server.storage._path(job.result_key).is_file()
+
+
+@pytest.mark.parametrize("mode", ["avatar", "cover"])
+async def test_new_orders_honor_top_up_and_free_mode(studio, mode):
+    client, log, cfg = studio
+    body = ({"mode": "avatar", "subject_key": await studio_upload(client, "blue")}
+            if mode == "avatar" else {**SCENE, "prompt": "  " + "x" * 4000 + "  "})
+    log.no_balance, log.balance = True, 3
+    response = await client.post("/api/photos", json=body, headers=auth())
+    assert response.status == 402 and (await response.json())["balance"] == 3
+    assert not log.created and not log.queued
+    cfg.free_videos, log.no_balance = True, False
+    assert (await client.post("/api/photos", json=body, headers=auth())).status == 200
+    made, = log.created
+    assert not made["charge"] and made["cost"] == 0
+
+
+async def test_remote_preflight_cleans_up_and_redacts_read_errors(studio, monkeypatch, caplog):
+    from types import SimpleNamespace
+
+    client, log, _ = studio
+    key = await studio_upload(client, "blue")
+    normalized = server.storage._path(key).read_bytes()
+    downloaded = []
+
+    async def download(handle, path):
+        assert handle == key
+        downloaded.append(path)
+        path.write_bytes(normalized)
+        raise OSError(handle)
+
+    remote = SimpleNamespace(exists=AsyncMock(return_value=True), download=download)
+    monkeypatch.setattr(server, "storage", remote)
+    response = await client.post("/api/photos", json={**SCENE, "style_key": key}, headers=auth())
+    assert response.status == 503 and key not in await response.text() + caplog.text
+    assert not log.created and not log.queued and not downloaded[0].exists()
+
+
+async def test_upload_storage_error_is_localized_and_never_logs_a_handle(studio, monkeypatch, caplog):
+    client, log, _ = studio
+    scratch = []
+
+    async def fail_copy(path, key, **kw):
+        scratch.append(path.parent)
+        raise OSError(28, "No space left on device", str(server.storage._path(key)))
+
+    monkeypatch.setattr(server.storage, "upload", fail_copy)
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32)).save(buf, "JPEG")
+    response = await client.post("/api/edit-media", data=buf.getvalue(), headers=auth())
+    assert "edit-media/" not in caplog.text + await response.text()
+    assert response.status == 503 and (await response.json())["error"] == server.t("api.media_store_failed", "ru")
+    assert not log.created and scratch and not scratch[0].exists()
+
+
+@pytest.mark.parametrize("kind,filename", [("cover", "cover.jpg"), ("photo", "photo.png")])
+async def test_signed_result_missing_then_restored_is_private(studio, ai_cover, caplog, kind, filename):
+    client, _, cfg = studio
+    job, body = ai_cover
+    job.kind, job.options = kind, {kind: body if kind == "cover" else ORDER}
+    job.result_key = server.storage.key_for("results", str(job.id), filename)
+    path = server.storage._path(job.result_key)
+    path.unlink(missing_ok=True)
+    url = server._job_view(job, live=None, secret=cfg.bot_token, lang="ru", cfg=cfg)["image_url"]
+    for lang in ("en", "ru"):
+        response = await client.get(url, headers={"Accept-Language": lang})
+        assert job.result_key not in await response.text() + caplog.text
+        assert response.status == 404 and (await response.json())["error"] == server.t(f"api.{kind}_missing", lang)
+    Image.new("RGB", (1024, 1024), "green").save(path)
+    response = await client.get(url)
+    assert response.status == 200 and await response.read() == path.read_bytes()
+    assert not list((cfg.work_dir / "media-cache").glob("*.part"))
+
+
+async def test_interrupted_cover_download_removes_private_partial(studio, ai_cover, monkeypatch, caplog):
+    from boto3.exceptions import RetriesExceededError
+
+    client, _, cfg = studio
+    job, body = ai_cover
+    job.kind, job.options = "cover", {"cover": body}
+    job.result_key = server.storage.key_for("results", str(job.id), "cover.jpg")
+    url = server._job_view(job, live=None, secret=cfg.bot_token, lang="en", cfg=cfg)["image_url"]
+
+    async def interrupted(key, path):
+        path.write_bytes(b"partial")
+        raise RetriesExceededError(OSError(key))
+
+    monkeypatch.setattr(server.storage, "download", interrupted)
+    response = await client.get(url)
+    assert response.status == 404 and job.result_key not in await response.text() + caplog.text
+    assert not list((cfg.work_dir / "media-cache").iterdir())

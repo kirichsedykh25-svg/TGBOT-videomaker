@@ -640,7 +640,7 @@ async def test_a_description_becomes_settings_the_app_can_show(stand, wish_model
     assert got["unsupported"] == ["поменять голос"]
     text, kw = wish_model.calls[0]
     assert text == "без картинок, с музыкой, жёлтый текст" and kw["preset"] == "spotlight"
-    assert kw["current"].wish == "", "прошлое пожелание в новый разбор не идёт"
+    assert kw["current"].wish == "" and kw["history"] is None, "прошлое пожелание в новый разбор не идёт"
     # Разбор ничего не создаёт и не списывает.
     assert log.created == [] and log.queued == []
 
@@ -846,3 +846,84 @@ async def test_invalid_or_unavailable_progress_edit_does_not_create_a_job(stand)
     assert data["progress_available"] is False
     assert (await client.post(endpoint + "/edit", json={"edits": {}, "progress": False}, headers=auth())).status == 400
     assert log.created == [] and log.queued == []
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_bootstrap_reports_wish_readiness(stand, monkeypatch, enabled):
+    from src.webapp.server import CFG_KEY
+
+    client, _ = stand
+    cfg = client.app[CFG_KEY]
+    monkeypatch.setattr(cfg, "llm_provider", "fal")
+    monkeypatch.setattr(cfg, "fal_api_key", "fake-key")
+    monkeypatch.setattr(cfg, "llm_enabled", enabled)
+    response = await client.get("/api/bootstrap", headers=auth())
+    assert (await response.json())["wish_enabled"] is enabled
+
+
+async def test_conversation_applies_follow_ups_to_this_project_only(stand, monkeypatch):
+    from src.llm import client as llm
+    from src.webapp.server import CFG_KEY
+    from tests.conftest import FakeProvider, result_of
+    from tests.test_wish import answer
+
+    client, log = stand
+    provider = FakeProvider([
+        result_of(answer(note="Начни с цены", accent="amber", switches={"camera": "off"})),
+        result_of(answer(switches={"captions": "off", "broll": "on", "progress": "on"})),
+        result_of(answer(clear_note=True)),
+    ])
+    monkeypatch.setattr(client.app[CFG_KEY], "llm_enabled", True)
+    real_client = llm.LLMClient
+    monkeypatch.setattr(llm, "LLMClient", lambda cfg: real_client(cfg=cfg, provider=provider))
+    body = {
+        "text": "Начни с цены, жёлтый текст, камера статична", "preset": "glass",
+        "conversation": True, "layout": "split", "history": [], "options": {"cut": True},
+    }
+
+    async def turn():
+        response = await client.post("/api/wish", json=body, headers=auth())
+        assert response.status == 200, await response.text()
+        got = await response.json()
+        assert got["options"]["wish"] == got["wish"]
+        assert got["options"]["cut"] and not got["options"]["camera"]
+        assert got["accent"] == "amber"
+        body["history"].append(body["text"])
+        body["options"] = got["options"]
+        return got
+
+    assert (await turn())["wish"] == "Начни с цены"
+    body["text"] = "Добавь картинки и полосу, но без субтитров"
+    second = await turn()
+    assert body["history"][0] in provider.calls[1]["user"]
+    assert '"note": "Начни с цены"' in provider.calls[1]["user"]
+    assert second["wish"] == "Начни с цены" and second["summary"] == ["без субтитров"]
+    assert len(second["unsupported"]) == 2
+    for name in ("broll", "progress", "visuals", "backdrop", "transitions", "captions"):
+        assert second["options"][name] is False
+    body["text"] = "Убери пожелание режиссёру"
+    third = await turn()
+    assert third["wish"] == "" and third["summary"] == ["пожелание режиссёру убрано"]
+    assert provider.closed and log.created == [] and log.queued == []
+
+
+async def test_conversation_rejects_invalid_inputs_before_spending_quota(stand, wish_model):
+    from src.webapp.server import WISH_KEY
+
+    client, _ = stand
+    body = {"text": "ярко", "preset": "glass", "conversation": True, "layout": "single"}
+    assert (await client.post("/api/wish", json=body)).status == 401
+    for change in (
+        {"layout": "other"}, {"conversation": "true"}, {"history": "oops"}, {"history": [None]},
+        {"history": ["  "]}, {"history": ["x" * 501]}, {"history": ["x"] * 4},
+        {"options": []}, {"options": ["cut"]}, {"options": {"cut": {}}}, {"options": {"music_volume": 101}},
+    ):
+        response = await client.post("/api/wish", json={**body, **change}, headers=auth())
+        assert response.status == 400, change
+    oversized = {**body, "text": "x" * 40_000}
+    assert (await client.post("/api/wish", json=oversized, headers=auth())).status == 413
+    assert wish_model.calls == [] and not client.app[WISH_KEY]
+    body["history"] = ["первый", "второй\n ответ", "a" * 500]
+    response = await client.post("/api/wish", json=body, headers=auth())
+    assert response.status == 200
+    assert wish_model.calls[0][1]["history"] == ["первый", "второй ответ", "a" * 500]

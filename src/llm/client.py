@@ -270,7 +270,11 @@ class LLMClient:
                 if not e.retryable or attempt > self.cfg.llm_max_retries:
                     raise LLMUnavailable(f"{prompt_name}: {e}") from e
                 delay = 1.5 * attempt
-                log.warning("LLM %s: %s, повтор через %.1fs", prompt_name, e, delay)
+                # Тело ошибки провайдера может содержать переписку о монтаже.
+                reason = str(e) if prompt_name != "understand_wish" else (
+                    f"{type(e).__name__} HTTP {e.status}" if e.status else type(e).__name__
+                )
+                log.warning("LLM %s: %s, повтор через %.1fs", prompt_name, reason, delay)
                 await asyncio.sleep(delay)
                 continue
 

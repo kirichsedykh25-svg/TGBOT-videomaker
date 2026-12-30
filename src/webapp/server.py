@@ -42,6 +42,8 @@ from typing import Any
 from aiogram import Bot
 from aiogram.types import LabeledPrice
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
+from aiohttp.web_protocol import RequestPayloadError
+from boto3.exceptions import Boto3Error
 from botocore.exceptions import BotoCoreError, ClientError as S3ClientError
 from sqlalchemy.exc import SQLAlchemyError
 from yarl import URL
@@ -53,7 +55,10 @@ from src.core import looks
 from src.core.geometry import load_metrics, metrics_for, space_width
 from src.core.i18n import LANGS, error_text, lang_of, stage_title, t, tokens_text, videos_word
 from src.core.options import ACCENTS, FONTS, JobOptions, available_switches, theme_label
-from src.core.photo_request import PHOTO_ORDER, EditPhoto, GeneratePhoto
+from src.core.photo_request import (
+    PHOTO_ORDER, EditPhoto, GeneratePhoto, StudioPhoto, current_upload,
+    own_media_key as _own_media_key,
+)
 from src.core.preset import available, load_preset
 from src.core.progress import progress_motion
 from src.core.ui_font import unicode_range
@@ -62,7 +67,8 @@ from src.db import audit, repo
 from src.db.models import Job, JobStatus
 from src.payments import wata as wata_mod
 from src.pipeline.music import Track, load_catalog, music_spec
-from src.pipeline import trial_preview
+from src.pipeline import photo as photo_pipeline, trial_preview
+from src.pipeline.picture import normalise_picture
 from src.storage.s3 import SOURCES, LocalStorage, RemoteStorage, storage
 from src.webapp.auth import AuthError, WebAppUser, validate_init_data
 from src.worker.submission import SubmissionError, VideoSources, enqueue_processing, submit_video
@@ -703,6 +709,17 @@ def cap_em(file: str | None) -> float | None:
     return round(m.cap_height / m.units_per_em, 4) if m.units_per_em else None
 
 
+def _editor_presets():
+    """В чате можно выбрать только тему, которую приложение показывает в каталоге."""
+    loaded = []
+    for name in available():
+        try:
+            loaded.append((name, load_preset(name)))
+        except Exception:  # noqa: BLE001 — битый пресет не должен ронять приложение
+            continue
+    return loaded
+
+
 async def bootstrap(request: web.Request) -> web.Response:
     """Всё, что приложению нужно для первого экрана, одним запросом."""
     from src.bot.handlers.video import CLOUD_BOT_API_MAX_MB  # отложенно: хендлеры тянут весь бот
@@ -714,12 +731,7 @@ async def bootstrap(request: web.Request) -> web.Response:
     request[LANG_KEY] = lang
     me = await bot.me()
 
-    loaded = []
-    for name in available():
-        try:
-            loaded.append((name, load_preset(name)))
-        except Exception:  # noqa: BLE001 — битый пресет не должен ронять приложение
-            continue
+    loaded = _editor_presets()
     # Тема по умолчанию — первой: это первая плитка, которую видит пользователь.
     # Дальше порядок задаёт сама тема (`order`), а не алфавит: тем семнадцать, и
     # алфавит перемешал бы наборные с выверенными по эталону.
@@ -813,6 +825,7 @@ async def bootstrap(request: web.Request) -> web.Response:
             # записано именем бота в Telegram: эти два места и расходились.
             "bot_name": cfg.brand_name or me.first_name,
             "presets": presets,
+            "wish_enabled": cfg.llm_ready,
             # Шаблоны монтажа: только те, чья тема есть на сервере, и с теми
             # галочками, которые здесь что-то меняют.
             "looks": looks.views(
@@ -1207,7 +1220,8 @@ async def upload_start(request: web.Request) -> web.Response:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "data").touch()
     (folder / "meta.json").write_text(
-        json.dumps({"user_id": user.id, "size": size, "name": str(body.get("name") or "")[:200]}),
+        json.dumps({"user_id": user.id, "size": size, "name": str(body.get("name") or "")[:200],
+                    "started_at": time.time()}),
         encoding="utf-8",
     )
     fingerprint = body.get("fingerprint")
@@ -1220,13 +1234,19 @@ async def upload_start(request: web.Request) -> web.Response:
     # бросил загрузку или у него оборвалась сеть (сколько дошло — размер `data`).
     log.info("приём %s: начат, пользователь %s, %s, %d МБ%s", upload_id, user.id,
              str(body.get("name") or "?")[:80], size // (1024 * 1024), " (файл уже был)" if reused else "")
+    return _upload_status_response(cfg, upload_id, size, size if reused else 0, reused=reused)
+
+
+def _upload_status_response(cfg: Settings, upload_id: str, size: int, received: int, *,
+                            reused: bool = False) -> web.Response:
     return web.json_response({
         "upload_id": upload_id,
+        "size": size,
         "chunk_bytes": cfg.webapp_chunk_mb * 1024 * 1024,
         "ahead_parts": UPLOAD_AHEAD_PARTS,
-        "received": size if reused else 0,
+        "received": received,
         "reused": reused,
-    })
+    }, headers={"Cache-Control": "no-store"})
 
 
 async def _own_upload(
@@ -1268,8 +1288,8 @@ def _upload_lock(folder: Path) -> asyncio.Lock:
     return lock
 
 
-def _store_chunk(folder: Path, offset: int, chunk: bytes, *, ahead: bool, window: int) -> tuple[int, bool]:
-    """Кладёт кусок в приём. Возвращает (принято подряд, кусок принят).
+def _store_chunk(folder: Path, offset: int, chunk: bytes, *, ahead: bool, window: int) -> tuple[int, int, bool]:
+    """Кладёт кусок в приём. Возвращает (байт подряд до записи, после записи, кусок принят).
 
     Зовётся под замком приёма: два куска разом иначе дописали бы `data` вперемешку.
     """
@@ -1278,17 +1298,17 @@ def _store_chunk(folder: Path, offset: int, chunk: bytes, *, ahead: bool, window
     end = offset + len(chunk)
     if end <= have:
         # Повтор уже принятого куска: ответ потерялся на мобильной сети, а байты дошли.
-        return have, True
+        return have, have, True
     if offset > have:
         waiting = sum(1 for _ in folder.glob("part-*"))
         if not ahead or offset - have > window or waiting >= UPLOAD_AHEAD_PARTS:
-            return have, False
+            return have, have, False
         tmp = folder / f"tmp-{offset}"
         tmp.write_bytes(chunk)
         tmp.replace(folder / f"part-{offset}")
-        return have, True
+        return have, have, True
     if offset < have:
-        return have, False
+        return have, have, False
     with data_path.open("ab") as fh:
         fh.write(chunk)
         have = end
@@ -1302,7 +1322,24 @@ def _store_chunk(folder: Path, offset: int, chunk: bytes, *, ahead: bool, window
             fh.write(body)
             have += len(body)
             part.unlink(missing_ok=True)
-    return have, True
+    return offset, have, True
+
+
+async def upload_status(request: web.Request) -> web.Response:
+    """Reopen a draft without reserving more disk, extending its lease or returning media."""
+    own = await _own_upload(request)
+    if isinstance(own, web.Response):
+        return own
+    folder, meta = own
+    async with _upload_lock(folder):
+        try:
+            data = (folder / "data").stat()
+        except FileNotFoundError:
+            return await _fail(request, 404, "api.upload_not_found")
+        if data.st_mtime < time.time() - UPLOAD_LEASE:
+            return await _fail(request, 404, "api.upload_not_found")
+        return _upload_status_response(request.app[CFG_KEY], request.match_info["upload_id"],
+                                       meta["size"], data.st_size)
 
 
 async def upload_chunk(request: web.Request) -> web.Response:
@@ -1330,7 +1367,7 @@ async def upload_chunk(request: web.Request) -> web.Response:
         return await _fail(request, 400, "api.chunk_too_far")
     try:
         async with _upload_lock(folder):
-            have, taken = await asyncio.to_thread(
+            before, have, taken = await asyncio.to_thread(
                 _store_chunk, folder, offset, chunk,
                 ahead=request.query.get("ahead") == "1",
                 window=UPLOAD_AHEAD_PARTS * cfg.webapp_chunk_mb * 1024 * 1024,
@@ -1342,6 +1379,15 @@ async def upload_chunk(request: web.Request) -> web.Response:
         # Клиент и сервер разошлись в том, сколько принято. Ответ говорит, откуда
         # продолжать, — клиент перешлёт с нужного места, а не с нуля.
         return await _fail(request, 409, "api.offset_mismatch", extra={"received": have})
+    # Only the PUT closing the last gap counts, not a duplicate or the later
+    # /finish. Elapsed wall time includes network retries and time out of app.
+    if before < have == meta["size"] and "started_at" in meta:
+        upload_id = request.match_info["upload_id"]
+        await audit.record(
+            user_id=meta["user_id"], source="webapp", action="upload_received", outcome="accepted",
+            reference_id=upload_id, kind="video", size_bytes=have,
+            duration_s=max(0.0, time.time() - meta["started_at"]), event_key=f"received:{upload_id}",
+        )
     await asyncio.to_thread(_renew_finished_uploads, cfg, meta["user_id"], folder)
     return web.json_response({"received": have})
 
@@ -1381,6 +1427,14 @@ async def _notify_queued_job(bot: Bot, job: Job, chat_id: int, text: str, preset
 JOB_NOTIFICATIONS_KEY = web.AppKey("job_notifications", set)
 
 
+def _schedule_notification(app: web.Application, job: Job, chat_id: int, text: str) -> None:
+    # Redis уже принял задачу. Не задерживаем HTTP-ответ из-за Telegram.
+    tasks = app[JOB_NOTIFICATIONS_KEY]
+    task = asyncio.create_task(_notify_queued_job(app[BOT_KEY], job, chat_id, text, job.preset))
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+
+
 async def _stop_job_notifications(app: web.Application) -> None:
     tasks = tuple(app[JOB_NOTIFICATIONS_KEY])
     for task in tasks:
@@ -1399,7 +1453,6 @@ async def upload_finish(request: web.Request) -> web.Response:
     from src.pipeline.probe import probe
 
     cfg = request.app[CFG_KEY]
-    bot = request.app[BOT_KEY]
     own = await _own_upload(request)
     if isinstance(own, web.Response):
         return own
@@ -1597,15 +1650,18 @@ async def upload_finish(request: web.Request) -> web.Response:
     try:
         # Выбор из приложения действует и на следующий ролик из чата.
         await repo.set_user_preset(user.id, preset)
-        await repo.set_user_settings(user.id, accent=options.accent, font=options.font, **options.remembered())
+        settings = options.remembered()
+        if top_folder is not None:
+            # В «Двух видео» эти эффекты недоступны. Их отключение в задаче
+            # не меняет выбор для следующих полноэкранных роликов.
+            for key in WISH_SINGLE_ONLY:
+                settings.pop(key, None)
+        await repo.set_user_settings(user.id, accent=options.accent, font=options.font, **settings)
     except Exception:
         log.warning("задача %s: не удалось запомнить настройки", job.id, exc_info=True)
     # Telegram может отвечать долго. После записи в Redis пользователь уже
     # вправе начать следующую загрузку, независимо от уведомления в чате.
-    notifications = request.app[JOB_NOTIFICATIONS_KEY]
-    notification = asyncio.create_task(_notify_queued_job(bot, job, user.id, t("video.accepted_app", lang), preset))
-    notifications.add(notification)
-    notification.add_done_callback(notifications.discard)
+    _schedule_notification(request.app, job, user.id, t("video.accepted_app", lang))
     view: dict[str, Any] = {
         "job": _job_view(job, live=None, secret=cfg.bot_token, lang=lang, cfg=cfg)
     }
@@ -1698,6 +1754,29 @@ def _photo_view(cfg: Settings) -> dict[str, Any]:
     }
 
 
+# Store errors may include private keys and URLs. Do not pass them to aiohttp.
+_IMAGE_STORAGE_ERRORS = (OSError, ValueError, Boto3Error, BotoCoreError, S3ClientError)
+
+
+async def _check_photo_file(request: web.Request, key: str, *, result: bool = False) -> web.Response | None:
+    """Check the original, not a cached thumbnail, before debiting the order."""
+    try:
+        if not await storage.exists(key):
+            return await _fail(request, 410, "api.photo_missing")
+        if isinstance(storage, LocalStorage) and not isinstance(storage, RemoteStorage):
+            await asyncio.to_thread(photo_pipeline.check_input, storage._path(key), result=result)
+        else:
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "image"
+                await storage.download(key, path)
+                await asyncio.to_thread(photo_pipeline.check_input, path, result=result)
+    except (FileNotFoundError, photo_pipeline.PhotoError):
+        return await _fail(request, 410, "api.photo_missing")
+    except _IMAGE_STORAGE_ERRORS:
+        return await _fail(request, 503, "api.photo_missing")
+    return None
+
+
 async def photo_create(request: web.Request) -> web.Response:
     """Один заказ — одно изображение. Исходник принимаем только через edit-media."""
     cfg = request.app[CFG_KEY]
@@ -1718,12 +1797,25 @@ async def photo_create(request: web.Request) -> web.Response:
         return await _fail(request, 413, "api.photo_bad")
     except ValueError:
         return await _fail(request, 400, "api.photo_bad")
-    if isinstance(order, EditPhoto):
+    spec = order.job_spec() if isinstance(order, StudioPhoto) else order.model_dump(
+        mode="json", exclude_unset=True,
+    )
+    if isinstance(order, StudioPhoto):
+        keys = [key for key in (order.subject_key, order.style_key) if key]
+        if any(not _own_media_key(user.id, key) for key in keys):
+            return await _fail(request, 400, "api.photo_bad")
+        for key in dict.fromkeys(keys):
+            if not current_upload(key, cfg.storage_retention_days):
+                return await _fail(request, 410, "api.photo_missing")
+            error = await _check_photo_file(request, key)
+            if error is not None:
+                return error
+    elif isinstance(order, EditPhoto):
         if not _own_media_key(user.id, order.photo_key):
             return await _fail(request, 400, "api.photo_bad")
         try:
             exists = await storage.exists(order.photo_key)
-        except (OSError, BotoCoreError, S3ClientError):
+        except _IMAGE_STORAGE_ERRORS:
             return await _fail(request, 503, "api.photo_missing")
         if not exists:
             return await _fail(request, 410, "api.photo_missing")
@@ -1732,7 +1824,7 @@ async def photo_create(request: web.Request) -> web.Response:
         made = await repo.create_job(
             user.id, source_file_id=None, source_key=None, source_size=None,
             preset=cfg.default_preset, chat_id=user.id, kind="photo",
-            options={"photo": order.model_dump(mode="json", exclude_unset=True)},
+            options={"photo": spec},
             charge=photo["cost"] > 0, cost=photo["cost"],
             queue_limit=cfg.queue_max_size, single_active=not user.is_admin,
         )
@@ -1753,36 +1845,28 @@ async def photo_create(request: web.Request) -> web.Response:
     except SubmissionError:
         return await _fail(request, 500, "api.photo_queue_failed")
 
-    await _notify_queued_job(request.app[BOT_KEY], made, user.id, t("photo.accepted", lang), made.preset)
-    latest = await repo.get_job(made.id)
+    _schedule_notification(request.app, made, user.id, t("photo.accepted", lang))
     return web.json_response(
-        {"job": _job_view(latest or made, live=None, secret=cfg.bot_token, lang=lang, cfg=cfg)}
+        {"job": _job_view(made, live=None, secret=cfg.bot_token, lang=lang, cfg=cfg)}
     )
 
 
-_PHOTO_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
-
-
 def _photo_extension(job: Job | None, cfg: Settings) -> str | None:
-    """Не отдаём даже тёплый кеш, если результат удалён или истёк срок хранения."""
-    if (job is None or getattr(job, "kind", None) != "photo" or job.status != JobStatus.DONE
-            or job.files_purged_at is not None or not job.result_key):
-        return None
-    born = getattr(job, "finished_at", None) or job.created_at
-    if (cfg.storage_retention_days > 0 and born
-            and born + timedelta(days=cfg.storage_retention_days) <= datetime.now(timezone.utc)):
-        return None
-    ext = Path(job.result_key).suffix[1:]
-    return ext if ext in _PHOTO_TYPES else None
+    return photo_pipeline.result_extension(job, cfg.storage_retention_days)
 
 
 async def _photo_path(job: Job, folder: Path, ext: str) -> Path:
     """Локальный мастер отдаём напрямую, для S3 используем общий кеш превью."""
     if isinstance(storage, LocalStorage) and not isinstance(storage, RemoteStorage):
+        if not await storage.exists(job.result_key):
+            raise FileNotFoundError
         return storage._path(job.result_key)
-    cache = folder / f"{job.id}.photo.{ext}"
+    return await _cached_image(job, folder / f"{job.id}.photo.{ext}")
+
+
+async def _cached_image(job: Job, cache: Path) -> Path:
     if not cache.exists():
-        folder.mkdir(parents=True, exist_ok=True)
+        cache.parent.mkdir(parents=True, exist_ok=True)
         part = cache.with_suffix(f".{uuid.uuid4().hex}.part")
         try:
             await storage.download(job.result_key, part)
@@ -1806,9 +1890,9 @@ async def photo_image(request: web.Request) -> web.StreamResponse:
         return _json_error(404, t("api.photo_missing", _browser_lang(request)))
     try:
         path = await _photo_path(job, Path(cfg.work_dir) / "media-cache", ext)
-    except (OSError, ValueError, BotoCoreError, S3ClientError):
+    except _IMAGE_STORAGE_ERRORS:
         return _json_error(404, t("api.photo_missing", _browser_lang(request)))
-    headers = {"Cache-Control": "private, no-store", "Content-Type": _PHOTO_TYPES[ext]}
+    headers = {"Cache-Control": "private, no-store", "Content-Type": photo_pipeline.PHOTO_TYPES[ext]}
     if request.query.get("dl") == "1":
         headers["Content-Disposition"] = f'attachment; filename="ClipLy-{str(job.id)[:8]}.{ext}"'
     return web.FileResponse(path, headers=headers)
@@ -1870,7 +1954,16 @@ async def cover_create(request: web.Request) -> web.Response:
         return await _fail(request, 400, "api.cover_bad")
     mode = body.get("source", "video")
     format = body.get("format", "portrait")
-    if mode not in ("video", "photo", "graphic") or not isinstance(format, str) or format not in FORMATS:
+    if (mode not in ("video", "photo", "graphic", "ai")
+            or not isinstance(format, str) or format not in FORMATS
+            or (mode != "ai" and "photo_job_id" in body)):
+        return await _fail(request, 400, "api.cover_bad")
+    if mode == "ai" and (
+        set(body) != {"source", "photo_job_id", "format", "style", "text"}
+        or not isinstance(body.get("photo_job_id"), str)
+        or not isinstance(body.get("text"), str) or "\0" in body["text"]
+        or body.get("style") not in style_keys()
+    ):
         return await _fail(request, 400, "api.cover_bad")
     style = body.get("style") if body.get("style") in style_keys() else style_keys()[0]
     text = " ".join(str(body.get("text") or "").split())[:MAX_TEXT]
@@ -1897,6 +1990,12 @@ async def cover_create(request: web.Request) -> web.Response:
     elif (mode == "photo" and not photo_key) or (mode == "graphic" and (photo_key or not text)):
         return await _fail(request, 400, "api.cover_bad")
     spec = {"style": style, "text": text, "photo_key": photo_key}
+    if mode == "ai":
+        try:
+            spec["photo_job_id"] = str(uuid.UUID(body["photo_job_id"]))
+        except ValueError:
+            return await _fail(request, 400, "api.cover_bad")
+        del spec["photo_key"]
     if "source" in body:
         spec["source"] = mode
     if "format" in body:
@@ -1905,6 +2004,17 @@ async def cover_create(request: web.Request) -> web.Response:
     gate = await _new_job_gate(request, user, cfg)
     if gate is not None:
         return gate
+
+    if mode == "ai":
+        master = await repo.get_job(spec["photo_job_id"])
+        if master is None or master.user_id != user.id:
+            return await _fail(request, 404, "api.photo_missing")
+        key = photo_pipeline.reusable_key(master, user.id, cfg.storage_retention_days)
+        if not key:
+            return await _fail(request, 410, "api.photo_missing")
+        error = await _check_photo_file(request, key, result=True)
+        if error is not None:
+            return error
 
     try:
         made = await repo.create_job(
@@ -1919,12 +2029,18 @@ async def cover_create(request: web.Request) -> web.Response:
             cost=cfg.tokens_per_cover,
             queue_limit=cfg.queue_max_size,
             kind="cover",
+            single_active=mode == "ai" and not user.is_admin,
             root_id=root,
         )
     except repo.QueueFull:
         return await _fail(request, 503, "video.queue_full")
+    except repo.ActiveJob:
+        return await _fail(request, 429, "api.photo_busy")
     except repo.InsufficientBalance:
         return await _fail(request, 402, "api.no_balance_cover", extra={"balance": user.balance})
+    except SQLAlchemyError as exc:
+        log.warning("обложка: заказ не записан: %s", type(exc).__name__)
+        return await _fail(request, 503, "api.enqueue_failed")
 
     try:
         await enqueue_processing(made.id)
@@ -1952,11 +2068,10 @@ async def cover_image(request: web.Request) -> web.StreamResponse:
             or getattr(job, "kind", "video") != "cover":
         return _json_error(404, t("api.video_not_found", _browser_lang(request)))
     cache = Path(cfg.work_dir) / "media-cache" / f"{job.id}.cover.jpg"
-    if not cache.exists():
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        part = cache.with_suffix(".part")
-        await storage.download(job.result_key, part)
-        part.replace(cache)
+    try:
+        await _cached_image(job, cache)
+    except _IMAGE_STORAGE_ERRORS:
+        return _json_error(404, t("api.cover_missing", _browser_lang(request)))
     headers = {"Cache-Control": "private, max-age=3600"}
     if request.query.get("dl") == "1":
         headers["Content-Disposition"] = f'attachment; filename="ClipLy-{str(job.id)[:8]}.jpg"'
@@ -2000,12 +2115,6 @@ async def _own_job(request: web.Request, user: WebAppUser) -> Job | None:
 EDIT_MEDIA_PREFIX = "edit-media"
 EDIT_MEDIA_MAX_BYTES = 8 * 1024 * 1024
 EDIT_MUSIC_FILENAME = "edit-music.m4a"
-
-
-def _own_media_key(user_id: int, key: Any) -> bool:
-    return isinstance(key, str) and bool(
-        re.fullmatch(rf"{EDIT_MEDIA_PREFIX}/\d{{4}}/\d{{2}}/\d{{2}}/{int(user_id)}/[0-9a-f]{{32}}\.jpg", key)
-    )
 
 
 def _editable(job: Job, *, source_gone: bool = False) -> bool:
@@ -2274,7 +2383,7 @@ async def edit_media_preview(request: web.Request) -> web.Response:
     try:
         await storage.download(key, path)
         thumb = await asyncio.to_thread(_photo_thumb, path)
-    except (OSError, ValueError):
+    except _IMAGE_STORAGE_ERRORS:
         raise web.HTTPNotFound() from None
     finally:
         path.unlink(missing_ok=True)
@@ -2288,34 +2397,44 @@ async def edit_media(request: web.Request) -> web.Response:
     картинка, а не что угодно с расширением `.jpg`, и в хранилище не лежат
     десятимегабайтные оригиналы.
     """
-    from src.pipeline.reedit import _normalise_picture
-
-    cfg = request.app[CFG_KEY]
     user: WebAppUser = request[USER_KEY]
-    # Лимит картинки не зависит от размера чанка для видео.
-    try:
-        body = await request.clone(client_max_size=EDIT_MEDIA_MAX_BYTES).read()
-    except web.HTTPRequestEntityTooLarge:
+    if request.content_length is not None and request.content_length > EDIT_MEDIA_MAX_BYTES:
         return await _fail(request, 413, "api.media_bad")
-    if not body:
-        return await _fail(request, 400, "api.media_bad")
-    folder = Path(cfg.work_dir) / "edit-media-in"
-    folder.mkdir(parents=True, exist_ok=True)
-    name = uuid.uuid4().hex
-    raw, out = folder / f"{name}.src", folder / f"{name}.jpg"
+
+    # Читаем поток с собственным лимитом, в том числе без Content-Length.
+    # Сырой снимок не записываем в общую рабочую папку воркера.
+    raw = io.BytesIO()
     try:
-        raw.write_bytes(body)
-        try:
-            aspect = await asyncio.to_thread(_normalise_picture, raw, out)
-        except Exception:  # noqa: BLE001 — не картинка или битый файл
-            return await _fail(request, 415, "api.media_bad")
-        day = datetime.now(timezone.utc).strftime("%Y/%m/%d")
-        key = f"{EDIT_MEDIA_PREFIX}/{day}/{user.id}/{name}.jpg"
-        thumb = await asyncio.to_thread(_photo_thumb, out)
-        await storage.upload(out, key, content_type="image/jpeg")
-    finally:
-        raw.unlink(missing_ok=True)
-        out.unlink(missing_ok=True)
+        async for chunk in request.content.iter_chunked(64 * 1024):
+            if raw.tell() + len(chunk) > EDIT_MEDIA_MAX_BYTES:
+                return await _fail(request, 413, "api.media_bad")
+            raw.write(chunk)
+    except (ConnectionError, asyncio.IncompleteReadError, RequestPayloadError):
+        request.setdefault(ACTIVITY_KEY, {})["error_code"] = "media_interrupted"
+        return web.Response(status=_CLIENT_CLOSED_REQUEST)
+    if not raw.tell():
+        return await _fail(request, 400, "api.media_bad")
+    request.setdefault(ACTIVITY_KEY, {})["size_bytes"] = raw.tell()
+    raw.seek(0)
+
+    day = datetime.now(timezone.utc).strftime("%Y/%m/%d")
+    key = f"{EDIT_MEDIA_PREFIX}/{day}/{user.id}/{uuid.uuid4().hex}.jpg"
+    try:
+        with tempfile.TemporaryDirectory(prefix="cliply-photo-") as folder:
+            out = Path(folder) / "input.jpg"
+            try:
+                aspect = await asyncio.to_thread(normalise_picture, raw, out)
+            except OSError as exc:
+                if exc.errno is not None:  # ошибка записи, а не декодирования
+                    raise
+                return await _fail(request, 415, "api.media_bad")
+            except Exception:  # повреждённые заголовки и лимит пикселей Pillow
+                return await _fail(request, 415, "api.media_bad")
+            thumb = await asyncio.to_thread(_photo_thumb, out)
+            await storage.upload(out, key, content_type="image/jpeg")
+    except _IMAGE_STORAGE_ERRORS as exc:
+        log.warning("фото: временная ошибка сохранения (%s)", type(exc).__name__)
+        return await _fail(request, 503, "api.media_store_failed")
     return web.json_response({"key": key, "aspect": round(aspect, 4), "thumb": thumb})
 
 
@@ -2762,6 +2881,9 @@ async def save_settings(request: web.Request) -> web.Response:
 # их не больше стольких в час на человека. Счёт — в памяти процесса: после
 # перезапуска он обнуляется, и это не страшно.
 WISH_PER_HOUR = 10
+WISH_HISTORY_MAX = 3
+# Те же приёмы, что помечены data-single-only у ручных переключателей.
+WISH_SINGLE_ONLY = {"broll", "visuals", "backdrop", "transitions", "progress"}
 WISH_KEY = web.AppKey("wish_calls", dict)
 
 
@@ -2784,14 +2906,17 @@ async def read_wish(request: web.Request) -> web.Response:
     тему и цвет у себя, человек видит «понял так» и правит руками, если нужно.
     В задачу настройки попадут обычным путём — вместе с загрузкой.
     """
-    from src.core.wish import WISH_MAX, clean_text, summary
+    from src.core.wish import SWITCHES, WISH_MAX, clean_text, summary
     from src.llm.client import LLMClient
     from src.pipeline.wish import understand
 
     cfg = request.app[CFG_KEY]
     try:
-        body = await request.json()
-    except ValueError:
+        # Общий лимит приложения рассчитан на видео, не на сообщения.
+        body = await request.clone(client_max_size=32 * 1024).json()
+    except web.HTTPRequestEntityTooLarge:
+        return await _fail(request, 413, "api.edit_bad")
+    except (ValueError, RecursionError):
         body = None
     if not isinstance(body, dict):
         return await _fail(request, 400, "api.wish_empty")
@@ -2803,12 +2928,40 @@ async def read_wish(request: web.Request) -> web.Response:
     request[LANG_KEY] = lang
     if user.is_blocked:
         return await _fail(request, 403, "api.blocked")
-    presets = available()
-    preset = str(body.get("preset") or "")
+    presets = [name for name, _ in _editor_presets()]
+    preset = body.get("preset")
     if preset not in presets:
         return await _fail(request, 400, "api.unknown_style")
-    # Пожелание прошлого разбора в новый не идёт: описание заменяет его целиком.
-    current = JobOptions.for_new_job(body.get("options") or {}).model_copy(update={"wish": ""})
+    conversation = body.get("conversation", False)
+    options = body.get("options", {})
+    if not isinstance(conversation, bool) or not isinstance(options, dict):
+        return await _fail(request, 400, "api.edit_bad")
+    try:
+        current = JobOptions.for_new_job(options)
+    except ValueError:
+        return await _fail(request, 400, "api.edit_bad")
+
+    switches = {"cut", *available_switches(cfg)}
+    history = None
+    if conversation:
+        layout = body.get("layout", "single")
+        turns = body.get("history", [])
+        if (
+            layout not in ("single", "split")
+            or not isinstance(turns, list)
+            or len(turns) > WISH_HISTORY_MAX
+            or any(not isinstance(s, str) or len(s) > WISH_MAX or not s.strip() for s in turns)
+        ):
+            return await _fail(request, 400, "api.edit_bad")
+        history = [clean_text(turn, WISH_MAX) for turn in turns]
+        if layout == "split":
+            switches -= WISH_SINGLE_ONLY
+        # Скрытая галочка может быть включена в сохранённых настройках. Она
+        # не работает: не обещать её и назвать отказ даже при запросе «включи».
+        current = current.model_copy(update={name: False for name in SWITCHES if name not in switches})
+    else:
+        # Старый клиент присылает независимые описания, а не уточнения.
+        current = current.model_copy(update={"wish": ""})
     if not _wish_allowed(request.app[WISH_KEY], user.id):
         return await _fail(request, 429, "api.wish_limit")
 
@@ -2816,7 +2969,7 @@ async def read_wish(request: web.Request) -> web.Response:
     try:
         got = await understand(
             text, llm=llm, current=current, preset=preset, presets=presets,
-            switches=["cut", *available_switches(cfg)], cfg=cfg,
+            switches=switches, history=history, cfg=cfg,
         )
     finally:
         await llm.aclose()
@@ -2829,7 +2982,7 @@ async def read_wish(request: web.Request) -> web.Response:
             "preset": got.preset or preset,
             "accent": options.accent,
             "wish": got.note,
-            "summary": summary(got, lang),
+            "summary": summary(got, lang, previous_note=current.wish),
             "unsupported": got.refused(lang),
         }
     )
@@ -3227,6 +3380,7 @@ def create_app(bot: Bot, cfg: Settings) -> web.Application:
     app.router.add_get("/fonts/{name}", font)
     app.router.add_get("/api/bootstrap", bootstrap)
     app.router.add_post("/api/uploads", upload_start)
+    app.router.add_get("/api/uploads/{upload_id}", upload_status)
     app.router.add_put("/api/uploads/{upload_id}", upload_chunk)
     app.router.add_delete("/api/uploads/{upload_id}", upload_cancel)
     app.router.add_post("/api/uploads/{upload_id}/finish", upload_finish)

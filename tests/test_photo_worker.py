@@ -276,3 +276,256 @@ async def test_outage_only_retries_upload_without_showing_key(worker, monkeypatc
     assert result["kind"] == "photo" and len(calls) == 1
     assert tasks.storage.upload.await_count == 2
     assert "private-key" not in caplog.text
+
+
+@pytest.mark.parametrize("mode,roles", [
+    ("avatar", ["subject"]), ("avatar", ["subject", "style"]),
+    ("cover", []), ("cover", ["subject"]), ("cover", ["style"]), ("cover", ["subject", "style"]),
+])
+async def test_studio_sends_one_original_and_ordered_references(worker, monkeypatch, mode, roles):
+    from datetime import UTC, datetime
+
+    job, ctx = worker
+    tasks.settings.storage_retention_days = 7
+    day = datetime.now(UTC).strftime("%Y/%m/%d")
+    inputs = {f"edit-media/{day}/7/{i:032x}.jpg": picture("JPEG", (80 + i, 60))
+              for i, _ in enumerate(roles)}
+    tasks.storage.download.side_effect = lambda key, path: path.write_bytes(inputs[key])
+    scene = "Огни ночного города" if mode == "cover" else ""
+    size = (864, 1536) if mode == "cover" else (1024, 1024)
+    spec = order(mode=mode, prompt=scene, background="opaque", size=f"{size[0]}x{size[1]}")
+    spec.update({role + "_key": key for role, key in zip(roles, inputs)})
+    job.options["photo"] = spec
+    original = picture(size=size)
+    calls = transport(monkeypatch, image_reply(original))
+    seen = []
+    tasks.storage.upload.side_effect = lambda path, *a, **kw: seen.append(path.read_bytes())
+    assert (await tasks.process_job(ctx, job.id))["kind"] == "photo"
+    assert seen == [original]
+    request, = calls
+    if roles:
+        assert request.url.path.endswith("/edits")
+        msg = BytesParser(policy=default).parsebytes(
+            f'Content-Type: {request.headers["content-type"]}\r\n\r\n'.encode() + request.content
+        )
+        pairs = [(p.get_param("name", header="content-disposition"), p.get_payload(decode=True))
+                 for p in msg.iter_parts()]
+        assert [value for name, value in pairs if name == "image[]"] == list(inputs.values())
+        fields = {name: value.decode() for name, value in pairs if name != "image[]"}
+        assert "mask" not in fields and b"edit-media/" not in request.content
+    else:
+        assert request.url.path.endswith("/generations")
+        fields = json.loads(request.content)
+    assert str(fields["n"]) == "1" and fields["quality"] == "high"
+    assert fields["background"] == "opaque" and fields["output_format"] == "png"
+    prompt = fields["prompt"].lower()
+    for index, role in enumerate(roles, 1):
+        assert f"image {index}: {role}" in prompt
+    assert "no text" in prompt and "watermark" in prompt
+    if mode == "avatar":
+        assert all(word in prompt for word in ("circular", "skin tone", "camera", "hair"))
+        if "style" not in roles:
+            assert "green rim light" in prompt and "dark" in prompt
+    else:
+        assert scene.lower() in prompt and "headline" in prompt
+    tasks.repo.mark_running.return_value = False
+    assert (await tasks.process_job({**ctx, "job_try": 2}, job.id))["skipped"] == "not_queued"
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("bad", ["foreign", "stale", "missing", "large", "not_jpeg", "no_subject"])
+async def test_avatar_refunds_without_paid_fallback_on_bad_input(worker, monkeypatch, bad, caplog):
+    from datetime import UTC, datetime
+
+    job, ctx = worker
+    tasks.settings.storage_retention_days = 7
+    day = datetime.now(UTC).strftime("%Y/%m/%d")
+    subject = f"edit-media/{day}/7/" + "a" * 32 + ".jpg"
+    style = subject.replace("a" * 32, "b" * 32)
+    if bad == "foreign":
+        style = style.replace("/7/", "/8/")
+    if bad == "stale":
+        style = style.replace(day, "2000/01/01")
+    spec = order(mode="avatar", prompt="", style_key=style)
+    if bad != "no_subject":
+        spec["subject_key"] = subject
+    job.options["photo"] = spec
+
+    def download(key, path):
+        if key == style and bad == "missing":
+            raise FileNotFoundError(key)
+        if key == style and bad == "large":
+            return path.write_bytes(picture("JPEG", (1601, 400)))
+        path.write_bytes(picture("PNG" if key == style and bad == "not_jpeg" else "JPEG"))
+
+    tasks.storage.download.side_effect = download
+    calls = transport(monkeypatch, httpx.Response(500))
+    with pytest.raises(JobError) as exc:
+        await tasks.process_job(ctx, job.id)
+    assert exc.value.code == "photo_input" and not calls
+    assert tasks.repo.fail_if_still.await_args.kwargs["refund"]
+    assert "edit-media/" not in caplog.text
+
+
+@pytest.fixture
+def render_job(worker):
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    job, ctx = worker
+    tasks.settings.storage_retention_days = 7
+    master_id = str(uuid4())
+    master = SimpleNamespace(
+        id=master_id, kind="photo", status=JobStatus.DONE, user_id=job.user_id,
+        finished_at=datetime.now(UTC), files_purged_at=None,
+        result_key=tasks.storage.key_for("results", master_id, "photo.png"),
+    )
+    job.kind = "cover"
+    job.options = {"cover": {"source": "ai", "photo_job_id": master_id,
+                             "text": "Новый выпуск", "style": "neon", "format": "portrait"}}
+    tasks.repo.get_job.side_effect = lambda ident: {master_id: master, job.id: job}[str(ident)]
+    return job, ctx, master
+
+
+@pytest.mark.parametrize("shape,dimensions", [
+    ("portrait", (1080, 1920)), ("square", (1080, 1080)), ("landscape", (1280, 720)),
+])
+async def test_reuse_renders_the_headline_as_jpeg_without_a_reel(render_job, monkeypatch, shape, dimensions):
+    from src.pipeline import cover
+
+    job, ctx, master = render_job
+    job.options["cover"]["format"] = shape
+    fetch = AsyncMock(side_effect=AssertionError)
+    monkeypatch.setattr(tasks, "fetch_source", fetch)
+    monkeypatch.setattr(photo, "make_photo", fetch)
+    original = picture()
+    tasks.storage.download.side_effect = lambda key, path: path.write_bytes(original)
+    seen = []
+    tasks.storage.upload.side_effect = lambda path, *a, **kw: seen.append(path.read_bytes())
+    result = await tasks.process_job(ctx, job.id)
+    assert result["kind"] == "cover" and result["result_key"].endswith("/uuid/cover.jpg")
+    fetch.assert_not_awaited()
+    assert tasks.storage.download.await_args.args[0] == master.result_key
+    assert len(seen) == 1 and dimensions == cover.FORMATS[shape]
+    with Image.open(io.BytesIO(seen[0])) as rendered:
+        assert rendered.format == "JPEG" and rendered.size == dimensions
+        # A monochrome dark master must acquire the bright caption.
+        assert max(b for _, b in rendered.getextrema()) > 220
+    tasks.storage.delete.assert_not_awaited()
+
+
+@pytest.mark.parametrize("bad", ["foreign", "expired", "purged", "video", "missing", "upload"])
+async def test_render_rechecks_the_photo_and_only_refunds_its_own_job(render_job, bad, caplog, tmp_path):
+    from datetime import timedelta
+
+    job, ctx, master = render_job
+    if bad == "foreign":
+        master.user_id += 1
+    elif bad == "expired":
+        master.finished_at -= timedelta(days=30)
+    elif bad == "purged":
+        master.files_purged_at = master.finished_at
+    elif bad == "video":
+        master.kind = "video"
+    elif bad == "missing":
+        tasks.storage.download.side_effect = FileNotFoundError(master.result_key)
+    else:
+        tasks.storage.download.side_effect = lambda key, path: path.write_bytes(picture())
+        tasks.storage.upload.side_effect = OSError(master.result_key)
+    with pytest.raises(JobError) as failure:
+        await tasks.process_job(ctx, job.id)
+    assert failure.value.code == "cover_failed"
+    tasks.repo.fail_if_still.assert_awaited_once_with(
+        job.id, "cover_failed", code="cover_failed", expect=JobStatus.RUNNING, refund=True,
+    )
+    if bad not in ("missing", "upload"):
+        tasks.storage.download.assert_not_awaited()
+    assert master.result_key not in caplog.text and not (tmp_path / job.id).exists()
+    tasks.storage.delete.assert_not_awaited()
+
+
+async def test_competing_renders_and_worker_replay_refund_only_the_failed_step(db, tmp_path, monkeypatch):
+    from src.core.config import Settings
+    from src.db import repo
+    from src.storage.s3 import LocalStorage
+
+    cfg = Settings(_env_file=None, work_dir=tmp_path, storage_dir=tmp_path / "files",
+                   openai_api_key="test-key")
+    monkeypatch.setattr(tasks, "settings", cfg)
+    monkeypatch.setattr(tasks, "storage", LocalStorage(cfg))
+    await repo.upsert_user(42)
+    await repo.credit_payment(42, charge_id="two-steps", stars=1, tokens=10, payload="tokens:10")
+    kwargs = {
+        "source_file_id": None, "source_key": None, "source_size": None, "preset": "glass",
+        "charge": True, "cost": 5, "queue_limit": 10, "single_active": True,
+    }
+    master = await repo.create_job(42, kind="photo", options={"photo": order(
+        mode="cover", background="opaque",
+    )}, **kwargs)
+    calls = transport(monkeypatch, image_reply(picture()))
+    ctx = {"redis": AsyncMock()}
+    original = await tasks.process_job(ctx, str(master.id))
+    assert (await repo.get_user(42)).balance == 5
+    assert (await tasks.process_job({**ctx, "job_try": 2}, str(master.id)))["skipped"] == "not_queued"
+
+    async def render():
+        return await repo.create_job(42, kind="cover", options={"cover": {
+            "source": "ai", "photo_job_id": str(master.id), "style": "neon",
+            "text": "Headline", "format": "square",
+        }}, **kwargs)
+
+    results = await asyncio.gather(render(), render(), return_exceptions=True)
+    assert sum(isinstance(item, repo.ActiveJob) for item in results) == 1
+    cover = next(item for item in results if not isinstance(item, Exception))
+    assert (await repo.get_user(42)).balance == 0
+    with monkeypatch.context() as patch:
+        patch.setattr(tasks.storage, "upload", AsyncMock(side_effect=OSError("offline")))
+        with pytest.raises(JobError, match="cover_failed"):
+            await tasks.process_job(ctx, str(cover.id))
+    assert (await tasks.process_job({**ctx, "job_try": 2}, str(cover.id)))["skipped"] == "not_queued"
+    assert (await repo.get_user(42)).balance == 5
+    assert (await repo.get_job(master.id)).status == JobStatus.DONE
+    assert tasks.storage._path(original["result_key"]).read_bytes() == picture()
+    retry = await render()
+    assert (await tasks.process_job(ctx, str(retry.id)))["kind"] == "cover"
+    assert (await repo.get_user(42)).balance == 0 and len(calls) == 1
+
+
+async def test_studio_rejects_transparent_or_multiple_originals(monkeypatch):
+    scene = order(mode="cover", background="opaque")
+    buf = io.BytesIO()
+    Image.new("RGBA", (1024, 1024), (42, 70, 98, 0)).save(buf, "PNG")
+    extra = image_reply(picture()).json()["data"] * 2
+    for response in (image_reply(buf.getvalue()), httpx.Response(200, json={"data": extra})):
+        with monkeypatch.context() as patch:
+            calls = transport(patch, response)
+            with pytest.raises(photo.PhotoError, match="photo_failed"):
+                await generate(scene)
+            assert len(calls) == 1
+
+
+async def test_abandoned_ai_render_uses_the_same_atomic_refund(render_job, monkeypatch):
+    job, ctx, _ = render_job
+    job.status = JobStatus.RUNNING
+    ctx["redis"].exists.return_value = False
+    monkeypatch.setattr(tasks.repo, "jobs_to_reap", AsyncMock(return_value=[job]))
+    monkeypatch.setattr(tasks.repo, "refund_job", AsyncMock())
+    assert (await tasks.reap_stuck_jobs(ctx))["running"] == 1
+    tasks.repo.fail_if_still.assert_awaited_once_with(
+        job.id, "cover_failed", code="cover_failed", expect=job.status, refund=True,
+    )
+    tasks.repo.refund_job.assert_not_awaited()
+
+
+def test_remote_retry_does_not_echo_sensitive_paths(monkeypatch, tmp_path, caplog):
+    from src.core.config import Settings
+    from src.storage import s3
+
+    store = s3.RemoteStorage(Settings(_env_file=None, storage_dir=tmp_path), remote="test:")
+    key = "edit-media/2026/12/30/7/" + "a" * 32 + ".jpg"
+    monkeypatch.setattr(s3.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=12, stderr=key))
+    monkeypatch.setattr(s3.time, "sleep", lambda *_: None)
+    with pytest.raises(OSError) as error:
+        store.exists_sync(key)
+    assert key not in caplog.text + str(error.value)
+    assert "12" in caplog.text and len(caplog.records) == store.TRIES

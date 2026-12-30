@@ -14,46 +14,88 @@ const I18N = {
   ru: {
     "photo.title": "Фотостудия", "photo.reset_prompt": "Очистить описание",
     "photo.all": "Все",
-    "photo.create": "Создать",
-    "photo.edit": "Изменить",
+    "photo.presets": "Пресеты",
+    "photo.custom": "Свой промпт",
+    "photo.avatar": "Аватар",
+    "avatar.title": "Аватар из селфи",
+    "avatar.intro": "Ваш портрет с зелёной подсветкой в стиле ClipLy.",
+    "avatar.pick": "Выбрать селфи",
+    "avatar.look": "Сохраним черты лица и нарисуем портрет для круглой аватарки.",
+    "avatar.subject": "Ваше селфи",
+    "avatar.hint": "Одно лицо крупным планом, без фильтров.",
+    "avatar.go": "Создать аватар",
+    "ref.style": "Стиль · по желанию",
+    "ref.hint": "Берём цвета, свет и композицию, но не лицо.",
+    "ref.bad_file": "Выберите JPG, PNG или WebP до 8 МБ.",
+    "ref.notice": "До 8 МБ на фото · Обработка в OpenAI",
+    "ref.offline": "Генерация фото временно недоступна. Попробуйте позже.",
+    "ref.free": "Бесплатно",
+    "scene.title": "ИИ-фото",
+    "scene.generated": "Фото для обложки",
+    "scene.prompt": "Что показать на фото?",
+    "scene.example": "Например, серфер на рассвете, тёплый свет…",
+    "scene.help": "Оставим место для надписи. Её можно добавить ниже.",
+    "scene.subject": "Герой · по желанию",
+    "scene.hint": "Кого или что сохранить на фото.",
+    "scene.free": "Оба шага бесплатны. Подтвердите каждый отдельно.",
+    "scene.cost": "Фото {photo} + обложка {cover} = {total}. Каждый шаг отдельно.",
+    "scene.again": "Создать другое фото",
+    "scene.use": "На обложку",
+    "scene.choose": "Выбрать из моих фото",
+    "scene.need": "Создайте или выберите фото",
+    "scene.reuse": "Фото выбрано. Осталось оформить обложку за {price}.",
+    "scene.render": "Открыть обложку",
+    "scene.retry": "Попробовать снова",
+    "scene.error": "Не удалось создать обложку. Проверьте результаты и попробуйте снова.",
+    "scene.loading": "Готовим фото",
+    "scene.preview_loading": "Загружаем фото…",
+    "scene.preview_error": "Не удалось показать фото. Обновите предпросмотр перед заказом.",
+    "scene.preview_retry": "Обновить предпросмотр",
     "photo.edit_again": "Изменить фото",
     "photo.modes": "Режим фото",
-    "photo.ideas": "Идеи для старта",
-    "photo.portrait": "Портрет",
-    "photo.product": "Предметы",
-    "photo.night": "Город",
-    "photo.idea.portrait": "Крупный портрет на лавандовом фоне. Холодный синий свет сбоку, мягкие тени, естественная текстура кожи.",
-    "photo.idea.product": "Минималистичные белые часы на молочном фоне, съёмка сверху. Мягкая тень уходит по диагонали вниз.",
-    "photo.idea.night": "Вечерний Токио после дождя. Огни отражаются в реке, на горизонте красная башня и облака цвета персика.",
+    "photo.add": "Добавить своё фото",
+    "photo.optional": "Без фото создадим новое",
+    "photo.ideas": "Выберите пресет",
+    "photo.looks": "Как обработать фото?",
     "photo.prompt": "Описание",
-    "photo.placeholder": "Что на снимке? Опишите свет, детали и настроение…",
+    "photo.placeholder": "Например, красный кабриолет на побережье в лучах заката…",
     "photo.change": "Что изменить?",
-    "photo.edit_placeholder": "Замените фон на морское побережье, сохраните естественный свет…",
-    "photo.appearance": "Стиль",
-    "photo.plain": "Без стиля",
-    "photo.analog": "Плёнка",
-    "photo.film": "Неон",
-    "photo.warm": "Моно",
-    "photo.rose": "Яркий",
-    "photo.style.analog": "Тёплая аналоговая плёнка, мелкое зерно, мягкий контраст.",
-    "photo.style.film": "Как на ночной киноплёнке: синие и розовые неоновые блики, глубокие тени.",
-    "photo.style.warm": "Чёрно-белая фотография с выразительным светотеневым рисунком.",
-    "photo.style.rose": "Чистые насыщенные цвета, яркий солнечный свет, выразительный контраст.",
+    "photo.edit_placeholder": "Например, замените фон на морской берег и сохраните лицо…",
     "photo.ratio": "Пропорции",
     "photo.auto": "Авто",
-    "photo.quality": "Качество",
-    "photo.low": "Быстро",
-    "photo.medium": "Среднее",
-    "photo.high": "Высокое",
-    "photo.file": "Файл",
-    "photo.background": "Фон",
-    "photo.opaque": "Сплошной",
-    "photo.transparent": "Прозрачный",
-    "photo.transparency": "Для прозрачности выберите PNG или WebP.",
+    "photo.select": "Выделить область",
+    "photo.whole": "Изменить всё фото",
+    "photo.skip": "Продолжить без фото",
+    "photo.keep": "Оставить прежнее фото",
+    "photo.reading": "Готовим фото…",
+    "photo.uploading": "Загрузка · {n}%",
+    "photo.saving": "Сохраняем фото…",
+    "photo.retrying": "Повторяем загрузку…",
+    "photo.upload_failed": "Фото не загрузилось. Проверьте связь и повторите. Токены не списаны.",
+    "photo.remake": "Применить пресет",
+    "photo.bad_file": "Не удалось открыть фото. Выберите JPG, PNG или WebP до 32 МБ.",
+    "photo.preserve": "Обработай исходное фото, не заменяй его другой сценой. Сохрани главный объект, композицию, узнаваемые лица, пропорции, мелкие детали и надписи.",
+    "photo.portrait": "Портрет",
+    "photo.idea.portrait": "Погрудный портрет взрослой девушки с собранными волосами, прямой взгляд в камеру, лавандовый фон.",
+    "photo.style.portrait": "Студийная съёмка на 85 мм, рассеянный ключевой свет и тонкий голубой контровой, мягкие тени, естественная фактура кожи без ретуши.",
+    "photo.film": "Неон",
+    "photo.idea.film": "Ночная улица Синдзюку сразу после дождя. Одинокий прохожий под зонтом, низкая точка съёмки.",
+    "photo.style.film": "Ночной кинокадр в свете синих и розовых неоновых вывесок, цветные рефлексы, глубокие тени и мягкое свечение вокруг источников света.",
+    "photo.outdoor": "Плёнка",
+    "photo.idea.outdoor": "Дорога сквозь рыжие каньоны Юты в конце лета. Точка схода в центре, вечерний свет на скалах.",
+    "photo.style.outdoor": "Аналоговая фотография на 35 мм. Тёплый янтарный свет, приглушённые зелёные тона, чуть выцветшие тени, мелкое плёночное зерно. Без рамки и даты.",
+    "photo.warm": "Моно",
+    "photo.idea.warm": "Портрет взрослой модели в тёмном пиджаке на графитовом фоне, поворот через плечо.",
+    "photo.style.warm": "Чёрно-белая фотография без цветных оттенков. Скульптурный боковой свет, бархатные тени, серебристые полутона, выразительная фактура.",
+    "photo.fashion": "Глянец",
+    "photo.idea.fashion": "Уличная модная съёмка: взрослая модель в красной футболке и объёмном чёрном жакете на фоне ясного неба, ракурс снизу.",
+    "photo.style.fashion": "Глянцевая журнальная съёмка на ярком солнце, резкие графичные тени, насыщенные красные и бирюзовые акценты, чёткие детали. Без новых надписей.",
+    "photo.product": "Каталог",
+    "photo.idea.product": "Минималистичные белые часы с круглым чёрным циферблатом по диагонали на светлой поверхности, вид сверху.",
+    "photo.style.product": "Рекламная предметная съёмка на чистом светлом фоне. Большой софтбокс слева, реалистичная контактная тень и точная передача материалов. Не добавляй логотипов.",
     "photo.original": "Исходное фото",
     "photo.pick": "Добавить фото",
-    "photo.types": "JPEG, PNG, WebP · до 8 МБ",
-    "photo.bad_file": "Нужен файл JPEG, PNG или WebP до 8 МБ и 40 Мп.",
+    "photo.types": "JPEG, PNG, WebP · до 32 МБ",
     "photo.replace": "Заменить",
     "photo.remove": "Удалить",
     "photo.brush": "Кисть", "photo.keyboard": "Стрелки двигают кисть, пробел наносит штрих.",
@@ -64,11 +106,11 @@ const I18N = {
     "photo.max_mask": "Лимит выделения. Отмените штрих или увеличьте кисть.",
     "photo.notice": "Описание и исходное фото обрабатывает OpenAI.",
     "photo.offline": "Генерация фото пока недоступна. Можно подготовить описание и настройки.",
-    "photo.too_long": "Сократите описание: со стилем нужно не больше 4000 символов.",
+    "photo.too_long": "Сократите описание до 4000 символов.",
     "photo.go": "Создать фото",
     "photo.apply": "Применить правки",
     "photo.busy": "Отправляем…",
-    "photo.failed": "Не удалось отправить фото. Проверьте подключение и попробуйте снова.",
+    "photo.failed": "Не удалось подтвердить запуск. Проверьте «Результаты» перед повтором.",
     "photo.queued": "Фото в работе. Оригинал придёт в чат.",
     "photo.ready": "Фото готово",
     "photo.created": "Фото по описанию",
@@ -98,16 +140,13 @@ const I18N = {
     theme: "Сменить тему", back: "Назад", forward: "Вперёд", close: "Закрыть",
     "nav.invite": "Рефералка", "nav.studio": "Студия", "nav.edit": "Монтаж", "nav.videos": "Результаты",
     "nav.tariffs": "Тарифы", "nav.profile": "Профиль", "nav.collapse": "Свернуть панель",
-    "title.invite": "Приглашайте друзей", "step": "Шаг {n} из 2",
-    "hero.title": "Готовый ролик", "hero.title2": "для Reels",
-    "hero.sub": "Субтитры, кадр 9:16 и нарезка пауз по желанию.",
+    "title.invite": "Приглашайте друзей",
+    "hero.title": "Монтаж", "hero.title2": "для Reels",
+    "hero.sub": "Кадр 9:16, субтитры и удаление пауз",
     "hero.cta": "Загрузить видео",
-    "hero.photo_accent": "с ИИ",
-    "hero.photo_sub": "Создайте фото с нуля или измените своё.",
-    "hero.photo_cta": "Создать фото",
-    "hero.video_title": "Генерация", "hero.video_accent": "видео с ИИ",
-    "hero.video_sub": "Выберите первый кадр и движение камеры.",
-    "hero.video_cta": "Задать сцену",
+    "hero.photo_title": "ИИ-фото", "hero.photo_sub": "Создание и изменение",
+    "hero.video_sub": "Из текста или фото",
+    "studio.more": "Ещё в студии",
     "studio.guide": "Как пользоваться",
     "notif.title": "Уведомления", "notif.empty": "Пока нет уведомлений",
     "notif.done": "Ролик готов", "notif.failed": "Ролик не получился", "notif.failed_sub": "Токены вернулись на баланс",
@@ -122,16 +161,22 @@ const I18N = {
     "edit.style": "Стиль субтитров", "edit.font": "Шрифт", "edit.color": "Цвет выделения",
     "edit.sound": "Звук", "edit.frame": "Кадр", "edit.graphics": "Графика",
     "design.help": "Что это?", "design.color": "Цвет", "design.spotlight": "Акцент в три строки",
-    "wish.title": "Каким сделать ролик?", "wish.go": "Применить описание", "wish.busy": "Читаю описание…",
-    "wish.placeholder": "Например: жёлтые субтитры, без музыки",
-    "wish.hint": "Настройки можно поправить вручную.",
-    "mode.ai": "С ИИ", "mode.effects": "Эффекты", "mode.look": "Шаблоны",
-    "design.title": "Оформление", "design.sample": "Пример", "design.words": ["Твой", "стиль"],
+    "wish.title": "Каким сделать ролик?", "wish.go": "Отправить сообщение", "wish.busy": "Подбираю настройки…",
+    "wish.placeholder": "Опишите монтаж…", "wish.follow": "Что изменить ещё?",
+    "wish.hint": "Опишите стиль и уточняйте детали. Монтаж начнётся только по кнопке «Смонтировать».",
+    "wish.reset": "Начать чат заново",
+    "wish.example": "Крупные субтитры", "wish.example2": "Без цветокоррекции", "wish.example3": "Без музыки",
+    "wish.failed": "Не получилось применить. Попробуйте ещё раз.",
+    "flow.title": "Способ настройки", "flow.manual": "Вручную",
+    "mode.ai": "Чат с ИИ", "mode.effects": "Эффекты", "mode.look": "Шаблоны",
+    "mix.title": "Наборы эффектов", "mix.reset": "Сбросить", "mix.none": "Без эффектов",
+    "mix.calm": "Спокойно", "mix.motion": "Динамично", "mix.story": "С графикой",
+    "mix.off": "Все эффекты выключены", "mix.on": "Включено: {list}",
+    "design.title": "Стиль", "design.sample": "Пример", "design.words": ["Твой", "стиль"],
     "design.expand": "Увеличить пример", "design.collapse": "Вернуться к настройкам",
     "design.custom": "Без шаблона", "design.hint": "Выберите шаблон или настройте ролик вручную.",
     "design.off": "Включите субтитры, чтобы выбрать стиль и цвет.",
-    "wish.got": "Понял так:", "wish.cant": "Этого пока не умею:", "wish.same": "Настройки уже такие, как вы описали.",
-    "wish.empty": "Сначала напишите, каким должен быть ролик",
+    "wish.got": "Применил:", "wish.cant": "Этого пока не умею:", "wish.same": "Настройки уже такие, как вы описали.",
     "music.title": "Фоновая музыка", "music.placeholder": "HTTPS-ссылка на аудиофайл", "music.paste": "Вставить",
     "music.checking": "Подготавливаем звук…", "music.ready": "Трек готов · {t}", "music.clear": "Убрать трек",
     "music.hint": "Добавьте свой аудиофайл или прямую ссылку",
@@ -144,7 +189,7 @@ const I18N = {
     "music.catalog": "Треки из библиотеки", "music.current": "Оставить текущий",
     "music.pending": "Дождитесь подготовки аудио.", "music.custom_ready": "Трек готов",
     "music.dropped": "Музыка не успела подготовиться, поэтому ролик будет без неё",
-    "edit.requirements": "Требования к видео", "edit.in_chat": "Отправить в бот",
+    "edit.requirements": "Требования к видео",
     "edit.untitled": "Видео", "edit.remove": "Убрать видео",
     "edit.next": "Далее: оформление", "edit.next_idle": "Добавьте видео",
     "opt.cut": "Нарезка", "cut.on": "Вырезать паузы", "cut.off": "Без нарезки",
@@ -198,6 +243,11 @@ const I18N = {
     "up.progress": "загружено {p}%", "up.done": "загружено ✓", "up.retry": "загрузка прервалась, повторим",
     "chat.no_music": "Музыка по ссылке добавляется только при загрузке в приложении",
     "upload.lost": "Связь оборвалась во время загрузки. Попробуйте ещё раз.",
+    "draft.restored": "Черновик восстановлен",
+    "draft.limited": "Не удалось сохранить видео на устройстве. Дождитесь загрузки перед выходом.",
+    "draft.unavailable": "Черновик не сохранён. Если закрыть приложение, выбор файлов сбросится.",
+    "draft.missing": "Файл недоступен. Удалите его и выберите заново.",
+    "draft.check_jobs": "Проверьте «Мои видео»: монтаж мог уже начаться.",
     "toast.queued": "Ролик в очереди. Результат придёт в чат.",
     "err.title": "Не получилось",
     "balance.note": "Монтаж: {c}. При сбое токены вернутся.",
@@ -341,46 +391,88 @@ const I18N = {
   en: {
     "photo.title": "Photo studio", "photo.reset_prompt": "Clear prompt",
     "photo.all": "All",
-    "photo.create": "Create",
-    "photo.edit": "Edit",
+    "photo.presets": "Presets",
+    "photo.custom": "Custom prompt",
+    "photo.avatar": "Avatar",
+    "avatar.title": "Selfie to avatar",
+    "avatar.intro": "Your illustrated portrait in ClipLy’s signature green light.",
+    "avatar.pick": "Choose selfie",
+    "avatar.look": "We’ll keep your features and frame your portrait for a circular crop.",
+    "avatar.subject": "Your selfie",
+    "avatar.hint": "One face, close up, without filters.",
+    "avatar.go": "Create avatar",
+    "ref.style": "Style · optional",
+    "ref.hint": "Match the colours, lighting and composition, not the face.",
+    "ref.bad_file": "Choose a JPG, PNG or WebP up to 8 MB.",
+    "ref.notice": "Up to 8 MB per photo · Processed by OpenAI",
+    "ref.offline": "Photo generation is temporarily unavailable. Try again later.",
+    "ref.free": "Free",
+    "scene.title": "AI photo",
+    "scene.generated": "Cover photo",
+    "scene.prompt": "What should the photo show?",
+    "scene.example": "A surfer at sunrise in warm light…",
+    "scene.help": "We’ll leave space for your caption. Add it below.",
+    "scene.subject": "Subject · optional",
+    "scene.hint": "Who or what to keep in the photo.",
+    "scene.free": "Both steps are free. Confirm each separately.",
+    "scene.cost": "Photo {photo} + cover {cover} = {total}. Confirm each step separately.",
+    "scene.again": "Create another photo",
+    "scene.use": "Use for a cover",
+    "scene.choose": "Choose from my photos",
+    "scene.need": "Create or choose a photo first",
+    "scene.reuse": "Photo selected. Only the cover costs {price}.",
+    "scene.render": "Open cover",
+    "scene.retry": "Try again",
+    "scene.error": "Couldn’t create the cover. Check your results and try again.",
+    "scene.loading": "Creating photo",
+    "scene.preview_loading": "Loading photo…",
+    "scene.preview_error": "Couldn’t load the photo. Refresh the preview before ordering.",
+    "scene.preview_retry": "Refresh preview",
     "photo.edit_again": "Edit photo",
     "photo.modes": "Photo mode",
-    "photo.ideas": "Ideas to try",
-    "photo.portrait": "Portrait",
-    "photo.product": "Product",
-    "photo.night": "City",
-    "photo.idea.portrait": "Close-up portrait against a lavender backdrop. Cool blue side lighting, soft shadows, natural skin texture.",
-    "photo.idea.product": "Minimal white watch on an ivory surface, shot from above. A soft shadow falls diagonally across the frame.",
-    "photo.idea.night": "Tokyo after an evening shower. City lights reflected in the river, a red tower on the horizon and peach-coloured clouds.",
+    "photo.add": "Add your photo",
+    "photo.optional": "Leave empty to create a new image",
+    "photo.ideas": "Choose a preset",
+    "photo.looks": "Choose a look",
     "photo.prompt": "Prompt",
-    "photo.placeholder": "Describe the subject, light, details and mood…",
+    "photo.placeholder": "A red convertible on a coastal road at sunset…",
     "photo.change": "What should change?",
-    "photo.edit_placeholder": "Replace the background with a rocky coast. Keep the natural lighting…",
-    "photo.appearance": "Style",
-    "photo.plain": "None",
-    "photo.analog": "Film",
-    "photo.film": "Neon",
-    "photo.warm": "Mono",
-    "photo.rose": "Vivid",
-    "photo.style.analog": "Warm analogue film, fine grain, soft contrast.",
-    "photo.style.film": "Like a night shot on film: blue and pink neon reflections, deep shadows.",
-    "photo.style.warm": "Black and white photography with sculpted highlights and shadows.",
-    "photo.style.rose": "Rich, pure colours, bright sunlight and vivid contrast.",
+    "photo.edit_placeholder": "Replace the background with a rocky coast. Keep the face unchanged…",
     "photo.ratio": "Aspect ratio",
     "photo.auto": "Auto",
-    "photo.quality": "Quality",
-    "photo.low": "Fast",
-    "photo.medium": "Medium",
-    "photo.high": "High",
-    "photo.file": "File type",
-    "photo.background": "Background",
-    "photo.opaque": "Opaque",
-    "photo.transparent": "Transparent",
-    "photo.transparency": "Choose PNG or WebP for transparency.",
+    "photo.select": "Select an area",
+    "photo.whole": "Edit the entire photo",
+    "photo.skip": "Continue without photo",
+    "photo.keep": "Keep previous photo",
+    "photo.reading": "Preparing photo…",
+    "photo.uploading": "Uploading · {n}%",
+    "photo.saving": "Saving photo…",
+    "photo.retrying": "Retrying upload…",
+    "photo.upload_failed": "Upload failed. Check your connection and try again. No tokens were charged.",
+    "photo.remake": "Apply preset",
+    "photo.bad_file": "Couldn’t open the photo. Choose a JPG, PNG or WebP up to 32 MB.",
+    "photo.preserve": "Restyle the input photo, not a different scene. Preserve the subject, composition, facial identity, proportions, fine details and existing lettering.",
+    "photo.portrait": "Portrait",
+    "photo.idea.portrait": "Head-and-shoulders portrait of an adult woman with hair tied back looking into the camera against lavender.",
+    "photo.style.portrait": "85mm studio photograph, diffused key light, delicate blue rim light, soft shadows and natural unretouched texture.",
+    "photo.film": "Neon",
+    "photo.idea.film": "A street in Shinjuku at night after rain. A lone pedestrian under an umbrella, low camera angle.",
+    "photo.style.film": "Cinematic night shot with blue and pink neon light, colorful reflections, deep shadows and soft halation around lights.",
+    "photo.outdoor": "Film",
+    "photo.idea.outdoor": "Road through red Utah canyons in late summer, central vanishing point and late afternoon light on the rocks.",
+    "photo.style.outdoor": "35mm analogue photograph. Warm amber light, muted greens, lifted blacks, fine film grain. No border or date stamp.",
+    "photo.warm": "Mono",
+    "photo.idea.warm": "Portrait of an adult model in a dark jacket looking over one shoulder against a charcoal backdrop.",
+    "photo.style.warm": "Pure black and white photography with sculpted side lighting, rich blacks, silver midtones and detailed texture.",
+    "photo.fashion": "Editorial",
+    "photo.idea.fashion": "Street fashion: adult model in a red T-shirt and oversized black jacket against a clear sky, low angle.",
+    "photo.style.fashion": "Glossy fashion editorial in bright sunlight, crisp graphic shadows, saturated red and teal accents, sharp details. No added lettering.",
+    "photo.product": "Product",
+    "photo.idea.product": "Minimal white watch with a round black face placed diagonally on an ivory surface, overhead view.",
+    "photo.style.product": "Commercial product photography on a seamless pale background. Large softbox on the left, realistic contact shadow, accurate materials. No new logos.",
     "photo.original": "Source photo",
     "photo.pick": "Add photo",
-    "photo.types": "JPEG, PNG, WebP · up to 8 MB",
-    "photo.bad_file": "Choose a JPEG, PNG or WebP up to 8 MB and 40 MP.",
+    "photo.types": "JPEG, PNG, WebP · up to 32 MB",
     "photo.replace": "Replace",
     "photo.remove": "Remove",
     "photo.brush": "Brush", "photo.keyboard": "Move with arrow keys. Press Space to paint.",
@@ -391,11 +483,11 @@ const I18N = {
     "photo.max_mask": "Selection limit reached. Undo a stroke or use a bigger brush.",
     "photo.notice": "OpenAI processes the prompt and any source photo.",
     "photo.offline": "Photo generation is unavailable. You can still prepare a prompt and settings.",
-    "photo.too_long": "Shorten the prompt. It can be up to 4,000 characters including the style.",
+    "photo.too_long": "Shorten the prompt to 4,000 characters.",
     "photo.go": "Create photo",
     "photo.apply": "Apply edits",
     "photo.busy": "Submitting…",
-    "photo.failed": "Couldn’t submit your photo. Check your connection and try again.",
+    "photo.failed": "Couldn’t confirm submission. Check Results before trying again.",
     "photo.queued": "Photo queued. The original will arrive in chat.",
     "photo.ready": "Your photo is ready",
     "photo.created": "Generated photo",
@@ -425,16 +517,13 @@ const I18N = {
     theme: "Toggle theme", back: "Back", forward: "Forward", close: "Close",
     "nav.invite": "Referrals", "nav.studio": "Studio", "nav.edit": "Editor", "nav.videos": "Results",
     "nav.tariffs": "Pricing", "nav.profile": "Profile", "nav.collapse": "Collapse sidebar",
-    "title.invite": "Invite friends", "step": "Step {n} of 2",
-    "hero.title": "Your video,", "hero.title2": "ready for Reels",
-    "hero.sub": "Captions, 9:16 framing and optional pause trimming.",
+    "title.invite": "Invite friends",
+    "hero.title": "Edit videos", "hero.title2": "for Reels",
+    "hero.sub": "Captions, 9:16 framing and pause removal",
     "hero.cta": "Upload video",
-    "hero.photo_accent": "with AI",
-    "hero.photo_sub": "Describe a new photo or retouch your own.",
-    "hero.photo_cta": "Create photo",
-    "hero.video_title": "AI video", "hero.video_accent": "generator",
-    "hero.video_sub": "Choose the first frame and camera movement.",
-    "hero.video_cta": "Set the scene",
+    "hero.photo_title": "AI photo", "hero.photo_sub": "Create or retouch",
+    "hero.video_sub": "From text or a photo",
+    "studio.more": "More in Studio",
     "studio.guide": "Quick guide",
     "notif.title": "Notifications", "notif.empty": "No notifications yet",
     "notif.done": "Your reel is ready", "notif.failed": "The reel failed", "notif.failed_sub": "The tokens went back to your balance",
@@ -449,16 +538,22 @@ const I18N = {
     "edit.style": "Caption style", "edit.font": "Typeface", "edit.color": "Highlight colour",
     "edit.sound": "Sound", "edit.frame": "Frame", "edit.graphics": "Graphics",
     "design.help": "What is this?", "design.color": "Colour", "design.spotlight": "Three-line accent",
-    "wish.title": "How should we edit it?", "wish.go": "Apply description", "wish.busy": "Reading the description…",
-    "wish.placeholder": "Example: yellow captions, no music",
-    "wish.hint": "You can fine-tune the settings in the other tabs.",
-    "mode.ai": "AI", "mode.effects": "Effects", "mode.look": "Templates",
-    "design.title": "Design", "design.sample": "Sample", "design.words": ["Your", "style"],
+    "wish.title": "How should we edit it?", "wish.go": "Send message", "wish.busy": "Choosing settings…",
+    "wish.placeholder": "Describe your edit…", "wish.follow": "What else should change?",
+    "wish.hint": "Describe your style and refine it here. Editing starts only when you tap “Create reel”.",
+    "wish.reset": "Restart chat",
+    "wish.example": "Large captions", "wish.example2": "No colour grading", "wish.example3": "No music",
+    "wish.failed": "Couldn’t apply that. Please try again.",
+    "flow.title": "Editing mode", "flow.manual": "Manual",
+    "mode.ai": "AI chat", "mode.effects": "Effects", "mode.look": "Templates",
+    "mix.title": "Effect sets", "mix.reset": "Reset", "mix.none": "No effects",
+    "mix.calm": "Subtle", "mix.motion": "Dynamic", "mix.story": "Graphics",
+    "mix.off": "All effects off", "mix.on": "On: {list}",
+    "design.title": "Style", "design.sample": "Sample", "design.words": ["Your", "style"],
     "design.expand": "Enlarge sample", "design.collapse": "Back to settings",
     "design.custom": "No template", "design.hint": "Choose a template or customise your reel manually.",
     "design.off": "Turn captions on to choose a style and colour.",
-    "wish.got": "Got it:", "wish.cant": "Can't do this yet:", "wish.same": "The settings already match your description.",
-    "wish.empty": "First write how the reel should look",
+    "wish.got": "Applied:", "wish.cant": "Can't do this yet:", "wish.same": "The settings already match your description.",
     "music.title": "Background music", "music.placeholder": "HTTPS audio file link", "music.paste": "Paste",
     "music.checking": "Preparing audio…", "music.ready": "Track ready · {t}", "music.clear": "Remove track",
     "music.hint": "Add your own audio file or a direct link",
@@ -471,7 +566,7 @@ const I18N = {
     "music.catalog": "Tracks from the library", "music.current": "Keep current",
     "music.pending": "Wait until the audio is ready.", "music.custom_ready": "Track ready",
     "music.dropped": "The music wasn't ready, so the video will have no music",
-    "edit.requirements": "Video requirements", "edit.in_chat": "Send to bot",
+    "edit.requirements": "Video requirements",
     "edit.untitled": "Video", "edit.remove": "Remove video",
     "edit.next": "Next: design", "edit.next_idle": "Add a video",
     "opt.cut": "Cutting", "cut.on": "Cut pauses", "cut.off": "No cutting",
@@ -525,6 +620,11 @@ const I18N = {
     "up.progress": "uploaded {p}%", "up.done": "uploaded ✓", "up.retry": "upload interrupted; we'll retry",
     "chat.no_music": "Music from a link is added only when uploading in the app",
     "upload.lost": "The connection dropped during upload. Please try again.",
+    "draft.restored": "Draft restored",
+    "draft.limited": "Could not save video on this device. Wait for upload before closing.",
+    "draft.unavailable": "Draft not saved. Closing the app will clear your selection.",
+    "draft.missing": "File unavailable. Remove it and select it again.",
+    "draft.check_jobs": "Check My videos: editing may have already started.",
     "toast.queued": "Reel queued. It will arrive in chat.",
     "err.title": "Something went wrong",
     "balance.note": "Edit: {c}. Tokens are returned if editing fails.",
@@ -1124,6 +1224,7 @@ function mountPreviewSource() {
   const still = state.clips[0]?.thumb;
   if (still) $(".design__stage").style.setProperty("--still", `url("${still}")`);
   const files = state.layout === "split" ? [state.topFile, state.file] : [state.file];
+  if (files.some(f => f.remoteOnly)) return;
   for (const file of files) {
     const video = el("video", { playsinline: true, loop: true, preload: "auto" });
     video.muted = true;
@@ -1285,16 +1386,18 @@ const preview = {
   // настоящем ролике выбирает модель.
   fx(scene, shown, accent) {
     const root = $("#preview");
-    const o = state.options || {};
+    const o = designOptions();
     const split = state.layout === "split";
     const on = (cls, yes) => root.classList.toggle(cls, !!yes);
     const mid = shown >= 2 && shown <= 8;
     root.style.setProperty("--pv-accent", accent);
+    on("fx-grade", o.grade);
+    on("fx-camera", o.camera);
     on("fx-sticker", !split && o.visuals && scene === 0 && mid);
     on("fx-backdrop", !split && o.visuals && o.backdrop && scene === 1 && shown >= 1 && shown <= 8);
     on("fx-card", !split && o.broll && scene === 2 && shown >= 3 && shown <= 7);
     on("fx-progress", !split && o.progress);
-    on("fx-music", o.music || state.music.status === "ready");
+    on("fx-music", o.music || (initialMusicMode() === "own" && state.music.status === "ready"));
     on("fx-nocap", o.captions === false);
     const total = 30;
     $("#pv-progress-fill").style.width = `${Math.round(((this.step % total) + 1) / total * 100)}%`;
@@ -1369,10 +1472,14 @@ function renderPresets() {
       class: "caption-sample", "aria-hidden": "true",
       style: `--scale:${scale};font-family:"${p.font}",sans-serif;letter-spacing:${p.letter_spacing}em;color:${p.colors.text}`,
     }, [first + " ", el("b", {
-      text: last, style: `font-family:"${p.accent_font?.family || p.font}",sans-serif;--default:${p.colors.accent}`,
+      text: last, style: `font-family:"${p.accent_font?.family || p.font}",sans-serif;--default:${p.colors.accent};` +
+        `--emphasis:${Math.min(1.6, (p.accent_scale || 1) * (p.accent_font?.scale || 1))}`,
     })]);
     if (p.uppercase) sample.classList.add("is-caps");
-    if (p.panel?.enabled && p.panel.opacity) sample.style.background = p.panel.color;
+    if (p.panel?.enabled && p.panel.opacity) {
+      sample.style.background = `rgba(${hexToRgb(p.panel.color)}, ${p.panel.opacity})`;
+      sample.style.borderRadius = `${Math.min(12, p.panel.radius / 3)}px`;
+    }
     return el("button", {
       type: "button", class: "design-tile", "data-value": p.name,
       onclick: () => {
@@ -1433,21 +1540,70 @@ function renderOptions() {
   }
   renderCut();
   renderLayout();
+  syncMixes();
   syncCaptions();
   syncLooks();
   renderMusic();
 }
 
-const wish = { busy: false, got: null };
+// Each workflow keeps its own local styling draft. Only the media and cut choice
+// are shared; chat text is never written to storage or sent with manual edits.
+const wish = { turns: [], pending: null, error: "", manual: null, ai: null };
 const MODE_KEY = "reelbot:setup-mode";
 // «manual» — прежнее сохранённое значение ручного выбора субтитров.
 const MODES = [
   ["look", "mode.look", "looks"], ["manual", "opt.captions", "captions"],
-  ["effects", "mode.effects", "sliders"], ["sound", "edit.sound", "music"], ["ai", "mode.ai", "spark"],
+  ["effects", "mode.effects", "sliders"], ["sound", "edit.sound", "music"],
 ];
 
 function loadMode() {
   try { return localStorage.getItem(MODE_KEY); } catch (_) { return null; }
+}
+
+// A set is just a shortcut for visible effect switches, never a second
+// source of truth. Collapse duplicates on servers with fewer capabilities.
+const EFFECT_MIXES = {
+  none: [],
+  calm: ["tracking", "grade"],
+  motion: ["tracking", "grade", "camera", "transitions", "smooth"],
+  story: ["tracking", "grade", "title", "broll", "visuals", "progress"],
+};
+
+function effectKeys() {
+  return $$("#panel-effects .toggle-row:not([hidden]) [data-option]").map(input => input.dataset.option);
+}
+
+function applyMix(name) {
+  for (const key of effectKeys()) {
+    state.options[key] = name === "reset" ? !!state.boot.defaults[key] : EFFECT_MIXES[name].includes(key);
+  }
+  haptic();
+  renderOptions();
+  preview.showStyle();
+}
+
+function renderMixes() {
+  const keys = effectKeys();
+  const seen = new Set();
+  const buttons = [];
+  for (const [name, mix] of Object.entries(EFFECT_MIXES)) {
+    const signature = keys.filter(key => mix.includes(key)).join(",");
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    buttons.push(el("button", { type: "button", "data-mix": name, text: tr("mix." + name), onclick: () => applyMix(name) }));
+  }
+  $("#effect-mixes").replaceChildren(...buttons);
+  syncMixes();
+}
+
+function syncMixes() {
+  const keys = effectKeys();
+  for (const button of $$("#effect-mixes button")) {
+    const mix = EFFECT_MIXES[button.dataset.mix];
+    button.setAttribute("aria-pressed", String(keys.every(key => !!state.options[key] === mix.includes(key))));
+  }
+  const list = keys.filter(key => state.options[key]).map(key => tr("opt." + key)).join(", ");
+  $("#mix-details").textContent = list ? tr("mix.on", {list}) : tr("mix.off");
 }
 
 function applyLook(look) {
@@ -1459,7 +1615,7 @@ function applyLook(look) {
     if (state.boot.presets.some((p) => p.name === look.preset)) state.preset = look.preset;
     if (state.boot.accents.some((a) => a.key === look.accent)) state.accent = look.accent;
     for (const [key, value] of Object.entries(look.switches || {})) {
-      if (key in state.options && typeof value === "boolean") state.options[key] = value;
+      if (key !== "cut" && key in state.options && typeof value === "boolean") state.options[key] = value;
     }
   }
   haptic("success");
@@ -1476,7 +1632,9 @@ function renderLooks() {
     return el("button", {
       type: "button", class: "look design-tile", "data-value": key,
       style: `--poster:${bg};--ink:${ink}`,
-      onclick: () => applyLook(look),
+      onclick: () => applyLook(look && {
+        ...look, switches: Object.fromEntries(Object.entries(look.switches || {}).filter(([key]) => supportsOption(key))),
+      }),
     }, [
       !look && icon("sliders", 19),
       el("span", { class: "look-title", text: look?.title || tr("design.custom") }),
@@ -1489,7 +1647,11 @@ function renderLooks() {
 function syncLooks() {
   const active = state.boot.looks?.find((look) => look.key === state.options.look);
   markChoice($("#looks-list"), active?.key || "");
-  $("#look-description").textContent = active?.blurb || tr("design.hint");
+  const switches = Object.entries(active?.switches || {});
+  const limited = switches.some(([key, on]) => on && !supportsOption(key));
+  const enabled = switches.filter(([key]) => state.options[key] && supportsOption(key)).map(([key]) => tr("opt." + key));
+  $("#look-description").textContent = limited && enabled.length
+    ? tr("mix.on", {list: enabled.join(", ")}) : active?.blurb || tr("design.hint");
 }
 
 function selectMode(mode) {
@@ -1502,7 +1664,7 @@ function selectMode(mode) {
     $(`#panel-${tab.dataset.mode}`).hidden = !on;
   }
   if (!changed) return;
-  try { localStorage.setItem(MODE_KEY, mode); } catch (_) { /* приватный режим */ }
+  if (state.flow === "manual") rememberMode(mode);
   if (mode !== "sound") $("#music-preview").pause();
   $("#design-scroll").scrollTop = 0;
   if (mode === "manual") showPalette(false);
@@ -1517,13 +1679,17 @@ function revealPreset() {
 }
 
 function renderMode() {
+  renderMixes();
   const modes = MODES.filter(([id]) => {
     if (id === "look") return state.boot.looks?.length;
+    if (id === "manual") return state.boot.presets.length && supportsOption("captions");
+    if (id === "sound") return !$("#music-card").hidden || $("#panel-sound .options:not([hidden])");
     if (id === "effects") return $("#panel-effects .options:not([hidden])");
     return true;
   });
-  const saved = state.mode || loadMode();
-  const mode = modes.some(([id]) => id === saved) ? saved : modes[0][0];
+  const saved = loadMode();
+  const manual = state.mode || saved;
+  const mode = modes.some(([id]) => id === manual) ? manual : modes[0]?.[0] || "look";
   const tablist = $("#mode-seg");
   tablist.replaceChildren(...modes.map(([id, key, symbol]) => el("button", {
     type: "button", id: `tab-${id}`, role: "tab", "data-mode": id, "aria-controls": `panel-${id}`,
@@ -1532,55 +1698,165 @@ function renderMode() {
   for (const panel of $$(".dscroll > [role=tabpanel]")) panel.hidden = true;
   renderLooks();
   selectMode(mode);
+  selectFlow(state.flow || (saved === "ai" ? "ai" : "manual"));
+}
+
+function rememberMode(mode) {
+  try { localStorage.setItem(MODE_KEY, mode); } catch (_) { /* приватный режим */ }
+}
+
+const singleOnly = new Set($$("[data-single-only] [data-option]").map(input => input.dataset.option));
+
+function supportsOption(key) {
+  if (key === "cut") return true;
+  if (state.boot.switches && !state.boot.switches.includes(key)) return false;
+  if (key === "backdrop" && !supportsOption("visuals")) return false;
+  return state.layout !== "split" || !singleOnly.has(key);
+}
+
+function designOptions() {
+  const options = initialMusicOptions();
+  for (const [key, value] of Object.entries(options)) {
+    if (typeof value === "boolean" && !supportsOption(key)) options[key] = false;
+  }
+  if (!options.visuals) options.backdrop = false;
+  if (state.flow !== "ai") options.wish = "";
+  return options;
+}
+
+function captureStyle() {
+  return { preset: state.preset, accent: state.accent, options: { ...state.options } };
+}
+
+function restoreStyle(style) {
+  state.preset = style.preset;
+  state.accent = style.accent;
+  state.options = { ...style.options, cut: state.options.cut };
+}
+
+function selectFlow(flow) {
+  if (state.busy) return;
+  const available = state.boot.wish_enabled !== false;
+  const ai = available && flow === "ai";
+  if (ai && !wish.manual) {
+    wish.manual = captureStyle();
+    if (wish.ai) restoreStyle(wish.ai);
+    else state.options.look = "";
+    $("#music-preview").pause();
+  } else if (!ai && wish.manual) {
+    wish.pending = null;
+    wish.ai = captureStyle();
+    restoreStyle(wish.manual);
+    wish.manual = null;
+  }
+  state.flow = ai ? "ai" : "manual";
+  if (available) rememberMode(ai ? "ai" : state.mode);
+  $("#design-flow").hidden = !available;
+  $("#flow-ai").setAttribute("aria-pressed", String(ai));
+  $("#flow-manual").setAttribute("aria-pressed", String(!ai));
+  $("#mode-seg").hidden = ai;
+  $("#panel-ai").hidden = !ai;
+  for (const panel of $$(".dscroll > [role=tabpanel]")) panel.hidden = ai || panel.id !== "panel-" + state.mode;
+  $("#design-scroll").scrollTop = 0;
+  renderOptions();
+  renderWish();
+  preview.showStyle();
+}
+
+function resetWish() {
+  if (wish.manual) {
+    restoreStyle(wish.manual);
+    state.options.look = "";
+  }
+  wish.ai = wish.pending = null;
+  wish.turns = [];
+  wish.error = state.options.wish = $("#wish-text").value = "";
+  renderWish();
+}
+
+function canStartEdit() {
+  return state.flow !== "ai" || (!wish.pending && wish.turns.length > 0 && !$("#wish-text").value.trim());
+}
+
+function syncComposer() {
+  const text = $("#wish-text");
+  text.readOnly = !!wish.pending || state.busy;
+  text.placeholder = tr(wish.turns.length ? "wish.follow" : "wish.placeholder");
+  $("#wish-go").disabled = text.readOnly || !text.value.trim();
+  $("#wish-reset").hidden = !(wish.turns.length || wish.pending || wish.error);
+  $("#wish-reset").title = tr("wish.reset");
+  const status = $("#wish-status");
+  status.textContent = wish.pending ? tr("wish.busy") : wish.error;
+  status.hidden = !status.textContent;
+  renderCta();
 }
 
 function renderWish() {
-  const btn = $("#wish-go");
-  btn.disabled = wish.busy;
-  btn.textContent = tr(wish.busy ? "wish.busy" : "wish.go");
-  const box = $("#wish-result");
-  const got = wish.got;
-  box.hidden = !got;
-  if (!got) return;
-  const parts = [];
-  if (got.summary.length) parts.push(el("div", {}, [el("b", { text: `${tr("wish.got")} ` }), got.summary.join(", ")]));
-  if (got.unsupported.length) parts.push(el("div", { class: "is-cant" }, [el("b", { text: `${tr("wish.cant")} ` }), got.unsupported.join(", ")]));
-  if (!parts.length) parts.push(el("div", { class: "is-cant", text: tr("wish.same") }));
-  box.replaceChildren(...parts);
+  const intro = !wish.turns.length && !wish.pending;
+  $("#wish-intro").hidden = !intro;
+  if (intro) {
+    const prompts = [["captions", "wish.example"], ["grade", "wish.example2"], ["music", "wish.example3"]];
+    $("#wish-prompts").replaceChildren(...prompts.filter(([key]) => supportsOption(key)).map(([, label]) =>
+      el("button", {type: "button", text: tr(label), onclick: () => {
+        const text = $("#wish-text");
+        text.value = tr(label);
+        text.focus();
+        wish.error = "";
+        syncComposer();
+      }})));
+  }
+  const lines = [];
+  const user = text => el("p", {class: "wish-user", text});
+  for (const {text, summary, unsupported} of wish.turns) {
+    const parts = [];
+    if (summary.length) parts.push(el("p", {}, [el("b", { text: tr("wish.got") + " " }), summary.join(", ")]));
+    if (unsupported.length) parts.push(el("p", { class: "is-cant" }, [el("b", { text: tr("wish.cant") + " " }), unsupported.join(", ")]));
+    if (!parts.length) parts.push(el("p", {text: tr("wish.same")}));
+    lines.push(user(text), el("div", {class: "wish-reply"}, parts));
+  }
+  if (wish.pending) lines.push(user(wish.pending.text));
+  $("#wish-result").replaceChildren(...lines);
+  syncComposer();
+  const log = $("#wish-history");
+  log.scrollTop = intro && !wish.error ? 0 : log.scrollHeight;
 }
 
 async function applyWish() {
-  if (wish.busy || state.busy) return;
+  if (state.flow !== "ai" || wish.pending || state.busy) return;
+  if (!ready()) { setStep(1); return; }
   const text = $("#wish-text").value.trim();
-  if (!text) { haptic("warning"); toast(tr("wish.empty")); return; }
-  wish.busy = true;
+  if (!text) return;
+  const request = {
+    text, preset: state.preset, options: designOptions(), layout: state.layout,
+    conversation: true, history: wish.turns.slice(-3).map(turn => turn.text),
+  };
+  wish.pending = request;
+  wish.error = "";
   renderWish();
-  renderCta();
   try {
-    const got = await api("/api/wish", {
-      method: "POST",
-      body: { text, preset: state.preset, options: { ...state.options, accent: state.accent } },
-    });
+    const got = await api("/api/wish", {method: "POST", body: request});
+    // Returning to manual, changing media or restarting invalidates this turn.
+    if (wish.pending !== request) return;
+    if (!got.options || !Array.isArray(got.summary) || !Array.isArray(got.unsupported)) throw new Error(tr("wish.failed"));
     for (const [key, value] of Object.entries(got.options)) {
-      if (typeof value === "boolean" && key in state.options) state.options[key] = value;
+      if (typeof value === "boolean" && typeof state.options[key] === "boolean" && supportsOption(key)) state.options[key] = value;
     }
     state.options.wish = got.wish || "";
-    if (state.boot.presets.some((p) => p.name === got.preset)) state.preset = got.preset;
-    state.accent = got.accent || state.accent;
-    wish.got = got;
+    if (state.boot.presets.some(p => p.name === got.preset)) state.preset = got.preset;
+    if (state.boot.accents.some(a => a.key === got.accent)) state.accent = got.accent;
+    wish.turns.push({text, summary: got.summary, unsupported: got.unsupported});
+    $("#wish-text").value = "";
     haptic("success");
     renderOptions();
     preview.showStyle();
   } catch (e) {
+    if (wish.pending !== request) return;
     haptic("warning");
-    popup(tr("err.title"), e.message);
+    wish.error = e.message || tr("wish.failed");
   } finally {
-    wish.busy = false;
-    renderWish();
-    renderCta();
-    if (state.mode === "ai" && wish.got) {
-      const area = $("#design-scroll");
-      area.scrollTop = area.scrollHeight;
+    if (wish.pending === request) {
+      wish.pending = null;
+      renderWish();
     }
   }
 }
@@ -1591,14 +1867,12 @@ async function applyWish() {
 // верхнюю половину человек показывает сам (`data-single-only` в разметке).
 // Карточка, в которой не осталось ни одной строки, прячется целиком.
 function renderSwitches() {
-  const split = state.layout === "split";
-  const live = state.boot && state.boot.switches;
-  $("#caption-toggle").hidden = !!live && !live.includes("captions");
+  $("#caption-toggle").hidden = !supportsOption("captions");
   for (const card of $$(".card.options")) {
     let shown = 0;
     for (const row of card.querySelectorAll(".toggle-row")) {
       const key = row.querySelector("[data-option]").dataset.option;
-      row.hidden = (!!live && !live.includes(key)) || (split && row.hasAttribute("data-single-only"));
+      row.hidden = !supportsOption(key);
       if (!row.hidden) shown += 1;
     }
     card.hidden = shown === 0;
@@ -1624,8 +1898,6 @@ function renderLayout() {
   $("#drop-role").textContent = tr("split.bottom_sub");
   $("#drop-role").hidden = !split;
   $("#drop-role-chip").hidden = !split;
-  // Два файла в чат с ботом не отправить.
-  $("#send-in-chat").hidden = split;
   renderSwitches();
   // В «Двух видео» снизу одно видео: остальные куски откладываются (а не
   // теряются молча) и возвращаются в список, когда режим снова «На весь экран».
@@ -1710,6 +1982,7 @@ function addClips(files) {
   if (!files.length) return;
   if (state.layout === "split") { setFile(files[0]); return; }
   const first = !state.clips.length;
+  if (!first && state.clips.length < maxClips()) resetWish();
   for (const file of files) {
     if (state.clips.length >= maxClips()) { toast(tr("clips.max", { n: maxClips() })); break; }
     const clip = { file, duration: NaN, thumb: "" };
@@ -1727,6 +2000,7 @@ function addClips(files) {
 }
 
 function removeClip(index) {
+  resetWish();
   state.clips.splice(index, 1);
   const head = state.clips[0] ? state.clips[0].file : null;
   // Убрали первый — его место занимает следующий, и поле «Двух видео» должно
@@ -1774,6 +2048,7 @@ function renderClips() {
 // кадр на обложку: имя файла вроде `IMG_4821.mov` не говорит, то ли это видео.
 // `alive()` — файл всё ещё выбран; `onMeta(секунды)`, `onThumb(dataURL)`.
 function inspectVideo(file, alive, onMeta, onThumb) {
+  if (file.remoteOnly) return;
   const url = URL.createObjectURL(file);
   const probe = document.createElement("video");
   probe.preload = "metadata";
@@ -1821,6 +2096,7 @@ function inspectVideo(file, alive, onMeta, onThumb) {
 
 function setFile(file, which = "bottom") {
   const slot = SLOTS[which];
+  if (state[slot.key] !== file) resetWish();
   state[slot.key] = file;
   // Нижнее поле и первый кусок ролика — один и тот же файл: выбор в поле
   // заводит список заново, а сброс поля его очищает.
@@ -1876,6 +2152,7 @@ function renderNext() {
 }
 
 function setStep(step) {
+  if (step !== 2) wish.pending = null;
   state.step = step;
   for (const s of $$("[data-step]")) s.hidden = Number(s.dataset.step) !== step;
   syncDesignMode();
@@ -1933,6 +2210,7 @@ function syncViewHeight() {
 function initEdit() {
   $("#layout-seg").addEventListener("change", (event) => {
     if (state.busy) { renderLayout(); return; }
+    resetWish();
     state.layout = event.target.value;
     try { localStorage.setItem(LAYOUT_KEY, state.layout); } catch (_) { /* не критично */ }
     haptic();
@@ -1965,10 +2243,6 @@ function initEdit() {
     ].filter(Boolean);
     openSheet(tr("req.title"), el("ul", { class: "requirements-list" },
       requirements.map((text) => el("li", { text }))));
-  });
-  $("#send-in-chat").addEventListener("click", () => {
-    haptic();
-    openTelegram(`https://t.me/${state.boot.bot_username}`);
   });
 
   for (const [which, slot] of Object.entries(SLOTS)) {
@@ -2027,7 +2301,16 @@ function initEdit() {
       if (!event.target.closest("button, label")) box.click();
     });
     box.addEventListener("change", () => {
-      state.options[box.dataset.option] = box.checked;
+      const key = box.dataset.option;
+      state.options[key] = box.checked;
+      if (key === "backdrop" && box.checked) state.options.visuals = true;
+      if (key === "visuals" && !box.checked) state.options.backdrop = false;
+      if (key === "backdrop" || key === "visuals") {
+        for (const input of $$('[data-option="backdrop"], [data-option="visuals"]')) {
+          input.checked = state.options[input.dataset.option];
+        }
+      }
+      syncMixes();
       haptic();
       if (box.dataset.option === "captions") {
         syncCaptions();
@@ -2040,14 +2323,26 @@ function initEdit() {
       preview.render();
     });
   }
+  $("#mix-reset").addEventListener("click", () => applyMix("reset"));
+  $("#flow-ai").addEventListener("click", () => selectFlow("ai"));
+  $("#flow-manual").addEventListener("click", () => selectFlow("manual"));
   $("#wish-go").addEventListener("click", applyWish);
-  // Описание стёрли — пожелание режиссёру уходит вместе с ним: иначе оно
-  // молча поехало бы в ролик, хотя на экране его уже нет.
+  $("#wish-reset").addEventListener("click", () => {
+    if (state.busy) return;
+    resetWish();
+    renderOptions();
+    preview.showStyle();
+    $("#wish-text").focus();
+  });
   $("#wish-text").addEventListener("input", () => {
-    if ($("#wish-text").value.trim()) return;
-    state.options.wish = "";
-    wish.got = null;
-    renderWish();
+    wish.error = "";
+    syncComposer();
+  });
+  $("#wish-text").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      applyWish();
+    }
   });
   for (const btn of $$("[data-help]")) {
     btn.addEventListener("click", () => popup(...tr(`help.${btn.dataset.help}`)));
@@ -2073,7 +2368,7 @@ function normalizedMusicVolume(value) {
 }
 
 function initialMusicMode() {
-  return state.music.own ? "own" : state.options.music ? "auto" : "off";
+  return state.music.own && state.flow !== "ai" ? "own" : state.options.music ? "auto" : "off";
 }
 
 function initialMusicOptions() {
@@ -2093,7 +2388,7 @@ function isDirectAudioUrl(raw) {
 
 function renderMusic() {
   const m = state.music;
-  if (m.own) state.options.music = false;
+  if (initialMusicMode() === "own") state.options.music = false;
   const card = $("#music-card");
   if (!card) return;
   const mode = initialMusicMode();
@@ -2101,12 +2396,14 @@ function renderMusic() {
   const input = $("#music-input");
   const autoAvailable = !state.boot?.switches || state.boot.switches.includes("music");
   const ownAvailable = state.boot?.music_upload !== false;
+  card.hidden = !autoAvailable && !ownAvailable;
   for (const button of $$("[data-music-mode]")) {
     const active = button.dataset.musicMode === mode;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
-    button.disabled = locked || (button.dataset.musicMode === "auto" && !autoAvailable)
+    button.hidden = (button.dataset.musicMode === "auto" && !autoAvailable)
       || (button.dataset.musicMode === "own" && !ownAvailable);
+    button.disabled = locked || button.hidden;
   }
   card.dataset.state = m.status;
   $("#music-own-fields").hidden = mode !== "own";
@@ -2177,6 +2474,7 @@ async function loadOwnMusic(path, request, source = "") {
     haptic("error");
   }
   renderMusic();
+  videoDraft.save();
 }
 
 async function checkMusic(raw) {
@@ -2251,11 +2549,8 @@ function renderCta(progressText, share) {
     btn.disabled = true;
     return;
   }
-  btn.disabled = wish.busy;
-  if (wish.busy) {
-    title.textContent = tr("wish.busy");
-    sub.textContent = "";
-  } else if (pays() && u.balance < videoCost()) {
+  btn.disabled = !canStartEdit();
+  if (pays() && u.balance < videoCost()) {
     title.textContent = tr("cta.topup");
     sub.textContent = tr("cta.missing", { n: tokensText(videoCost() - u.balance) });
   } else {
@@ -2268,7 +2563,8 @@ function renderCta(progressText, share) {
     // Видео ещё едет на сервер в фоне — пусть это будет видно и здесь.
     const jobs = ready() ? wantedFiles().map((f) => uploads.get(f)).filter(Boolean) : [];
     const share = jobs.length ? uploadShare() : 1;
-    if (jobs.some((j) => j.error)) sub.textContent = `${tr("up.retry")} · ${sub.textContent}`;
+    if (jobs.some(j => j.error?.status === 410)) sub.textContent = tr("draft.missing");
+    else if (jobs.some((j) => j.error)) sub.textContent = `${tr("up.retry")} · ${sub.textContent}`;
     else if (share < 1) sub.textContent = `${tr("up.progress", { p: Math.floor(share * 100) })} · ${sub.textContent}`;
     if (ready() && !musicReadyToStart()) {
       sub.textContent = tr(state.music.status === "checking" ? "music.pending" : "music.need_track");
@@ -2277,7 +2573,7 @@ function renderCta(progressText, share) {
 }
 
 async function onCta() {
-  if (state.busy || wish.busy) return;
+  if (state.busy || !canStartEdit()) return;
   const u = state.boot.user;
   if (pays() && u.balance < videoCost()) { go("tariffs"); return; }
   if (!ready()) { haptic("warning"); missingInput().click(); return; }
@@ -2288,6 +2584,7 @@ async function onCta() {
     return;
   }
   state.busy = true;
+  $(".design__controls").inert = true;
   renderMusic();
   guardClosing(true);
   try {
@@ -2318,11 +2615,150 @@ async function onCta() {
     if (![400, 413, 415, 422].includes(e.status)) syncUploads();
   } finally {
     state.busy = false;
+    videoDraft.submitting(false);
+    $(".design__controls").inert = false;
     guardClosing(false);
+    syncComposer();
     renderMusic();
     renderCta();
   }
 }
+
+// Telegram can destroy the entire WebView, not just suspend it. Keep a small
+// synchronous manifest; copy each File only once, never on progress/style changes.
+// No initData, chat text, media URLs or payment data in either store.
+const videoDraft = (() => {
+  const ttl = 45 * 60 * 1000; // server UPLOAD_LEASE
+  const refs = new Map();
+  let key, db, enabled = false, warned = false, submitting = false;
+
+  function storage() {
+    if (!db) db = new Promise((resolve, reject) => {
+      const open = indexedDB.open("cliply-video-drafts", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("files");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => reject(new Error("Draft storage blocked"));
+    });
+    return db;
+  }
+
+  async function fileStore(method, id, file) {
+    const database = await storage();
+    return new Promise((resolve, reject) => {
+      const tx = database.transaction("files", method === "get" ? "readonly" : "readwrite");
+      const store = tx.objectStore("files");
+      const request = method === "put" ? store.put(file, id) : store[method](id);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+
+  function warn(message) {
+    if (!warned) toast(tr(message));
+    warned = true;
+  }
+
+  function remove(id) {
+    fileStore("delete", id).catch(() => {});
+  }
+
+  function describe(file) {
+    if (!file) return null;
+    if (!refs.has(file)) {
+      const id = key + ":" + crypto.getRandomValues(new Uint32Array(4)).join("-");
+      refs.set(file, {id, name: file.name, size: file.size});
+    }
+    const ref = refs.get(file);
+    const job = uploads.get(file);
+    if (job?.id) ref.upload = job.id;
+    return ref;
+  }
+
+  function save() {
+    if (!enabled) return;
+    try {
+      const clips = [...state.clips, ...(state.stashedClips || [])].map(c => c.file);
+      const files = new Set([...clips, state.topFile].filter(Boolean));
+      for (const [file, ref] of refs) {
+        if (!files.has(file)) { remove(ref.id); refs.delete(file); }
+      }
+      if (!files.size) { localStorage.removeItem(key); return; }
+      const added = [...files].filter(f => !refs.has(f));
+      const options = {...state.options};
+      delete options.wish;
+      const music = state.music.own ? {id: state.music.id, duration: state.music.duration} : null;
+      const draft = {
+        at: Date.now(), clips: clips.map(describe), top: describe(state.topFile), submitting,
+        layout: state.layout, step: state.step, mode: state.mode, flow: state.flow,
+        preset: state.preset, accent: state.accent, options, music,
+      };
+      localStorage.setItem(key, JSON.stringify(draft));
+      for (const file of added) {
+        if (file.size > state.boot.limits.max_upload_mb * 1024 ** 2) continue;
+        fileStore("put", refs.get(file).id, file).catch(() => {
+          if (refs.has(file)) warn("draft.limited");
+        });
+      }
+    } catch (_) { warn("draft.unavailable"); }
+  }
+
+  async function restore() {
+    key = "cliply-video-v1:" + state.boot.user.id;
+    const draft = JSON.parse(localStorage.getItem(key));
+    if (!draft) return false;
+    const items = [...draft.clips, draft.top].filter(Boolean);
+    if (!items.length || items.some(r => !r.id.startsWith(key + ":"))) return false;
+    // A lost /finish response must not resurrect a possibly paid submission.
+    if (draft.submitting || Date.now() - draft.at > ttl) {
+      localStorage.removeItem(key);
+      items.forEach(r => remove(r.id));
+      if (draft.submitting) toast(tr("draft.check_jobs"));
+      return false;
+    }
+    const files = await Promise.all(items.map(async ref => {
+      const local = await fileStore("get", ref.id).catch(() => null);
+      if (local instanceof File && local.size === ref.size) return local;
+      // Quota/private WebView: a completed server upload is still usable.
+      // Never fabricate a Blob, or send an empty replacement for missing bytes.
+      return {name: ref.name, size: ref.size, remoteOnly: true};
+    }));
+    files.forEach((file, i) => refs.set(file, items[i]));
+    const top = draft.top ? files.pop() : null;
+    state.layout = "single";
+    if (files.length) addClips(files);
+    if (top) setFile(top, "top");
+    state.layout = draft.layout;
+    state.mode = draft.mode;
+    state.flow = draft.flow;
+    if (state.boot.presets.some(p => p.name === draft.preset)) state.preset = draft.preset;
+    if (state.boot.accents.some(a => a.key === draft.accent)) state.accent = draft.accent;
+    state.options = {...state.options, ...draft.options};
+    if (draft.music && state.boot.music_upload !== false) {
+      Object.assign(state.music, {id: draft.music.id, duration: draft.music.duration,
+        own: true, status: draft.music.id ? "ready" : "empty"});
+    }
+    renderOptions();
+    if (draft.step === 2 && ready()) state.step = 2;
+    return true;
+  }
+
+  async function init() {
+    let restored = false;
+    try { restored = await restore(); } catch (_) { /* absent or unavailable storage */ }
+    enabled = true;
+    for (const event of ["click", "change", "input"]) {
+      $('[data-screen="edit"]').addEventListener(event, save);
+    }
+    addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+    if (restored) toast(tr("draft.restored"));
+    return restored;
+  }
+
+  return {init, save, uploadId: file => refs.get(file)?.upload,
+    submitting(value) { submitting = value; save(); }};
+})();
 
 // Повторить через пять секунд или сразу при возвращении в приложение.
 function waitInBackground() {
@@ -2338,8 +2774,8 @@ function waitInBackground() {
   });
 }
 
-// Пока видео уходит на сервер, случайное закрытие приложения стоит всей
-// загрузки: Telegram переспросит. После загрузки закрывать можно свободно.
+// Telegram переспросит, пока передача не завершена: локальная копия может
+// ещё записываться, а в некоторых WebView хранилище недоступно.
 function guardClosing(on) {
   if (!tg) return;
   try {
@@ -2477,10 +2913,24 @@ async function uploadOne(file, onBytes, job = {}) {
     if (job.cancelled) throw CANCELLED;
     if (!job.id) {
       try {
-        if (job.fingerprint === undefined) job.fingerprint = await fileFingerprint(file);
-        if (job.cancelled) throw CANCELLED;
-        const start = await api("/api/uploads", { method: "POST", body: { size, name: file.name, fingerprint: job.fingerprint } });
+        let start;
+        if (job.resumeId) {
+          try {
+            start = await api("/api/uploads/" + encodeURIComponent(job.resumeId));
+            if (start.size !== size || start.upload_id !== job.resumeId) start = null;
+          } catch (e) { if (e.status !== 404) throw e; }
+          job.resumeId = null;
+        }
+        if (file.remoteOnly && start?.received !== size) {
+          throw Object.assign(new Error(tr("draft.missing")), {status:410});
+        }
+        if (!start) {
+          if (job.fingerprint === undefined) job.fingerprint = await fileFingerprint(file);
+          if (job.cancelled) throw CANCELLED;
+          start = await api("/api/uploads", { method: "POST", body: { size, name: file.name, fingerprint: job.fingerprint } });
+        }
         job.id = start.upload_id;
+        job.onStarted?.();
         job.received = start.received || 0;
         const ahead = start.ahead_parts ?? 8; // прежний сервер не присылал размер окна
         job.streams = Math.min(uploadStreams(), ahead + 1);
@@ -2555,6 +3005,8 @@ function wantedFiles() {
 }
 
 function startUpload(file, job = { sent: 0, done: false, error: null, id: null, received: 0, xhr: null, cancelled: false }) {
+  if (!uploads.has(file)) job.resumeId = videoDraft.uploadId(file);
+  job.onStarted = videoDraft.save;
   uploads.set(file, job);
   job.error = null;
   job.promise = uploadChain = uploadChain.then(async () => {
@@ -2563,9 +3015,11 @@ function startUpload(file, job = { sent: 0, done: false, error: null, id: null, 
       await uploadOne(file, (n) => { job.sent = n; onUploadProgress(); }, job);
       job.sent = file.size;
       job.done = true;
+      videoDraft.save();
     } catch (e) {
       if (e === CANCELLED) return;
       job.error = e;
+      if (e.status === 410) toast(e.message);
       // Сорвалась по сети — пробуем сами, когда сеть вернётся, с того же байта.
       if (!e.status || e.status >= 500) whenOnline(() => { if (uploads.get(file) === job && job.error) startUpload(file, job); });
     }
@@ -2605,6 +3059,7 @@ function syncUploads() {
     startUpload(file);
   }
   onUploadProgress();
+  videoDraft.save();
 }
 
 // После `finish` (удачного или нет) сервер свои приёмы уже забрал или стёр.
@@ -2633,7 +3088,8 @@ function onUploadProgress() {
     for (const row of $$("[data-upload]")) {
       const clip = state.clips[Number(row.dataset.upload)];
       const job = clip && uploads.get(clip.file);
-      row.textContent = !job ? "" : job.done ? tr("up.done") : job.error ? tr("up.retry")
+      row.textContent = !job ? "" : job.done ? tr("up.done")
+        : job.error?.status === 410 ? tr("draft.missing") : job.error ? tr("up.retry")
         : tr("up.progress", { p: Math.floor((job.sent / clip.file.size) * 100) });
       row.classList.toggle("is-done", !!(job && job.done));
     }
@@ -2678,7 +3134,7 @@ async function uploadAndStart() {
   const body = {
     preset: state.preset,
     // Шрифта в опциях нет: его задаёт стиль (отдельный выбор убран).
-    options: initialMusicOptions(),
+    options: designOptions(),
   };
   // Второй файл — верх «Двух видео», а в обычном режиме остальные файлы —
   // продолжение ролика: сервер склеит их по порядку в один исходник.
@@ -2687,12 +3143,9 @@ async function uploadAndStart() {
   // Своя музыка — только подтверждённый id; авто и без музыки не передают файл.
   if (initialMusicMode() === "own") body.music_id = state.music.id;
   try {
+    videoDraft.submitting(true);
     const made = await api(`/api/uploads/${ids[0]}/finish`, { method: "POST", body });
-    // Описание писали под этот ролик: следующий начинается с чистого поля.
-    state.options.wish = "";
-    wish.got = null;
-    $("#wish-text").value = "";
-    renderWish();
+    resetWish();
     return made;
   } finally {
     // Удачный `finish` забрал приёмы себе, неудачный их стёр (или они
@@ -2704,6 +3157,8 @@ async function uploadAndStart() {
 // ------------------------------------------------------------------ Задачи
 
 function jobTitle(j) {
+  if (j?.photo?.mode === "cover") return tr("scene.generated");
+  if (j?.photo?.mode === "avatar") return tr("photo.avatar");
   if (j && isPhoto(j)) return tr(j.photo?.mode === "edit" ? "photo.edited" : "photo.created");
   if (j && j.kind === "cover") return tr("cover.title");
   const title = tr("jobs.reel");
@@ -2814,14 +3269,17 @@ function thumbOf(j) {
 }
 
 function jobThumb(j) {
-  const box = el("span", { class: isImage(j) ? "thumb thumb--image" : "thumb" }, [icon(isActive(j) ? "clock" : isImage(j) ? "photo" : "film", 20)]);
+  const box = el("span", { class: isImage(j) ? "thumb thumb--image" : "thumb" });
+  const fallback = () => icon(isActive(j) ? "clock" : isImage(j) ? "photo" : "film", 20);
   const url = thumbOf(j);
   if (url) {
     const img = el("img", { src: url, alt: "", loading: "lazy", decoding: "async" });
     img.addEventListener("load", () => box.classList.add("has-image"));
-    // Подпись истекла или кадр не снялся — остаётся значок, а адрес спросим заново.
-    img.addEventListener("error", () => { img.remove(); thumbUrls.delete(j.id); });
+    // Подпись истекла или кадр не снялся — покажем значок, а адрес спросим заново.
+    img.addEventListener("error", () => { img.replaceWith(fallback()); thumbUrls.delete(j.id); });
     box.append(img);
+  } else {
+    box.append(fallback());
   }
   return box;
 }
@@ -2971,13 +3429,15 @@ function openPlayer(j) {
       // `#t=0.1` — пока ролик не запущен, плеер показывает кадр, а не чёрный прямоугольник.
       : el("video", { class: "player", src: `${j.video_url}#t=0.1`, controls: true, playsinline: true, preload: "metadata" }),
     el("p", { class: "muted small player__meta", text: jobSub(j) }),
-    isPhoto(j) && j.photo ? el("details", { class: "lab-details" }, [
+    isPhoto(j) && j.photo?.prompt ? el("details", { class: "lab-details" }, [
       el("summary", { text: [tr("photo.prompt"), j.photo.size === "auto" ? null : j.photo.size,
         j.photo.output_format?.toUpperCase()].filter(Boolean).join(" · ") }),
       el("p", { text: j.photo.prompt }),
     ]) : null,
     j.watermarked ? el("div", { class: "trial-inline", text: tr("trial.pay_hint") }) : null,
     el("div", { class: "player__actions" }, [
+      isPhoto(j) ? el("button", { class: "btn-soft", type: "button", text: tr("scene.use"),
+        onclick: () => useCoverPhoto(j.id) }) : null,
       isPhoto(j) ? el("button", { class: "btn-soft", type: "button", text: tr("photo.edit_again"),
         onclick: (ev) => studio.editResult(j, ev.currentTarget) }) : null,
       j.watermarked ? el("button", { class: "cta cta--slim", type: "button", onclick: () => openTrialUpsell(j) }, [
@@ -3046,6 +3506,8 @@ function renderJobs() {
     ]));
     return;
   }
+  // При возврате в «Результаты» не запускаем загрузку и проявление кадра заново.
+  const thumbs = new Map($$("#jobs .thumb img").map(img => [img.getAttribute("src"), img.parentElement]));
   // Ролики идут по дням: над первым роликом каждого дня — его дата.
   const out = [];
   let day = null;
@@ -3055,22 +3517,22 @@ function renderJobs() {
       day = d;
       if (d) out.push(el("div", { class: "day-label", text: fmtDay(j.created_at) }));
     }
-    out.push(jobRow(j));
+    out.push(jobRow(j, thumbs.get(thumbOf(j)) || jobThumb(j)));
   }
   box.replaceChildren(...out);
 }
 
 // Строка «Результатов»: миниатюра, название, срок хранения и кнопка «прислать
 // в чат». У ролика в работе под строкой — этап и полоса, у упавшего — причина.
-function jobRow(j) {
+function jobRow(j, thumb) {
   const text = el("span", { class: "list-row__text" }, [
     el("b", { text: jobTitle(j) }),
     el("span", { class: "muted", text: j.status === "running" ? "" : jobSub(j) }),
   ]);
   const ready = playable(j);
   const main = ready
-    ? el("button", { class: "job-row__main", type: "button", onclick: () => openPlayer(j) }, [jobThumb(j), text])
-    : el("div", { class: "job-row__main" }, [jobThumb(j), text]);
+    ? el("button", { class: "job-row__main", type: "button", onclick: () => openPlayer(j) }, [thumb, text])
+    : el("div", { class: "job-row__main" }, [thumb, text]);
   const row = el("div", { class: `card job-row job-row--${j.status}` }, [main, jobTimer(j)]);
   if (j.editable) {
     row.append(el("button", {
@@ -3093,6 +3555,9 @@ function jobRow(j) {
     }, [el("i")]));
   } else if (j.status === "failed") {
     if (j.error) more.push(el("div", { class: "muted", text: j.error }));
+    if (j.photo?.mode === "avatar") more.push(el("button", {
+      type: "button", class: "btn-soft", text: tr("scene.retry"), onclick: studio.openAvatar,
+    }));
     if (pays() && (!isPhoto(j) || state.boot.photo?.cost)) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
   } else if (j.purged) {
     more.push(el("div", { class: "muted", text: tr("jobs.purged") }));
@@ -3188,7 +3653,9 @@ async function loadJobs() {
     if (changed) {
       if (state.screen === "videos") renderJobs();
       if (state.screen === "photo") studio.renderRecent();
-      if (state.screen === "cover") renderCover();
+      // AI progress updates through renderBalance → renderCoverCta. Keep the
+      // editor, focused controls and signed image in place across polls.
+      if (state.screen === "cover" && cover.who !== "ai") renderCover();
     } else {
       updateJobClocks();
     }
@@ -4802,6 +5269,171 @@ function initEditor() {
 // (`pipeline/cover.py`), сюда приходит только готовая картинка в «Результаты».
 const cover = { jobId: null, style: null, text: "", typed: false, who: "graphic", format: "portrait", photoKey: null, all: false, order: null, busy: false };
 
+// The selected photo and both paid orders have separate lifetimes. In
+// particular a failed regeneration must not discard a usable prior photo.
+const scene = { refs: null, busy: false, preview: null, photoId: null, generationId: null, renderId: null };
+const sceneJob = id => state.jobs.find(j => j.id === id);
+const sceneActive = id => !!id && state.jobs.some(j => j.id === id && isActive(j));
+
+function selectedPhoto() {
+  const job = sceneJob(scene.photoId);
+  return job && isPhoto(job) && playable(job) ? job : null;
+}
+
+function useCoverPhoto(id) {
+  const job = sceneJob(id);
+  if (!job || !isPhoto(job) || !playable(job)) { toast(tr("photo.expired")); return; }
+  if (scene.busy || cover.busy || sceneActive(scene.generationId) || sceneActive(scene.renderId)) {
+    closeSheet();
+    go("cover");
+    return;
+  }
+  scene.photoId = id;
+  scene.generationId = scene.renderId = null;
+  $("#scene-form").hidden = true;
+  $("#scene-status").textContent = $("#scene-render-status").textContent = "";
+  cover.who = "ai";
+  go("cover");
+}
+
+function sceneProgress(id, target) {
+  if (!id) return;
+  const job = sceneJob(id);
+  const active = job && isActive(job);
+  const message = active ? jobSub(job) : job && playable(job) ? "" : job?.error || tr("photo.expired");
+  if (target.textContent !== message) target.textContent = message;
+  target.classList.toggle("lab-warning", !active && !!message);
+}
+
+function scenePreviewReady() {
+  return scene.preview?.status === "ready" && scene.preview.id === selectedPhoto()?.id;
+}
+
+function renderScenePreview(photo) {
+  // A reused <img> can still paint the previous selection while its new src
+  // loads. Replace the element and bind confirmation to this exact decode.
+  if (scene.preview?.id !== photo?.id) {
+    const image = el("img", { id: "scene-preview", alt: "" });
+    $("#scene-preview").replaceWith(image);
+    scene.preview = null;
+    if (photo) {
+      const attempt = { id: photo.id, status: "loading" };
+      scene.preview = attempt;
+      const finish = status => {
+        if (scene.preview !== attempt || scene.photoId !== attempt.id) return;
+        attempt.status = status;
+        renderCoverCta();
+      };
+      image.dataset.id = photo.id;
+      image.src = photo.thumb_url || photo.image_url;
+      image.decode().then(() => finish("ready"), () => finish("failed"));
+    }
+  }
+  const ready = scenePreviewReady();
+  const failed = scene.preview?.status === "failed";
+  $("#scene-selected").hidden = !ready;
+  $("#scene-preview-wait").hidden = !photo || ready;
+  $("#scene-preview-retry").hidden = !failed;
+  const status = $("#scene-preview-status");
+  const message = photo && !ready ? tr(failed ? "scene.preview_error" : "scene.preview_loading") : "";
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle("lab-warning", failed);
+}
+
+async function retryScenePreview() {
+  const attempt = scene.preview;
+  if (attempt?.status !== "failed") return;
+  attempt.status = "loading";
+  renderCoverCta();
+  await loadJobs(); // Refresh signed URLs only, never resubmit either paid job.
+  if (scene.preview !== attempt) return;
+  scene.preview = null;
+  renderCoverCta();
+}
+
+function renderScene() {
+  const generated = sceneJob(scene.generationId);
+  const pending = sceneActive(scene.generationId);
+  const renderPending = sceneActive(scene.renderId);
+  const offline = !state.boot.photo?.enabled;
+  const price = state.boot.photo?.cost || 0;
+  const short = state.boot.user.balance < price;
+  const cost = coverCost();
+  const status = $("#scene-status");
+  const form = $("#scene-form");
+  sceneProgress(scene.generationId, status);
+  sceneProgress(scene.renderId, $("#scene-render-status"));
+  if (generated && playable(generated)) {
+    scene.renderId = null;
+    $("#scene-render-status").textContent = "";
+    scene.photoId = generated.id;
+    scene.generationId = null;
+    if (!form.contains(document.activeElement)) form.hidden = true;
+  }
+  const selected = selectedPhoto();
+  if (scene.photoId && !selected) {
+    scene.photoId = null;
+    status.textContent = tr("photo.expired");
+    status.classList.add("lab-warning");
+    form.hidden = false;
+  }
+  renderScenePreview(selected);
+  $("#scene-reuse").textContent = cost ? tr("scene.reuse", { price: tokensText(cost) }) : tr("ref.free");
+  $("#scene-again").hidden = !form.hidden || offline;
+  $("#scene-choose").disabled = scene.busy || cover.busy || pending || renderPending;
+  $("#scene").classList.toggle("is-offline", offline);
+  $("#scene-cost").textContent = offline ? tr("ref.offline") : !price && !cost ? tr("scene.free") : tr("scene.cost", {
+    photo: price, cover: cost, total: tokensText(price + cost),
+  });
+  $("#scene-go").disabled = offline || scene.busy || cover.busy || pending || renderPending ||
+    !scene.refs.ready() || !$("#scene-prompt").value.trim();
+  $("#scene-go").textContent = offline ? tr("photo.go") : pending ? tr("scene.loading") : studio.orderLabel(
+    short ? "cta.topup" : generated ? "scene.retry" : selected ? "scene.again" : "photo.go", scene.busy);
+  const result = sceneJob(scene.renderId);
+  $("#scene-result").hidden = !result || !playable(result);
+  $("#scene-render").hidden = !scene.renderId && !$("#scene-render-status").textContent;
+}
+
+function trackSceneJob(job) {
+  state.jobs = [job, ...state.jobs.filter(j => j.id !== job.id)];
+  state.jobsLoaded = true;
+  haptic("success");
+  loadJobs();
+}
+
+function sceneFailure(error, target) {
+  haptic("error");
+  target.textContent = error.data?.error || tr(target.id === "scene-status" ? "photo.failed" : "scene.error");
+  target.classList.add("lab-warning");
+  if (error.status === 402 && state.screen === "cover") {
+    go("tariffs");
+    refreshBoot().catch(() => {});
+  }
+}
+
+async function createScene() {
+  if ($("#scene-go").disabled || scene.busy) return;
+  if (state.boot.user.balance < state.boot.photo.cost) { go("tariffs"); return; }
+  const body = { mode: "cover", format: cover.format, prompt: $("#scene-prompt").value.trim() };
+  scene.busy = true;
+  scene.generationId = null;
+  $("#scene-status").textContent = "";
+  $("#scene-inputs").inert = true;
+  renderCoverCta();
+  try {
+    await scene.refs.upload(body);
+    const { job } = await api("/api/photos", { method: "POST", body });
+    scene.generationId = job.id;
+    trackSceneJob(job);
+  } catch (e) {
+    sceneFailure(e, $("#scene-status"));
+  } finally {
+    scene.busy = false;
+    $("#scene-inputs").inert = false;
+    renderCoverCta();
+  }
+}
+
 function coverReels() {
   return state.jobs.filter((j) => !isImage(j) && j.status === "done");
 }
@@ -4825,7 +5457,7 @@ function renderCover() {
   const box = $("#cover-reels");
   $("#cover-reel-card").hidden = cover.who !== "video";
   $("#cover-format").replaceChildren(...[["portrait", "9:16"], ["square", "1:1"], ["landscape", "16:9"]].map(([value, label]) =>
-    el("button", { type: "button", role: "radio", class: value === cover.format ? "is-active" : "",
+    el("button", { type: "button", role: "radio", "data-value": value, class: value === cover.format ? "is-active" : "",
       "aria-checked": value === cover.format ? "true" : "false", text: label,
       onclick: () => { cover.format = value; haptic(); renderCover(); } })));
   if (!state.jobsLoaded) {
@@ -4865,12 +5497,15 @@ function renderCover() {
   $("#cover-count").textContent = `${cover.text.length} / ${coverLimit()}`;
   $("#cover-clear").hidden = !cover.text;
 
-  $("#cover-who").replaceChildren(...[["video", "cover.from_video"], ["photo", "cover.from_photo"], ["graphic", "cover.graphic"]].map(([value, key]) =>
+  $("#cover-who").replaceChildren(...[["video", "cover.from_video"], ["photo", "cover.from_photo"], ["graphic", "cover.graphic"], ["ai", "scene.title"]].map(([value, key]) =>
     el("button", {
-      type: "button", role: "radio", class: value === cover.who ? "is-active" : "",
+      type: "button", role: "radio", "data-value": value, class: value === cover.who ? "is-active" : "",
       "aria-checked": value === cover.who ? "true" : "false", text: tr(key),
       onclick: () => { if (cover.who !== value) { cover.who = value; if (value === "video" && !cover.typed) { const reel = coverReels().find((r) => r.id === cover.jobId); if (reel) coverPickReel(reel); } haptic(); renderCover(); } },
     })));
+  $("#cover-who-hint").hidden = cover.who === "ai";
+  $("#scene").hidden = cover.who !== "ai";
+  if (cover.who === "ai") scene.refs.relabel();
   $("#cover-who-hint").textContent = tr(cover.who === "video" ? "cover.video_hint" : cover.who === "photo" ? "cover.photo_hint" : "cover.graphic_hint");
   const photo = $("#cover-photo");
   photo.hidden = cover.who !== "photo";
@@ -4887,6 +5522,18 @@ function renderCoverCta() {
   const btn = $("#cover-go");
   const cost = coverCost();
   const short = cost > 0 && u.balance < cost;
+  if (cover.who === "ai") {
+    renderScene();
+    const ready = scenePreviewReady();
+    const busy = cover.busy || scene.busy || sceneActive(scene.generationId) || sceneActive(scene.renderId);
+    btn.disabled = busy || !ready;
+    btn.classList.toggle("is-idle", !ready);
+    $("#cover-go-title").textContent = tr(ready && short ? "cta.topup" : "cover.go");
+    $("#cover-go-sub").textContent = !ready ? $("#scene-preview-status").textContent || tr("scene.need")
+      : cost ? tr("cover.charge", { c: tokensText(cost) }) : tr("ref.free");
+    return;
+  }
+  $("#scene-render").hidden = true;
   const ready = cover.who === "video" ? !!cover.jobId : cover.who === "photo" ? !!cover.photoKey : !!cover.text.trim();
   btn.disabled = cover.busy;
   btn.classList.toggle("is-idle", !ready && !short);
@@ -4899,19 +5546,31 @@ function renderCoverCta() {
 }
 
 async function coverSubmit() {
-  if (cover.busy) return;
+  if (cover.busy || $("#cover-go").disabled) return;
+  const ai = cover.who === "ai";
+  if (ai && !scenePreviewReady()) return;
   const cost = coverCost();
   if (cost > 0 && state.boot.user.balance < cost) { go("tariffs"); return; }
   if (cover.who === "video" && !cover.jobId) { haptic("warning"); go("studio"); return; }
   if (cover.who === "graphic" && !cover.text.trim()) { haptic("warning"); $("#cover-text").focus(); return; }
   if (cover.who === "photo" && !cover.photoKey) { haptic("warning"); $("#cover-photo-input").click(); return; }
   cover.busy = true;
+  if (ai) {
+    scene.renderId = null;
+    $("#scene-render-status").textContent = "";
+  }
   renderCoverCta();
   try {
     const res = await api("/api/covers", {
       method: "POST",
-      body: { job_id: cover.who === "video" ? cover.jobId : null, source: cover.who, format: cover.format, style: cover.style, text: cover.text, photo_key: cover.who === "photo" ? cover.photoKey : null },
+      body: ai ? { source: "ai", photo_job_id: scene.photoId, format: cover.format, style: cover.style, text: cover.text }
+        : { job_id: cover.who === "video" ? cover.jobId : null, source: cover.who, format: cover.format, style: cover.style, text: cover.text, photo_key: cover.who === "photo" ? cover.photoKey : null },
     });
+    if (ai) {
+      scene.renderId = res.job.id;
+      trackSceneJob(res.job);
+      return;
+    }
     haptic("success");
     await refreshBoot();
     state.jobs = [res.job, ...state.jobs.filter((j) => j.id !== res.job.id)];
@@ -4920,6 +5579,7 @@ async function coverSubmit() {
     toast(tr("cover.started"));
     go("videos", { replace: true });
   } catch (e) {
+    if (ai) { sceneFailure(e, $("#scene-render-status")); return; }
     haptic("error");
     if (e.status === 402) { await refreshBoot(); go("tariffs"); }
     popup(tr("err.title"), e.message);
@@ -4930,6 +5590,24 @@ async function coverSubmit() {
 }
 
 function initCover() {
+  scene.refs = studio.initReferences("scene", renderCoverCta);
+  $("#scene-prompt").addEventListener("input", renderCoverCta);
+  $("#scene-go").addEventListener("click", createScene);
+  $("#scene-preview-retry").addEventListener("click", retryScenePreview);
+  $("#scene-selected").addEventListener("click", () => { if (scenePreviewReady()) openPlayer(selectedPhoto()); });
+  $("#scene-result").addEventListener("click", () => {
+    const result = sceneJob(scene.renderId);
+    if (result && playable(result)) openPlayer(result);
+  });
+  $("#scene-again").addEventListener("click", () => {
+    $("#scene-form").hidden = false;
+    renderCoverCta();
+    $("#scene-prompt").focus();
+  });
+  $("#scene-choose").addEventListener("click", () => {
+    state.jobsFilter = "photos";
+    go("videos");
+  });
   const input = $("#cover-text");
   input.addEventListener("input", () => {
     cover.text = input.value.slice(0, coverLimit());
@@ -5269,9 +5947,11 @@ function renderUser() {
     n.classList.toggle("has-photo", !!photo);
     n.style.backgroundImage = photo ? `url("${encodeURI(photo)}")` : "";
   }
+  const brandName = state.boot.bot_name || "Reels";
   for (const brand of $$("[data-brand]")) {
+    brand.setAttribute("aria-label", `${brandName} — ${tr("nav.studio")}`);
     brand.replaceChildren(
-      state.boot.bot_name || "Reels",
+      brandName,
       el("i", { class: "grad-dot", text: "▶" }),
       el("span", { class: "logo__santa-hat ny-only", "aria-hidden": "true" }),
     );
@@ -5334,7 +6014,10 @@ async function setLanguage(code) {
     await api("/api/language", { method: "POST", body: { lang: code } });
     // Подписи шаблонов, стилей и цветов приходят на языке пользователя.
     const fresh = await api("/api/bootstrap");
+    state.boot.wish_enabled = fresh.wish_enabled;
     state.boot.looks = fresh.looks;
+    state.boot.cover = fresh.cover;
+    state.boot.photo = fresh.photo;
     state.boot.presets = fresh.presets;
     state.boot.accents = fresh.accents;
     state.boot.user = fresh.user;
@@ -5368,13 +6051,13 @@ function rerenderAll() {
 
 // ------------------------------------------------------------------ навигация
 
-const TITLES = { photo: "photo.title", "video-gen": "motion.title", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "cover.title", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
+const TITLES = { photo: "photo.title", "video-gen": "motion.title", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "jobs.covers", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
 
 const isRoot = () => ROOT_SCREENS.includes(state.screen);
 
 function renderHeader() {
   // Вкладка: логотип, уведомления, баланс. Вложенный экран: «назад»,
-  // название (у монтажа ещё шаг) и баланс.
+  // название и баланс.
   const root = isRoot();
   document.documentElement.classList.toggle("is-sub", !root);
   // Редактор сцен занимает весь экран: вместо баланса «Собрать», нижней панели нет.
@@ -5382,13 +6065,11 @@ function renderHeader() {
   document.documentElement.classList.toggle("is-editor", editing);
   $(".topbar-wallet").hidden = editing;
   $("#ed-build").hidden = !editing;
-  $("#topbar-title").hidden = root;
+  const title = $("#page-title");
+  title.hidden = root;
   for (const n of $$("[data-root-only]")) n.hidden = !root;
   const designing = state.screen === "edit" && state.step === 2;
-  $("#page-title").textContent = tr(designing ? "design.title" : TITLES[state.screen] || "nav.studio");
-  const step = $("#page-step");
-  step.hidden = state.screen !== "edit";
-  step.textContent = designing ? "2 / 2" : tr("step", { n: state.step });
+  title.textContent = tr(designing ? "design.title" : TITLES[state.screen] || "nav.studio");
   document.title = `${tr(TITLES[state.screen] || "nav.studio")} · ${(state.boot && state.boot.bot_name) || "Reels"}`;
 }
 
@@ -5443,6 +6124,7 @@ function go(screen, { push = true, replace = false } = {}) {
   closeSheet();
   const entered = screen !== state.screen;
   if (entered && state.screen === "editor") edStop();
+  if (entered && state.screen === "edit") wish.pending = null;
   if (screen !== state.screen) {
     // Студия — корень: дойдя до неё, историю дальше не копим, иначе «назад»
     // водил бы кругами по всем когда-то открытым вкладкам.
@@ -5480,7 +6162,9 @@ async function refreshBoot() {
   const fresh = await api("/api/bootstrap");
   const wasUnlocked = !!state.boot.user.clean_export_unlocked;
   state.boot.user = fresh.user;
+  state.boot.wish_enabled = fresh.wish_enabled;
   state.boot.photo = fresh.photo;
+  state.boot.cover = fresh.cover;
   state.boot.packages = fresh.packages;
   state.boot.referral = fresh.referral;
   state.boot.links = fresh.links;
@@ -5687,7 +6371,9 @@ async function main() {
     if (document.visibilityState === "visible" && state.boot && !state.boot.user.clean_export_unlocked)
       refreshBoot().catch(() => {});
   });
-  go(query.get("screen") || (state.trialTarget && state.boot.user.clean_export_unlocked ? "videos" : "studio"), { push: false });
+  const restored = await videoDraft.init();
+  const landing = state.trialTarget && state.boot.user.clean_export_unlocked ? "videos" : restored ? "edit" : "studio";
+  go(query.get("screen") || landing, { push: false });
   if (!["videos", "studio", "cover"].includes(state.screen)) loadJobs();
   guide.init(query);
 }
@@ -5709,7 +6395,7 @@ const guide = (() => {
       studio: ["Ваша студия", "Загрузите видео, чтобы смонтировать ролик для Reels."],
       upload: ["Выберите видео", "Добавьте один или несколько клипов. Подойдёт и горизонтальное видео."],
       cut: ["Уберите лишние паузы", "Включите нарезку, если хотите сократить тишину между фразами."],
-      style: ["Выберите оформление", "После загрузки выбирайте шаблон, субтитры, эффекты и музыку. Пример покажет результат."],
+      style: ["Выберите оформление", "Опишите монтаж в чате с ИИ или выберите субтитры, эффекты и музыку вручную."],
       videos: ["Ваши результаты", "Открывайте готовые ролики, скачивайте их и редактируйте монтаж."],
       profile: ["Баланс токенов", "Здесь видно, сколько токенов осталось. Пополнить баланс можно рядом."],
       tariffs: ["Тарифы", "Сравните пакеты. Пополнение — только по вашему желанию."],
@@ -5726,7 +6412,7 @@ const guide = (() => {
       studio: ["Your studio", "Upload a video and ClipLy will help edit it for Reels."],
       upload: ["Choose a video", "Add one or more clips. Landscape videos work too."],
       cut: ["Remove extra pauses", "Turn on pause cutting to shorten silence between phrases."],
-      style: ["Choose a look", "After uploading, choose a template, captions, effects and music. The preview shows the look."],
+      style: ["Choose a look", "Describe your edit in AI chat or choose captions, effects and music manually."],
       videos: ["Your results", "Open, download and edit your finished reels here."],
       profile: ["Token balance", "See how many tokens you have left. Top up next to your balance."],
       tariffs: ["Pricing", "Compare packs. Top up only when you are ready."],
@@ -5737,7 +6423,7 @@ const guide = (() => {
     { id: "studio", screen: "studio", selector: '.hero[data-nav="edit"] .hero__cta' },
     { id: "upload", screen: "edit", step: 1, selector: "#drop-empty-title" },
     { id: "cut", screen: "edit", step: 1, selector: "#cut-seg" },
-    { id: "style", screen: "edit", step: 2, selector: "#mode-seg" },
+    { id: "style", screen: "edit", step: 2, selector: "#design-flow:not([hidden]), #mode-seg:not([hidden])" },
     { id: "videos", screen: "videos", selector: "#jobs-filter" },
     { id: "profile", screen: "profile", selector: ".profile-token-balance" },
     { id: "tariffs", screen: "tariffs", selector: "#packages [aria-checked='true'] .package__price" },
@@ -5826,7 +6512,9 @@ const guide = (() => {
       const target = $(item.selector);
       if (target && target.getClientRects().length) {
         $("#guide-step").textContent = `${t.badge} · ${active.index+1}/${active.steps.length}`;
-        $("#guide-title").textContent = t[item.id][0]; $("#guide-description").textContent = t[item.id][1];
+        $("#guide-title").textContent = t[item.id][0];
+        $("#guide-description").textContent = item.id === "style" && state.boot.wish_enabled === false
+          ? tr("design.hint") : t[item.id][1];
         $("#guide-skip").textContent = t.skip; $("#guide-back").textContent = t.back;
         $("#guide-back").hidden = active.index === 0;
         $("#guide-next").textContent = active.index === active.steps.length-1 ? t.done : t.next;

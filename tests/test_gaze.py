@@ -193,3 +193,149 @@ def test_sentence_padding_does_not_hide_the_turn_after_the_last_sound(monkeypatc
     assert right.src_in == gap.src_out <= 5.05
     assert gap.src_in - gap.picture_lead <= 2.01
     assert gap.shot_offset is not None
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    [
+        None,
+        "camera",
+        "speech",
+        "missing",
+        "blink",
+        "turn",
+        "word",
+        "noise",
+        "appearance",
+        "landmarks",
+        "hidden_word",
+        "incoming_flash",
+        "incoming_jump",
+    ],
+)
+def test_quiet_padding_matches_a_stable_run_not_a_single_frame(monkeypatch, tmp_path, unsafe):
+    """A blink/turn starts during punctuation padding, before the actual splice."""
+    from src.core.edl import Cut
+
+    edl = EDL(
+        source_duration=6,
+        captions=[],
+        camera=unsafe != "camera",
+        cuts=[
+            Cut(src_in=0, src_out=2.4, reason="keep"),
+            Cut(src_in=2.4, src_out=4.9, reason="drop_silence"),
+            Cut(src_in=4.9, src_out=6, reason="keep"),
+        ],
+        words=[
+            Word(idx=0, text="Закончено.", start=1, end=2.36 if unsafe == "word" else 2),
+            Word(idx=1, text="Дальше", start=5, end=5.9),
+        ],
+    )
+    patch = np.random.default_rng(42).integers(20, 180, size=(60, 64), dtype=np.uint8)
+    poses = []
+    for i in [*range(59, 73), *range(135, 153)]:
+        if unsafe == "missing" and 136 <= i <= 146:
+            continue
+        away = i < 73 and (i >= 69 or (unsafe == "blink" and i != 66))
+        yaw = 0.074 if away else 0.0
+        if unsafe == "turn" and i == 146:
+            yaw = 0.20
+        if unsafe == "noise":
+            yaw *= 0.2
+        if unsafe == "landmarks" and i == 146:
+            yaw = None
+        image = patch + 6 if unsafe == "appearance" and i <= 68 else patch
+        # A single bad frame inside the newly revealed run, well past the
+        # best splice and its two neighbours.
+        if unsafe == "incoming_flash" and i == 146:
+            image = patch + 75
+        x = 0.58 if unsafe == "incoming_jump" and i == 146 else 0.5
+        poses.append(gaze._Pose(i / 30, np.array([x, 0.4]), np.array([0.2, 0.11]), image, yaw))
+    edl.captions = deterministic_edl(edl.words, 6).captions
+    if unsafe == "hidden_word":
+        # ASR found speech in the gap even though VAD called it silence.
+        edl.words[-1].idx = 2
+        edl.captions[-1].words[-1].word_idx = 2
+        edl.words.insert(1, Word(idx=1, text="нет", start=4.5, end=4.63))
+    monkeypatch.setattr(gaze, "_scan", lambda *_: ({}, poses))
+    speech = [(0, 2.05), (4.99, 6)]
+    if unsafe == "speech":
+        speech.insert(1, (3.6, 4.86))
+    gaze.refine_gaze_cuts(edl, tmp_path / "test.mp4", speech, 0.3)
+    left, gap, right = edl.cuts
+    assert not validate_edl(edl)
+    assert left.src_out == gap.src_in == 2.4
+    assert right.src_in == gap.src_out == 4.9
+    if unsafe:
+        assert gap.picture_lead == 0
+    else:
+        assert 0.1 <= gap.picture_lead <= 0.30
+        assert gap.shot_offset is not None
+
+
+def test_quiet_join_avoids_a_one_frame_lip_closure():
+    from src.core.edl import Cut
+
+    # A still face on both sides of the cut; in the final outgoing frame
+    # the speaker has just shut their mouth. Don't reopen it one frame later.
+    gap = Cut(src_in=2.4, src_out=4.9, reason="drop_silence")
+    patch = np.random.default_rng(42).integers(20, 180, size=(60, 64), dtype=np.uint8)
+    poses = []
+    for i in [*range(59, 73), *range(135, 151)]:
+        image = patch.copy()
+        if 69 <= i <= 72:
+            image += 5
+        if i == 67:
+            image[42:46, 26:38] = 70
+        yaw = .07 if 69 <= i <= 72 else .0
+        poses.append(gaze._Pose(i / 30, np.array([.5, .4]), np.array([.2, .11]), image, yaw))
+    gaze._settled_join(gap, poses, .26)
+    assert gap.picture_lead == pytest.approx(.167)
+
+
+@pytest.mark.parametrize("unsafe", [
+    None, "speech", "word", "returns", "lost", "disabled", "padding", "flash", "jump", "late",
+])
+def test_silent_turn_needs_a_sustained_new_pose_and_safe_audio(monkeypatch, tmp_path, unsafe):
+    """The raw gap is short but the word padding contains a real turn."""
+    from src.core.edl import Cut
+
+    edge = 2.12 if unsafe == "padding" else 2.35
+    edl = EDL(
+        source_duration=4.5, captions=[], camera=unsafe != "disabled",
+        cuts=[
+            Cut(src_in=0, src_out=edge, reason="keep"),
+            Cut(src_in=edge, src_out=3.05, reason="drop_silence"),
+            Cut(src_in=3.05, src_out=4.5, reason="keep"),
+        ],
+        words=[Word(idx=0, text="слово.", start=1.5, end=1.95),
+               Word(idx=1, text="Потом", start=3.25, end=3.8)],
+    )
+    edl.captions = deterministic_edl(edl.words, 4.5).captions
+    if unsafe == "word":
+        edl.words[1].idx = 2
+        edl.captions[-1].words[-1].word_idx = 2
+        edl.words.insert(1, Word(idx=1, text="ещё", start=2.53, end=2.61))
+    poses = []
+    for i in range(55, 108):
+        if unsafe == "lost" and 71 <= i <= 75:
+            continue
+        turn = min(1., max(0., (i - 70) / 6))
+        yaw = .21 * turn if not (unsafe == "returns" and i >= 95) else 0.
+        patch = np.full((60, 64), 240 if unsafe == "flash" and i == 73 else 70 + 38*turn, np.uint8)
+        x = .52 if unsafe == "jump" and i == 73 else .4 + .09 * turn
+        poses.append(gaze._Pose(i / 30, np.array([x, .4]), np.array([.2, .1]), patch, yaw))
+    monkeypatch.setattr(gaze, "_scan", lambda *_: ({}, poses))
+    speech = [(0, 2.), (3.48 if unsafe == "late" else 3.16, 4.)]
+    if unsafe == "speech":
+        speech.insert(1, (2.47, 2.62))
+    gaze.refine_gaze_cuts(edl, tmp_path/"clip.mp4", speech, .3)
+    assert not validate_edl(edl)
+    previous, gap, following = edl.cuts
+    if unsafe:
+        assert gap.bridge_start is None
+    else:
+        assert gap.bridge_start is not None
+        assert 2.01 <= previous.src_out - gap.picture_lead < previous.src_out <= edge
+        assert previous.src_out < gap.bridge_start < gap.bridge_start + gap.picture_lead < following.src_in
+        assert following.src_in <= 3.16

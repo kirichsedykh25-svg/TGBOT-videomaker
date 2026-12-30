@@ -98,6 +98,62 @@ async def test_chunks_resume_from_where_the_server_stopped(client):
     assert data == body
 
 
+async def test_reopen_reads_only_own_contiguous_bytes_and_times_completion_once(client, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from src.db import audit
+
+    record = AsyncMock()
+    monkeypatch.setattr(audit, "record", record)
+    start = await client.post("/api/uploads", json={"size": 6}, headers=auth())
+    uid = (await start.json())["upload_id"]
+    url = f"/api/uploads/{uid}"
+    await client.put(f"{url}?offset=0", data=b"ab", headers=auth())
+    await client.put(f"{url}?offset=4&ahead=1", data=b"ef", headers=auth())
+    assert (await client.get(url)).status == 401
+    assert (await client.get(url, headers=auth(43))).status == 404
+    response = await client.get(url, headers=auth())
+    assert response.headers["Cache-Control"] == "no-store"
+    status = await response.json()
+    assert status["received"] == 2 and status["size"] == 6
+    assert status["upload_id"] == uid and status["chunk_bytes"] == 1024**2
+    assert not any(c.kwargs["action"] == "upload_received" for c in record.await_args_list)
+    for _ in range(2):
+        await client.put(f"{url}?offset=2", data=b"cd", headers=auth())
+    assert (await (await client.get(url, headers=auth())).json())["received"] == 6
+    event, = [c.kwargs for c in record.await_args_list if c.kwargs["action"] == "upload_received"]
+    assert event["reference_id"] == uid and event["size_bytes"] == 6 and event["duration_s"] >= 0
+    await client.delete(url, headers=auth())
+    assert (await client.get(url, headers=auth())).status == 404
+
+
+async def test_upload_receive_time_is_published_before_requesting_an_edit(client, db):
+    from datetime import UTC, datetime, timedelta
+
+    from src.db import audit
+
+    since = datetime.now(UTC) - timedelta(seconds=1)
+    uid = await _uploaded(client, b"abcd")
+    events = await audit.pending(since=since)
+    assert [event.action for event in events] == ["upload_start", "upload_received"]
+    assert events[1].reference_id.hex == uid
+    assert events[1].duration_s >= 0 and events[1].size_bytes == 4
+
+
+async def test_draft_status_does_not_extend_an_expired_lease(client):
+    import os
+
+    from src.webapp.server import CFG_KEY, UPLOAD_LEASE, _upload_dir
+
+    start = await client.post("/api/uploads", json={"size": 10}, headers=auth())
+    uid = (await start.json())["upload_id"]
+    data = _upload_dir(client.server.app[CFG_KEY], uid) / "data"
+    expired = int(time.time()) - UPLOAD_LEASE - 60
+    os.utime(data, (expired, expired))
+    assert (await client.get(f"/api/uploads/{uid}", headers=auth())).status == 404
+    assert data.stat().st_mtime == expired
+
+
 async def test_a_chunk_past_the_declared_size_is_refused(client):
     r = await client.post("/api/uploads", json={"size": 100}, headers=auth())
     upload_id = (await r.json())["upload_id"]
@@ -1783,6 +1839,34 @@ async def test_the_effect_switches_are_remembered_between_reels(client, finish_o
     assert set(seen["settings"]) == {"accent", "font", *REMEMBERED}
     assert seen["settings"]["studio"] is False and seen["settings"]["tracking"] is False
     assert "cut" not in seen["settings"]
+
+
+async def test_split_finish_does_not_forget_single_video_effects(client, finish_ok, monkeypatch):
+    """Недоступные для двух видео эффекты выключены в задаче, но не в профиле."""
+    from src.db import repo
+    from src.pipeline import split
+
+    single_only = {"broll", "visuals", "backdrop", "transitions", "progress"}
+    saved = {}
+
+    async def set_user_settings(user_id, **patch):
+        saved.update(patch)
+
+    monkeypatch.setattr(repo, "set_user_settings", set_user_settings)
+    monkeypatch.setattr(split, "top_video_seconds", lambda path: 12.0)
+    bottom = await _uploaded(client, b"abcd")
+    top = await _uploaded(client, b"efgh")
+    options = {**dict.fromkeys(single_only, False), "camera": False, "accent": "red"}
+    r = await client.post(
+        f"/api/uploads/{bottom}/finish",
+        json={"preset": "glass", "options": options, "top_upload_id": top},
+        headers=auth(),
+    )
+    assert r.status == 200, await r.text()
+    job = finish_ok["created"][0]["options"]
+    assert all(job[key] is False for key in single_only)
+    assert single_only.isdisjoint(saved)
+    assert saved["camera"] is False and saved["accent"] == "red"
 
 
 # ------------------------------------------------------------ вид приложения 27.11.2026

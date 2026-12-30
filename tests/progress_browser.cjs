@@ -70,12 +70,35 @@ let jobs = [job, { id: "2", created_at, status: "queued", elapsed_seconds: 3601 
     jobs = [{ ...asr, progress_motion: { ...asr.progress_motion, age: 3600 } }];
     await page.evaluate(() => loadJobs());
     assert.ok(await percent() > 20 && await percent() < 300 / 14);
-    jobs = [{ ...job, progress: 1, status: "done", elapsed_seconds: 89 }];
+    let releaseThumb;
+    const pendingThumb = new Promise(resolve => { releaseThumb = resolve; });
+    await page.route("**/media/1.jpg*", async route => {
+      await pendingThumb;
+      await route.fulfill({ path: path.join(root, "img/studio/film.webp") });
+    });
+    jobs = [{ ...job, progress: 1, status: "done", elapsed_seconds: 89,
+      video_url: "/media/1.mp4", thumb_url: "/media/1.jpg?t=first" }];
     await page.evaluate(() => loadJobs());
     await page.clock.fastForward(5000);
     assert.equal(await page.locator("#jobs [role=timer], #jobs [role=progressbar]").count(), 0);
     assert.match(await page.locator("#jobs").innerText(), /за 01:29/);
     assert.equal(await page.evaluate(() => jobTick), null);
+    // A slow preview must not flash the film icon, even on a second tap.
+    const results = page.locator('.tabbar [data-nav="videos"]');
+    const thumb = page.locator("#jobs .thumb");
+    await results.click();
+    assert.equal(await thumb.locator("svg").count(), 0);
+    releaseThumb();
+    const preview = await page.waitForSelector("#jobs .thumb.has-image img", { timeout: 3000 });
+    jobs[0].thumb_url = "/media/1.jpg?t=renewed";
+    await results.click();
+    await page.locator('.tabbar [data-nav="studio"]').click();
+    await results.click();
+    assert(await preview.evaluate(img => img === document.querySelector("#jobs .thumb img") && img.naturalWidth > 0));
+    // A failed thumbnail still gets a fallback.
+    jobs = [{ ...jobs[0], id: "missing", thumb_url: "/media/missing.jpg" }];
+    await page.evaluate(() => loadJobs());
+    await thumb.locator('use[href="#i-film"]').waitFor({ state: "attached", timeout: 3000 });
     boot.user.lang = "en";
     jobs = [{ ...job, elapsed_seconds: 3650, stage: "Rendering video" }];
     await page.reload();

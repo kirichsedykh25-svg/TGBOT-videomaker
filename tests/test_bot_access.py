@@ -431,6 +431,30 @@ async def test_a_long_telegram_outage_ends_the_process(monkeypatch):
     assert "Telegram недоступен" in str(e.value)
 
 
+async def test_description_before_start_is_localized_and_updated_only_when_needed(monkeypatch):
+    from unittest.mock import AsyncMock, call
+
+    from src.bot import main as bot_main
+    from src.core.i18n import t
+
+    monkeypatch.setattr(bot_main.settings, "brand_name", "ClipLy")
+    ru, en = (t("bot.description", lang, brand="ClipLy") for lang in ("ru", "en"))
+    for text in (ru, en):
+        assert "ClipLy" in text and len(text) <= 512
+        assert "https://" not in text
+    bot = SimpleNamespace(
+        get_my_description=AsyncMock(side_effect=[
+            SimpleNamespace(description=""), SimpleNamespace(description=ru),
+            SimpleNamespace(description="old"),
+        ]),
+        set_my_description=AsyncMock(),
+    )
+    await bot_main.sync_bot_description(bot)
+    assert bot.set_my_description.await_args_list == [
+        call(description=ru, language_code=None), call(description=en, language_code="en"),
+    ]
+
+
 async def test_starting_polling_keeps_pending_telegram_updates(monkeypatch):
     from unittest.mock import AsyncMock, Mock
 
@@ -452,6 +476,7 @@ async def test_starting_polling_keeps_pending_telegram_updates(monkeypatch):
     monkeypatch.setattr(bot_main.repo, "dispose_engine", AsyncMock())
     monkeypatch.setattr(bot_main.storage, "ensure_bucket_async", AsyncMock())
     monkeypatch.setattr(bot_main, "sync_bot_name", AsyncMock())
+    monkeypatch.setattr(bot_main, "sync_bot_description", AsyncMock())
     monkeypatch.setattr(bot_main, "start_webapp", AsyncMock(return_value=(None, None)))
     monkeypatch.setattr(bot_main.video, "resume_watchers", AsyncMock())
     monkeypatch.setattr(bot_main.notify, "prepare_activity_state", Mock())
@@ -461,6 +486,7 @@ async def test_starting_polling_keeps_pending_telegram_updates(monkeypatch):
     await bot_main.main()
 
     bot.delete_webhook.assert_awaited_once_with(drop_pending_updates=False)
+    bot_main.sync_bot_description.assert_called_once_with(bot)
     dispatcher.start_polling.assert_awaited_once_with(bot)
 
 

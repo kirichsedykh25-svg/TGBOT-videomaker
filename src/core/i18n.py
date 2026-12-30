@@ -234,7 +234,23 @@ TEXTS: dict[str, dict[str, str]] = {
     },
 
     # ------------------------------------------------------------ старт и помощь
-    "start.welcome": {"ru": "👇 Выбирай, что хочешь сделать:", "en": "👇 What would you like to do?"},
+    "bot.description": {
+        "ru": (
+            "{brand} — твоя ИИ-студия в Telegram.\n\n"
+            "🎬 Загрузи видео с речью. Я соберу вертикальный ролик, добавлю субтитры "
+            "и по желанию уберу длинные паузы.\n\n"
+            "📷 Опиши кадр — я создам фото. Или загрузи своё и скажи, что изменить.\n\n"
+            "Нажми «Старт», чтобы открыть студию."
+        ),
+        "en": (
+            "{brand} is your AI studio in Telegram.\n\n"
+            "🎬 Upload a video with speech. I’ll turn it into a vertical reel with captions "
+            "and trim long pauses if you like.\n\n"
+            "📷 Describe a shot and I’ll create it. Or upload your own photo and tell me what to change.\n\n"
+            "Tap Start to open the studio."
+        ),
+    },
+    "start.welcome": {"ru": "Привет! Что создадим сегодня? 👇", "en": "Hi! What shall we create today? 👇"},
     "btn.edit_reel": {"ru": "🎬 Смонтировать ролик", "en": "🎬 Edit a reel"},
     "btn.generate_photo": {"ru": "📷 Генерировать фото", "en": "📷 Generate a photo"},
     "btn.generate_video": {"ru": "🎥 Генерировать видео", "en": "🎥 Generate a video"},
@@ -243,10 +259,6 @@ TEXTS: dict[str, dict[str, str]] = {
     "start.trial": {
         "ru": "Пробный монтаж: бесплатное превью с водяным знаком. Покупать пакет, чтобы посмотреть или сохранить превью, не нужно.",
         "en": "Try an edit for free: you can watch and save the watermarked preview without buying a pack.",
-    },
-    "start.privacy": {
-        "ru": "<a href='https://cliply.studychinese.app/legal/privacy'>Политика конфиденциальности</a>.",
-        "en": "<a href='https://cliply.studychinese.app/legal/privacy'>Privacy policy</a>.",
     },
     "start.steps": {
         "ru": "Выберите видео с разборчивой речью: от {min_s} с до {max_m} мин. Можно прислать его прямо сюда. Ролик придёт в этот чат; статус виден в «Моих роликах».",
@@ -567,8 +579,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "The photo studio is unavailable. Try /photo again later.",
     },
     "photo.open": {
-        "ru": "<b>Фотостудия</b>\nОпишите новую картинку или загрузите фото в приложении и выделите область для правки. Оригинал придёт в этот чат.",
-        "en": "<b>Photo studio</b>\nDescribe a new image or upload a photo in the app and select the area to edit. You’ll get the full-size file here.",
+        "ru": "<b>Фотостудия</b>\nВыберите пресет или напишите свой промпт. Чтобы изменить снимок, добавьте его в студии. Оригинал придёт в этот чат.",
+        "en": "<b>Photo studio</b>\nChoose a preset or write a prompt. To edit a photo, add it in the studio. You’ll get the full-size file here.",
     },
     "photo.caption": {
         "ru": "Фото готово. В файле — оригинал без сжатия Telegram.",
@@ -612,8 +624,8 @@ TEXTS: dict[str, dict[str, str]] = {
     # Обложка для ролика.
     "cover.accepted": {"ru": "Рисую обложку…", "en": "Making the cover…"},
     "cover.caption": {
-        "ru": "Обложка готова ✨\nСохраните файл в полном размере 1080×1920 и поставьте обложкой Reels.",
-        "en": "Your cover is ready ✨\nSave the full-size 1080×1920 file and set it as the Reels cover.",
+        "ru": "Обложка готова ✨\nСохраните файл в полном размере.",
+        "en": "Your cover is ready ✨\nSave the full-size image.",
     },
     "err.cover_failed": {
         "ru": "Не получилось сделать обложку. Токены вернулись на баланс.",
@@ -624,6 +636,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Для этого ролика обложку сделать нельзя: исходное видео уже удалено с сервера. Загрузите своё фото.",
         "en": "A cover can't be made for this reel: the source video is gone from the server. Upload your own photo.",
     },
+    "api.cover_missing": {"ru": "Обложка недоступна. Попробуйте открыть её позже.",
+                          "en": "The cover is unavailable. Try opening it later."},
     "api.cover_bad": {"ru": "Не получилось принять заказ обложки. Попробуйте ещё раз.",
                       "en": "Couldn't take the cover order. Please try again."},
     "photo.accepted": {"ru": "Готовлю фото…", "en": "Preparing your photo…"},
@@ -884,6 +898,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "wish.preset": {"ru": "стиль субтитров: «{name}»", "en": "caption style: “{name}”"},
     "wish.accent": {"ru": "цвет выделения: {name}", "en": "highlight colour: {name}"},
     "wish.note": {"ru": "режиссёру: {text}", "en": "to the editor: {text}"},
+    "wish.note_cleared": {"ru": "пожелание режиссёру убрано", "en": "editor instructions cleared"},
     "wish.understood": {"ru": "Понял так: {lines}.", "en": "Got it: {lines}."},
     "wish.refused": {"ru": "Этого пока не умею: {lines}.", "en": "Can't do this yet: {lines}."},
     "wish.same": {"ru": "Настройки уже такие, как вы описали.", "en": "The settings already match your description."},
@@ -892,6 +907,8 @@ TEXTS: dict[str, dict[str, str]] = {
                        "en": "Too many descriptions in a row. Try again in an hour or set things up by hand."},
     "api.wish_failed": {"ru": "Не получилось разобрать описание. Попробуйте ещё раз или настройте вручную.",
                         "en": "Couldn't read the description. Try again or set things up by hand."},
+    "api.media_store_failed": {"ru": "Не удалось сохранить фото. Попробуйте ещё раз, токены не списаны.",
+                               "en": "Couldn’t save your photo. Try again. No tokens were charged."},
     "api.media_bad": {"ru": "Не получилось прочитать картинку. Подойдут JPG, PNG и WebP до 8 МБ.",
                       "en": "Couldn't read the picture. Use JPG, PNG or WebP up to 8 MB."},
     "api.no_balance_edit": {"ru": "На балансе не хватает токенов на новую версию.",

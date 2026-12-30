@@ -309,8 +309,10 @@ function status() {
     await page.locator('[data-screen="tariffs"]:visible').waitFor();
   }
   // Start at the actual editor, open pricing and submit to both mocked providers.
-  isAdmin=false; owner=42; mode="live"; reel=null;
+  isAdmin=false; owner=100; mode="live"; reel=null;
   for (const width of [320,390]) for (const language of ["ru","en"]) {
+    // Each case starts a fresh edit; the previous account left a draft at checkout.
+    owner++;
     lang=language;
     await page.setViewportSize({width,height:width===320?568:844});
     await page.goto("https://fixture.invalid/?screen=edit");

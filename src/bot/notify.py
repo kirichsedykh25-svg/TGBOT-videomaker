@@ -469,7 +469,8 @@ _ACTIVITY_LABELS = {
     "audio": "Получено аудио", "voice": "Получено голосовое",
     "invoice": "Запрос платежа", "payment": "Получен сигнал оплаты",
     "open_app": "Открыл Mini App", "upload_start": "Начал загрузку видео",
-    "upload_finish": "Завершил загрузку / запросил монтаж", "upload_cancel": "Отменил загрузку",
+    "upload_received": "Файл получен целиком",
+    "upload_finish": "Запросил монтаж", "upload_cancel": "Отменил загрузку",
     "upload_chunk_error": "Сбой загрузки части", "music": "Запрос музыки",
     "send_video": "Повторная отправка результата", "open_editor": "Открыл редактор",
     "edit_video": "Запрос новой версии", "music_upload": "Загрузка музыки",
@@ -571,7 +572,12 @@ def activity_text(event: ActivityEvent, username: str | None = None,
     if event.size_bytes is not None:
         details.append(f"исходник {event.size_bytes / 1e6:.1f} МБ")
     if event.duration_s is not None:
-        details.append(f"{event.duration_s:.1f} с")
+        if event.action == "upload_received":
+            details.append(f"приём {event.duration_s:.1f} с (с паузами)")
+            if event.duration_s > 0 and event.size_bytes:
+                details.append(f"в среднем {8 * event.size_bytes / 1e6 / event.duration_s:.1f} Мбит/с")
+        else:
+            details.append(f"длительность видео {event.duration_s:.1f} с")
     if event.http_status is not None:
         details.append(f"HTTP {event.http_status}")
     if event.error_code:

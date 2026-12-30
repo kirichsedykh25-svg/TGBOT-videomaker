@@ -21,11 +21,13 @@ import numpy as np
 
 from src.core.proc import _ffmpeg_cmd, deadline
 from src.pipeline.cover import _face_finder
+from src.pipeline.motion import Shot
 
 log = logging.getLogger(__name__)
 
 # Максимальный сдвиг по обе стороны стыка: тот же для замера и рендера.
 JOIN_PULL = 0.48
+LIP_PULL = 0.30  # two frames only, leaving most of the original expression
 
 
 def frame_ranges(segments: Sequence[tuple[float, float]], fps: int) -> list[tuple[int, int]]:
@@ -179,13 +181,110 @@ def _windows(ranges: list[tuple[int, int]], active: Sequence[bool], fps: int) ->
             yield cursor, stop, resume, radius
 
 
+def _camera_windows(
+    shots: Sequence[Shot], ranges: list[tuple[int, int]], active: Sequence[bool], fps: int,
+) -> tuple[list[tuple[int, int, int, int]], str]:
+    """Sample the actual camera cuts, not extra knots, flash repairs or stale EDL times."""
+    matched = [
+        (left[1], right[0])
+        for (left, right), enabled in zip(pairwise(ranges), active)
+        if enabled and right[0] - left[1] >= fps * .4
+    ]
+    cursor = 0
+    windows = []
+    views = []
+    for a, b in pairwise(shots):
+        cursor += a.stop - a.first + a.before + a.after
+        if a.after or b.before or min(a.stop - a.first, b.stop - b.first) < 6:
+            continue
+        if not any(0 <= a.stop - stop == b.first - start <= round(.1 * fps)
+                   for stop, start in matched):
+            continue
+        windows.append((cursor, a.stop, b.first, 2))
+        views.extend((a.view.end, b.view.start))
+    if not windows:
+        return [], ""
+
+    # Same FFmpeg sampling as Shot.filter (one-based "on"). Two frames per
+    # side: endpoint plus a motion reference. A single filter avoids a
+    # full-size map per cut.
+    def coordinate(col: int, lo: int, hi: int) -> str:
+        if hi - lo == 1:
+            return f"{views[lo][col]:.8f}"
+        mid = (lo + hi) // 2
+        return f"if(lte(on,{2 * mid}),{coordinate(col, lo, mid)},{coordinate(col, mid, hi)})"
+
+    args = [f"'{axis}*({coordinate(i, 0, len(views))})'" for i, axis in enumerate("WH" * 4)]
+    return windows, ",perspective=" + ":".join(args) + ":eval=frame:interpolation=cubic"
+
+
+def _articulation(frames: np.ndarray) -> np.ndarray | None:
+    """Soften a residual lip jump only if it exceeds motion on BOTH sides."""
+    h, w = frames.shape[1:]
+    factor = min(1.0, 768 / max(h, w))
+    if factor < 1:
+        frames = np.stack([cv2.resize(f, None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA)
+                           for f in frames])
+    prev, left, right, following = frames
+    finder = _face_finder()
+    eyes = []
+    for gray in (left, right):
+        faces = finder.find(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))
+        if len(faces) != 1 or not faces[0].eyes or faces[0].score < .9:
+            return None
+        eyes.append(np.asarray(faces[0].eyes, dtype=np.float32))
+    anchors = np.mean(eyes, axis=0)
+    width = float(np.linalg.norm(anchors[1] - anchors[0]))
+    if (not np.isfinite(anchors).all() or width < 44
+            or np.max(np.linalg.norm(eyes[0] - eyes[1], axis=1)) > width * .18):
+        return None
+    # Coordinates in eye distances, including head roll. Keep eyes, hair
+    # and the background untouched. Do not blend colours from different takes.
+    grid = _grid(*left.shape)
+    axis = (anchors[1] - anchors[0]) / width
+    rel = (grid - anchors.mean(axis=0)) / width
+    x = rel @ axis
+    y = rel @ np.array([-axis[1], axis[0]], np.float32)
+    radius = np.hypot(x / .86, (y - .94) / .62)
+    mouth = radius < .55
+    difference = cv2.absdiff(left, right)
+    if mouth.sum() < .38 * width**2 or difference.mean() > 18:
+        return None
+    change = difference[mouth].mean()
+    natural = max(cv2.absdiff(prev, left)[mouth].mean(), cv2.absdiff(right, following)[mouth].mean())
+    if change < max(12, 1.25 * natural):
+        return None
+    field = _motion(left, right)
+    if field is None or _alignment_error(left, right, grid, field)[mouth].mean() > .68 * change:
+        return None
+    mask = np.clip((1 - radius) / .43, 0, 1)
+    mask *= mask * (3 - 2 * mask)
+    length = np.linalg.norm(field, axis=2)
+    if np.percentile(length[mouth], 99) > width * .22:
+        return None
+    field *= (mask * np.minimum(1, .15 * width / np.maximum(length, 1)))[:, :, None]
+    # Check all three steps, not just the join. Otherwise the same pop
+    # can move out by a frame when the speaker is already in motion.
+    a = cv2.remap(left, grid - LIP_PULL * field, None, cv2.INTER_CUBIC)
+    b = cv2.remap(right, grid + LIP_PULL * field, None, cv2.INTER_CUBIC)
+    if any(cv2.absdiff(u, v)[mouth].mean() > .88 * change
+           for u, v in pairwise((prev, a, b, following))):
+        return None
+    return field
+
+
 def make_join_layer(
     src: Path, path: Path, segments: list[tuple[float, float]], active: Sequence[bool],
     fps: int, width: int, height: int, *, required: set[int] | None = None,
+    moves: Sequence[Shot] | None = None,
 ) -> bool:
     """Один проход ffmpeg по исходнику, в памяти только один стык."""
     ranges = frame_ranges(segments, fps)
-    windows = list(_windows(ranges, active, fps))
+    projection = ""
+    if moves:
+        windows, projection = _camera_windows(moves, ranges, active, fps)
+    else:
+        windows = list(_windows(ranges, active, fps))
     # Если хотя бы один край вставки не сошёлся, нужен обычный рез.
     pending = {ranges[i][1] for i in required or ()}
     if not windows or min(width, height) < 64 or width % 2 or height % 2:
@@ -198,13 +297,18 @@ def make_join_layer(
         # overlay мог повторно преобразовать BT.709 только на краях склеек.
         with av.open(str(src)) as source:
             color = source.streams.video[0].codec_context
+            # Never take an 8-bit detour on just two frames of HDR or
+            # high-bit-depth footage. Keep the rigid camera match instead.
+            if moves and (color.pix_fmt not in {"yuv420p", "yuvj420p"} or width * height > 3840 * 2160):
+                return False
             matrix, primaries, transfer = color.colorspace, color.color_primaries, color.color_trc
             color_range = color.color_range
-        filters = f"fps={fps},select='{select}'"
+        filters = f"fps={fps},select='{select}'" + projection
         if color_range == 2:  # AVCOL_RANGE_JPEG: не сужать полный диапазон при переходе на yuv420p
             filters += ",scale=out_range=full"
         cmd = _ffmpeg_cmd([
             "-v", "error", "-i", str(src), "-an", "-vf", filters, "-fps_mode", "passthrough",
+            "-frames:v", str(sum(2 * radius for _, _, _, radius in windows)),
             "-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1",
         ])
         with av.open(str(path), "w", format="matroska") as output:
@@ -232,7 +336,12 @@ def make_join_layer(
                     for at, stop, _, radius in windows:
                         raw = proc.stdout.read(3 * radius * width * height)
                         frames = np.frombuffer(raw, np.uint8).reshape(2 * radius, height * 3 // 2, width)
-                        field = _motion(frames[radius - 1, :height], frames[radius, :height])
+                        if moves:
+                            field = _articulation(frames[:, :height])
+                            frames = frames[1:3]
+                            radius = 1
+                        else:
+                            field = _motion(frames[radius - 1, :height], frames[radius, :height])
                         if field is None:
                             continue
                         pending.discard(stop)
@@ -240,7 +349,7 @@ def make_join_layer(
                             j = i - radius
                             step = j if j >= 0 else -j - 1
                             fade = (1 + math.cos(math.pi * step / radius)) / 2
-                            strength = math.copysign(JOIN_PULL * fade, j)
+                            strength = math.copysign((LIP_PULL if moves else JOIN_PULL) * fade, j)
                             pixels = _warp(frame, field, strength)
                             image = av.VideoFrame.from_ndarray(pixels, format="yuv420p")
                             emit(image.reformat(format="yuva420p"), at + j)

@@ -325,3 +325,47 @@ def test_camera_path_is_identical_in_deferred_and_direct_video(tmp_path, monkeyp
         "-fps_mode","passthrough","-pix_fmt","gray","-f","rawvideo","pipe:1",
     ])
     assert len(rendered) == 180 * 320 * 90
+
+
+def test_camera_samples_match_rendered_endpoints_and_preserve_colour(tmp_path, monkeypatch):
+    """Four samples per join; FFmpeg perspective counts from one, not zero."""
+    import numpy as np
+
+    from src.pipeline import motion, seams
+
+    src = clip(tmp_path, size="180x320")
+    edl = edl_of((0, .3), (1, 1.3), (2, 2.3))
+    for i, (a, b) in enumerate([(.3, 1), (1.3, 2)]):
+        edl.cuts.insert(2 * i + 1, Cut(src_in=a, src_out=b, reason="drop_silence",
+                                      shot_offset=(.01, .01)))
+
+    def view(x):
+        return [x, .04, x + .86, .04, x, .90, x + .86, .90]
+
+    shots = [motion.Shot(a, a + 9, 0, 0, motion.View(view(x), view(y)))
+             for a, x, y in [(0, .02, .12), (30, .01, .08), (60, .13, .01)]]
+    monkeypatch.setattr(motion, "track", lambda *_: shots)
+    monkeypatch.setattr(seams, "_articulation", lambda _: None)
+    plain = apply_cuts(edl, src, tmp_path / "plain.mp4", normalize_audio=False, defer_video=True)
+    samples = []
+
+    def identity(frames):
+        samples.extend(frames[1:3])
+        return np.zeros((*frames.shape[1:], 2), np.float32)
+
+    monkeypatch.setattr(seams, "_articulation", identity)
+    later = apply_cuts(edl, src, tmp_path / "later.mp4", normalize_audio=False, defer_video=True)
+    note = load_deferred(later)
+    assert note.join_layer and note.frames == 27
+    assert audio_md5(later) == audio_md5(plain)
+
+    def decode(path):
+        raw = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-i", str(src), "-filter_complex", load_deferred(path).graph(),
+            "-map", "[vcut]", "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-",
+        ])
+        return np.frombuffer(raw, np.uint8).reshape(27, 480, 180)
+
+    original = decode(plain)
+    assert np.array_equal(samples, original[[8, 9, 17, 18], :320])
+    assert np.array_equal(decode(later), original)

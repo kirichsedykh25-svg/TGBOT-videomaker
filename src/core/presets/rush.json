@@ -1,0 +1,67 @@
+{
+  "name": "rush",
+  "title": "Rush",
+  "order": 8,
+  "font": {
+    "family": "Oswald SemiBold",
+    "file": "Oswald-SemiBold.ttf",
+    "weight": 600,
+    "size": 78,
+    "uppercase": true,
+    "letter_spacing": 0.012
+  },
+  "colors": {
+    "active": "#F2FFFD",
+    "past": "#F2FFFD",
+    "past_opacity": 1.0,
+    "accent": "#58FFCC",
+    "shout": "#58FFCC",
+    "outline": "#031617",
+    "shadow": "#031314"
+  },
+  "panel": {
+    "enabled": false,
+    "opacity": 0.0,
+    "blur": 0,
+    "padding_x": 0,
+    "padding_y": 0,
+    "border_width": 0
+  },
+  "caption": {
+    "margin": 355,
+    "line_height": 1.13,
+    "max_lines": 2,
+    "fill_max_scale": 1.22,
+    "pinned": true,
+    "shadow_strength": 1.65,
+    "follow_speaker": true,
+    "accent_glow": 0.32
+  },
+  "geometry": {"max_line_width_ratio": 0.78},
+  "contrast": {"enabled": false},
+  "animation": {
+    "pop_scale": 1.055,
+    "pop_ms": 145,
+    "block_in_ms": 115,
+    "block_out_ms": 220,
+    "block_gap_ms": 0,
+    "block_in_zoom": 0.025,
+    "block_shift_px": 18,
+    "block_leave_px": 28,
+    "block_leave_scale": 0.96,
+    "accent_scale": 1.58,
+    "shout_scale": 1.78,
+    "shout_rotate": -2.0,
+    "shout_shake_px": 6,
+    "word_in_ms": 65,
+    "word_lead_ms": 45,
+    "word_rise_px": 22
+  },
+  "grade": {
+    "enabled": true,
+    "contrast": 1.09,
+    "saturation": 1.17,
+    "gamma": 1.0,
+    "vignette": 0.08
+  }
+}

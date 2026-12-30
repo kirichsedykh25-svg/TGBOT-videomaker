@@ -38,7 +38,7 @@ def wish_schema(presets: Iterable[str]) -> dict[str, Any]:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["switches", "preset", "accent", "note", "unsupported"],
+        "required": ["switches", "preset", "accent", "note", "clear_note", "unsupported"],
         "properties": {
             "switches": {
                 "type": "object",
@@ -49,6 +49,7 @@ def wish_schema(presets: Iterable[str]) -> dict[str, Any]:
             "preset": {"type": "string", "enum": ["", *presets]},
             "accent": {"type": "string", "enum": ["", *ACCENTS]},
             "note": {"type": "string", "maxLength": NOTE_MAX},
+            "clear_note": {"type": "boolean"},
             "unsupported": {
                 "type": "array",
                 "maxItems": UNSUPPORTED_MAX,
@@ -132,7 +133,10 @@ def settle(
     got = raw.get("accent")
     if isinstance(got, str) and got in ACCENTS and got != current.accent:
         out.accent = got
-    out.note = clean_text(raw.get("note"), NOTE_MAX)
+    # Пустая строка — обычный ответ на «а теперь без музыки», не отмена
+    # предыдущей просьбы. Для отмены нужен явный сигнал.
+    if raw.get("clear_note") is not True:
+        out.note = clean_text(raw.get("note"), NOTE_MAX) or current.wish
     items = raw.get("unsupported") if isinstance(raw.get("unsupported"), list) else []
     for item in items[:UNSUPPORTED_MAX]:
         text = clean_text(item, 80)
@@ -141,7 +145,7 @@ def settle(
     return out
 
 
-def summary(got: Understood, lang: str | None) -> list[str]:
+def summary(got: Understood, lang: str | None, *, previous_note: str = "") -> list[str]:
     """«Понял так» — строки для человека, по одной на перемену."""
     lines: list[str] = []
     if got.preset:
@@ -152,6 +156,6 @@ def summary(got: Understood, lang: str | None) -> list[str]:
     for name in SWITCHES:
         if name in got.switches:
             lines.append(t(f"wish.{name}.{'on' if got.switches[name] else 'off'}", lang))
-    if got.note:
-        lines.append(t("wish.note", lang, text=got.note))
+    if got.note != previous_note:
+        lines.append(t("wish.note", lang, text=got.note) if got.note else t("wish.note_cleared", lang))
     return lines

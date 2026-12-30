@@ -61,6 +61,8 @@ THEME_LABELS: dict[str, dict[str, str]] = {
     "spotlight": {"ru": "Красное слово в три строки", "en": "Red word, three lines"},
     "marker": {"ru": "С маркером", "en": "Marker accent"},
     "cursive": {"ru": "С курсивом", "en": "Italic accent"},
+    "rush": {"ru": "Узкие заглавные со свечением", "en": "Glowing condensed caps"},
+    "dusk": {"ru": "Засечки и узкий акцент", "en": "Serif with condensed accent"},
     "widescreen": {"ru": "Как в кино", "en": "Cinematic"},
     "notebook": {"ru": "Печатная машинка", "en": "Typewriter"},
     "silk": {"ru": "Элегантный", "en": "Elegant"},

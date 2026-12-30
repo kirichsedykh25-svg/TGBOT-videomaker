@@ -680,7 +680,7 @@ async def _deliver(bot: Bot, chat_id: int, message_id: int, job_id: str, preset:
             await repo.mark_delivered(job_id)
             await _safe_edit(bot, chat_id, message_id, t("video.done", lang))
         except Exception:  # noqa: BLE001
-            log.exception("не отдал обложку")
+            log.warning("задача %s: не удалось доставить обложку", job.id)
             await _safe_edit(bot, chat_id, message_id, t("video.not_sent", lang))
         return
 

@@ -164,6 +164,12 @@ async def test_the_channel_button_opens_the_channel(monkeypatch):
 # ------------------------------------------------ /start без строки-носителя
 
 
+def test_botfather_description_picture_is_ready_for_upload():
+    with Image.open(common.MENU_ASSETS / "description.jpg") as image:
+        assert image.format == "JPEG" and image.size == (640, 360)
+        image.verify()
+
+
 @pytest.fixture
 def starter(monkeypatch):
     user = SimpleNamespace(id=5, lang="ru", language_code="ru", settings=None)
@@ -172,7 +178,7 @@ def starter(monkeypatch):
     monkeypatch.setattr(common.settings, "notify_admin_media", False)
     monkeypatch.setattr(repo, "set_user_settings", AsyncMock())
     monkeypatch.setattr(repo, "set_user_lang", AsyncMock())
-    for method in ("answer", "answer_photo", "delete"):
+    for method in ("answer", "answer_photo", "answer_rich", "delete"):
         monkeypatch.setattr(Message, method, AsyncMock())
     return user
 
@@ -204,29 +210,34 @@ async def test_trial_eligibility_for_chat_instructions(
     ("en", "ru", "en"),
     ("ru", "en-US", "ru"),
 ])
-async def test_start_is_one_localized_photo_with_direct_links(starter, chosen, client_language, expected):
+async def test_start_is_one_localized_rich_card(starter, chosen, client_language, expected):
     starter.lang, starter.language_code = chosen, client_language
     msg = _message()
     bot = object()
     await common.on_start(msg, bot=bot)
     msg.answer.assert_not_awaited()
-    msg.answer_photo.assert_awaited_once()
-    card = msg.answer_photo.await_args.kwargs
-    assert isinstance(card["photo"], FSInputFile)
-    assert card["photo"].path.name == f"menu-{expected}.jpg"
-    with Image.open(card["photo"].path) as image:
-        assert image.format == "JPEG" and image.width > 2 * image.height
+    msg.answer_photo.assert_not_awaited()
+    msg.answer_rich.assert_awaited_once()
+    card = msg.answer_rich.await_args.kwargs
+    assert isinstance(card["reply_markup"], ReplyKeyboardRemove)
+    photo, greeting, *rows = card["rich_message"].blocks
+    assert isinstance(photo.photo.media, FSInputFile)
+    assert photo.photo.media.path.name == f"menu-{expected}.jpg"
+    with Image.open(photo.photo.media.path) as image:
+        assert image.format == "JPEG" and image.size == (1600, 900)
         image.verify()
-    assert card["caption"] == t("start.welcome", expected)
-    rows = card["reply_markup"].inline_keyboard
-    assert [len(row) for row in rows] == [1, 1, 1]
-    assert all(row[0].web_app and not row[0].callback_data for row in rows)
+    assert greeting.text == t("start.welcome", expected)
+    assert [len(row.buttons) for row in rows] == [1, 1, 1]
+    for row, screen in zip(rows, ("edit", "photo", "video-gen"), strict=True):
+        button, = row.buttons
+        assert button.style == "success" and not button.callback_data
+        assert button.web_app.url == f"https://example.trycloudflare.com/?screen={screen}"
     common.apply_menu_button.assert_awaited_once_with(bot, 5, expected)
     repo.set_user_lang.assert_not_awaited()
     repo.set_user_settings.assert_not_awaited()
 
 
-async def test_start_keeps_referrals_and_conditional_privacy_link(monkeypatch, starter):
+async def test_start_keeps_referrals_without_a_privacy_link(monkeypatch, starter):
     from aiogram.filters import CommandObject
 
     monkeypatch.setattr(common.settings, "notify_admin_media", True)
@@ -235,68 +246,84 @@ async def test_start_keeps_referrals_and_conditional_privacy_link(monkeypatch, s
     msg = _message()
     await common.on_start(msg, CommandObject(command="start", args="r7"))
     repo.attach_referrer.assert_awaited_once_with(5, 7)
-    assert msg.answer_photo.await_args.kwargs["caption"] == (
-        "👇 Выбирай, что хочешь сделать:\n" + t("start.privacy", "ru")
-    )
+    blocks = msg.answer_rich.await_args.kwargs["rich_message"].blocks
+    assert blocks[1].text == "Привет! Что создадим сегодня? 👇"
+    assert len(blocks) == 5
     msg.answer.assert_not_awaited()
 
 
-async def test_start_removes_previous_keyboard_once_and_deletes_the_notice(starter):
-    starter.settings = {"kb5": 1, "kb6": 1, "accent": "theme"}
-    msg = _message()
-    await common.on_start(msg)
-    assert isinstance(msg.answer.await_args.kwargs["reply_markup"], ReplyKeyboardRemove)
-    assert msg.answer.await_args.kwargs["disable_notification"]
-    msg.answer.return_value.delete.assert_awaited_once()
-    repo.set_user_settings.assert_awaited_once_with(5, kb5=0, kb6=0)
-    starter.settings.update(repo.set_user_settings.await_args.kwargs)
-    await common.on_start(msg)
-    msg.answer.assert_awaited_once()
-    assert msg.answer_photo.await_count == 2
+async def test_rich_message_uploads_photo_and_removes_old_keyboard_in_one_call(monkeypatch):
+    import json
 
+    from aiogram import Bot
+    from aiogram.methods import SendRichMessage
 
-async def test_old_keyboard_cleanup_failure_does_not_hide_menu(starter):
-    starter.settings = {"kb": 1}
-    msg = _message()
-    msg.answer.side_effect = RuntimeError("unavailable")
-    await common.on_start(msg)
-    msg.answer_photo.assert_awaited_once()
-    repo.set_user_settings.assert_not_awaited()
+    bot = Bot("1:test")
+    request = AsyncMock()
+    monkeypatch.setattr(bot.session, "make_request", request)
+    await common.greet_with_menu(_message().as_(bot), "ru")
+    request.assert_awaited_once()
+    method = request.await_args.args[1]
+    assert isinstance(method, SendRichMessage)
+    fields = method.model_dump(warnings=False)
+    files = {}
+    card = json.loads(bot.session.prepare_value(fields["rich_message"], bot=bot, files=files))
+    markup = bot.session.prepare_value(fields["reply_markup"], bot=bot, files=files)
+    assert json.loads(markup) == {"remove_keyboard": True}
+    assert [b["type"] for b in card["blocks"]] == ["photo", "paragraph", "buttons", "buttons", "buttons"]
+    name, = files
+    assert card["blocks"][0]["photo"]["media"] == f"attach://{name}"
+    assert files[name].path.name == "menu-ru.jpg"
 
 
 async def test_without_mini_app_the_card_explains_chat_upload(starter):
     set_webapp_url(None)
     msg = _message()
     await common.on_start(msg)
-    card = msg.answer_photo.await_args.kwargs
-    assert card["caption"] == t("start.upload_chat", "ru")
-    [[button]] = card["reply_markup"].inline_keyboard
+    _, greeting, row = msg.answer_rich.await_args.kwargs["rich_message"].blocks
+    assert greeting.text == t("start.upload_chat", "ru")
+    button, = row.buttons
     assert button.callback_data == "menu:start" and not button.web_app
 
 
-@pytest.mark.parametrize("missing", [True, False])
-async def test_banner_failure_keeps_all_buttons(monkeypatch, tmp_path, starter, missing):
-    from aiogram.exceptions import TelegramBadRequest
-    from aiogram.methods import SendPhoto
+async def test_missing_banner_keeps_rich_buttons(monkeypatch, tmp_path, starter):
+    monkeypatch.setattr(common, "MENU_ASSETS", tmp_path)
+    msg = _message()
+    await common.on_start(msg)
+    blocks = msg.answer_rich.await_args.kwargs["rich_message"].blocks
+    assert [b.type for b in blocks] == ["paragraph", "buttons", "buttons", "buttons"]
+
+
+@pytest.mark.parametrize("reject_photo", [False, True])
+async def test_legacy_bot_api_falls_back_only_after_rejection(starter, reject_photo):
+    from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+    from aiogram.methods import SendPhoto, SendRichMessage
 
     msg = _message()
-    if missing:
-        monkeypatch.setattr(common, "MENU_ASSETS", tmp_path)
-    else:
+    msg.answer_rich.side_effect = TelegramNotFound(
+        method=SendRichMessage(chat_id=5, rich_message={"html": "test"}), message="Not Found",
+    )
+    if reject_photo:
         msg.answer_photo.side_effect = TelegramBadRequest(
-            method=SendPhoto(chat_id=5, photo="bad"), message="PHOTO_INVALID_DIMENSIONS",
+            method=SendPhoto(chat_id=5, photo="bad"), message="PHOTO_INVALID",
         )
     await common.on_start(msg)
-    msg.answer.assert_awaited_once()
-    assert msg.answer.await_args.args == (t("start.welcome", "ru"),)
-    assert len(msg.answer.await_args.kwargs["reply_markup"].inline_keyboard) == 3
+    msg.answer_rich.assert_awaited_once()
+    msg.answer_photo.assert_awaited_once()
+    if reject_photo:
+        msg.answer.assert_awaited_once()
+        assert msg.answer.await_args.args == (t("start.welcome", "ru"),)
+    else:
+        msg.answer.assert_not_awaited()
+    sent = msg.answer if reject_photo else msg.answer_photo
+    assert len(sent.await_args.kwargs["reply_markup"].inline_keyboard) == 3
 
 
 async def test_help_still_offers_secondary_actions(starter):
     msg = _message()
     await common.on_help(msg)
     msg.answer.assert_awaited_once_with(t("help.text", "ru"), reply_markup=main_keyboard("ru"))
-    repo.set_user_settings.assert_awaited_once_with(5, kb6=1)
+    repo.set_user_settings.assert_not_awaited()
 
 
 async def test_picking_a_language_replaces_the_picker_with_one_localized_card(starter):
@@ -306,11 +333,11 @@ async def test_picking_a_language_replaces_the_picker_with_one_localized_card(st
     repo.set_user_lang.assert_awaited_once_with(5, "en")
     msg.delete.assert_awaited_once()
     msg.answer.assert_not_awaited()
-    msg.answer_photo.assert_awaited_once()
-    card = msg.answer_photo.await_args.kwargs
-    assert card["caption"] == t("start.welcome", "en")
-    assert card["photo"].path.name == "menu-en.jpg"
-    assert card["reply_markup"].inline_keyboard[0][0].text == "🎬 Edit a reel"
+    msg.answer_rich.assert_awaited_once()
+    photo, greeting, first, *_ = msg.answer_rich.await_args.kwargs["rich_message"].blocks
+    assert greeting.text == t("start.welcome", "en")
+    assert photo.photo.media.path.name == "menu-en.jpg"
+    assert first.buttons[0].text == "🎬 Edit a reel"
 
 
 async def test_language_command_is_still_available_and_marks_detected_language(starter):

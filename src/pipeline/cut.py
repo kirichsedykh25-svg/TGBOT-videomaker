@@ -420,6 +420,15 @@ def apply_cuts(
             shot_crops = _shot_crops(edl, segments, info.width, info.height, src, grid, fps)
         if moves or shot_crops:
             picture = grid
+        if moves and not bridges and edl.split_until is None and 24 <= fps <= 60:
+            matches = {(c.src_in, c.src_out) for c in edl.cuts if not c.kept and c.shot_offset is not None}
+            active = [(a.src_out, b.src_in) in matches for a, b in pairwise(segments)]
+            with tempfile.NamedTemporaryFile(dir=dst.parent, suffix=".joins.mkv", delete=False) as f:
+                layer = Path(f.name)
+            if make_join_layer(src, layer, grid, active, fps, info.width, info.height, moves=moves):
+                join_layer = str(layer.resolve())
+            else:
+                layer.unlink(missing_ok=True)
     elif (offsets or bridges) and info.has_audio:
         # Оценку позы берём как разрешение на выравнивание, а не как
         # команду двигать весь кадр. При отказе оптики остаётся прямой рез.

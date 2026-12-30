@@ -1,7 +1,7 @@
 """Through the real bot/API entry points, outbox retry and DB transitions."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -29,6 +29,18 @@ class FakeBot:
         if self.fail:
             raise RuntimeError("offline")
         self.sent.append((chat_id, text))
+
+
+def test_transfer_elapsed_is_distinct_from_video_length():
+    event = ActivityEvent(id=uuid4(), user_id=42, source="webapp", action="upload_finish",
+                          created_at=datetime.now(UTC), outcome="accepted",
+                          size_bytes=162800000, duration_s=66)
+    assert "длительность видео 66.0 с" in notify.activity_text(event)
+    event.action = "upload_received"
+    event.duration_s = 40
+    text = notify.activity_text(event)
+    assert "приём 40.0 с" in text and "32.6 Мбит/с" in text
+    assert "длительность видео" not in text
 
 
 async def test_private_bot_actions_only_metadata(monkeypatch):

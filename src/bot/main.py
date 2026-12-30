@@ -23,7 +23,7 @@ from src.bot.keyboards import set_webapp_url
 from src.bot.middlewares.audit import OperationalAudit
 from src.bot.middlewares.erasure import ErasureGate
 from src.core.config import settings
-from src.core.i18n import DEFAULT_LANG, t
+from src.core.i18n import DEFAULT_LANG, LANGS, t
 from src.core.logging import setup_logging
 from src.db import repo
 from src.storage.s3 import storage
@@ -211,6 +211,21 @@ async def sync_bot_name(bot: Bot, current: str | None) -> None:
         log.warning("имя бота сменить не удалось (поменяйте в @BotFather): %s", e)
 
 
+async def sync_bot_description(bot: Bot) -> None:
+    """Текст до /start. Саму обложку Description Picture задают через BotFather."""
+    brand = settings.brand_name.strip()
+    if not brand:
+        return
+    for code in (None, *LANGS):
+        description = t("bot.description", code, brand=brand)
+        try:
+            current = await bot.get_my_description(language_code=code)
+            if current.description != description:
+                await bot.set_my_description(description=description, language_code=code)
+        except Exception as exc:  # noqa: BLE001 — ошибка одной локали не мешает другим
+            log.warning("Не удалось обновить описание (%s): %s", code or "default", type(exc).__name__)
+
+
 async def main() -> None:
     setup_logging(settings.log_level)
     if not settings.bot_token:
@@ -250,6 +265,7 @@ async def main() -> None:
     runner, tunnel = await start_webapp(bot)
     marketing_task = None
     media_task = None
+    description_task = asyncio.create_task(sync_bot_description(bot))
     try:
         # Пока бот перезапускается, Telegram копит в том числе successful_payment.
         await bot.delete_webhook(drop_pending_updates=False)
@@ -264,7 +280,7 @@ async def main() -> None:
         _keep(marketing_task)
         await dp.start_polling(bot)
     finally:
-        for task in (marketing_task, media_task):
+        for task in (marketing_task, media_task, description_task):
             if task is not None:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)

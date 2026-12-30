@@ -36,7 +36,7 @@ ACTIONS = {
     "support", "channel", "stats", "message", "callback", "video_upload",
     "file_upload", "video_note_upload", "photo", "audio", "voice",
     "invoice", "payment", "open_app", "upload_start", "upload_finish", "upload_cancel",
-    "upload_chunk_error", "music", "send_video", "open_editor", "edit_video",
+    "upload_received", "upload_chunk_error", "music", "send_video", "open_editor", "edit_video",
     "music_upload", "wish", "edit_media", "cover", "photo_create", "settings", "partner",
     "payment_history", "wata_order", "wata_status", "wata_decline", "job_created", "source_stored",
     "job_running", "job_done", "job_failed", "job_cancelled", "job_delivered",

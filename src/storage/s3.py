@@ -252,7 +252,7 @@ class RemoteStorage(LocalStorage):
     def _rsync(self, *args: str, cwd: Path | None = None) -> int:
         """Код выхода rsync; обрыв связи повторяется, остальное возвращается."""
         cmd = ["rsync", "--timeout=120", "--partial-dir=.rsync-partial", *args]
-        code, err = 0, ""
+        code = 0
         for attempt in range(1, self.TRIES + 1):
             done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="replace")
             code, err = done.returncode, done.stderr.strip()
@@ -262,10 +262,10 @@ class RemoteStorage(LocalStorage):
             # соединение (код 12, как при обрыве связи) — это не сеть.
             if "No such file or directory" in err:
                 return self.MISSING
-            log.warning("rsync, попытка %d из %d: код %d: %s", attempt, self.TRIES, code, err[-300:])
+            log.warning("rsync, попытка %d из %d: код %d", attempt, self.TRIES, code)
             if attempt < self.TRIES:
                 time.sleep(3 * attempt)
-        raise OSError(f"хранилище главного сервера недоступно: rsync код {code}: {err[-300:]}")
+        raise OSError(f"хранилище главного сервера недоступно: rsync код {code}")
 
     def ensure_bucket(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)

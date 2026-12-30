@@ -203,7 +203,9 @@ class Shot:
             )
         # All four corners follow the SAME eased trajectory, so intermediate
         # transforms stay similarities too. No facial or optical-flow morph.
-        mix = f"(1-cos(PI*clip(on/{max(1, count - 1)},0,1)))*0.5"
+        # perspective's output counter starts at one. Hit both sampled
+        # endpoints exactly, including on the short settling shots.
+        mix = f"(1-cos(PI*clip((on-1)/{max(1, count - 1)},0,1)))*0.5"
         args = []
         for i, (a, b) in enumerate(zip(self.view.start, self.view.end)):
             size = "WH"[i % 2]

@@ -45,5 +45,6 @@ jobs:
           export CLIPLY_CONVERSION_BOOT="$RUNNER_TEMP/conversion-boot.json"
           export CLIPLY_CONVERSION_VIDEO="$RUNNER_TEMP/conversion.mp4"
           node tests/editor_scrubber_browser.cjs
+          node tests/upload_draft_browser.cjs
           node tests/tutorial_browser.cjs
           node tests/conversion_browser.cjs

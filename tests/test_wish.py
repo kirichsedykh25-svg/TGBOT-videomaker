@@ -19,7 +19,8 @@ LIVE = list(SWITCHES)
 
 
 def answer(**kw):
-    raw = {"switches": {name: "keep" for name in SWITCHES}, "preset": "", "accent": "", "note": "", "unsupported": []}
+    raw = {"switches": {name: "keep" for name in SWITCHES}, "preset": "", "accent": "",
+           "note": "", "clear_note": False, "unsupported": []}
     raw["switches"].update(kw.pop("switches", {}))
     raw.update(kw)
     return raw
@@ -208,3 +209,84 @@ async def test_no_caption_or_no_answer_leaves_the_usual_settings(monkeypatch):
 
     monkeypatch.setattr(mod, "understand", broken)
     assert (await video.caption_wish("ярко", chat_user()))[2] is None
+
+
+async def test_follow_up_uses_current_choices_and_retains_note_without_repeating_it(caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="src.pipeline.wish")
+    previous = "Начни с результата"
+    current = JobOptions(wish=previous, cut=True, accent="amber", music=True)
+    history = ["Вырежи паузы", "Сначала покажи итог"]
+    llm = FakeLLM(answer(switches={"music": "off"}, unsupported=["секретный логотип"]))
+    got = await understand(
+        "Теперь без музыки", llm=llm, current=current, preset="glass",
+        presets=available(), switches=LIVE, history=history,
+    )
+    after = got.options(current)
+    assert after.wish == previous and after.cut and after.accent == "amber" and not after.music
+    assert summary(got, "ru", previous_note=previous) == ["без музыки"]
+    assert got.refused("ru") == ["секретный логотип"]
+    (name, variables, schema, _), = llm.calls
+    assert "clear_note" in schema["required"]
+    prompt = load_prompt(name)
+    user = render(prompt.user, variables)
+    assert user.index(history[0]) < user.index(history[1]) < user.index("Теперь без музыки")
+    assert previous in user and "cut: on" in user and "amber" in user
+    for private in (*history, previous, "Теперь без музыки", "секретный логотип"):
+        assert private not in render(prompt.system, variables)
+        assert private not in caplog.text
+
+
+async def test_follow_up_can_revise_then_explicitly_clear_the_director_note():
+    current = JobOptions(wish="Start with the price", cut=True)
+    revised = "Start with the price, highlight the guarantee."
+    for text, reply, expected in (
+        ("Also highlight the guarantee", answer(note=revised), revised),
+        ("Forget the editor instructions", answer(clear_note=True), ""),
+    ):
+        got = await understand(
+            text, llm=FakeLLM(reply), current=current, preset="glass",
+            presets=available(), switches=LIVE, history=["Start with the price"],
+        )
+        assert got.options(current).wish == expected
+        assert summary(got, "en", previous_note=current.wish) == (
+            [f"to the editor: {revised}"] if expected else ["editor instructions cleared"]
+        )
+        current = got.options(current)
+    assert current.cut
+
+
+async def test_provider_failure_does_not_log_a_conversation(caplog):
+    llm = FakeLLM(error=LLMBadOutput("private description"))
+    assert await ask(llm) is None
+    assert "private description" not in caplog.text
+
+
+async def test_provider_retry_does_not_log_echoed_conversation(caplog, monkeypatch):
+    import logging
+    from unittest.mock import AsyncMock
+
+    from src.llm.client import LLMClient
+    from src.llm.providers import ProviderError
+    from tests.conftest import FakeProvider, result_of
+
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr("src.llm.client.asyncio.sleep", AsyncMock())
+    private = "synthetic-prior-turn-8123"
+    provider = FakeProvider([
+        ProviderError(f"HTTP 500: failed processing {private}", status=500, retryable=True),
+        result_of(answer()),
+    ])
+    cfg = Settings(_env_file=None, llm_enabled=True, llm_max_retries=1)
+    llm = LLMClient(cfg=cfg, provider=provider)
+    try:
+        got = await understand(
+            "No music", llm=llm, current=JobOptions(wish="Stay concise"), preset="glass",
+            presets=available(), switches=LIVE, history=[private],
+        )
+    finally:
+        await llm.aclose()
+    assert len(provider.calls) == 2 and got.note == "Stay concise"
+    assert private not in caplog.text
+    assert "500" in caplog.text and "understand_wish" in caplog.text

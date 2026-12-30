@@ -1,0 +1,70 @@
+{
+  "name": "dusk",
+  "title": "Dusk",
+  "order": 9,
+  "font": {
+    "family": "Playfair Display ExtraBold",
+    "file": "PlayfairDisplay-ExtraBold.ttf",
+    "weight": 800,
+    "size": 72,
+    "letter_spacing": 0.0
+  },
+  "accent_font": {
+    "family": "Oswald SemiBold",
+    "file": "Oswald-SemiBold.ttf",
+    "weight": 600,
+    "scale": 0.93
+  },
+  "colors": {
+    "active": "#FFFAF1",
+    "past": "#FFFAF1",
+    "past_opacity": 1.0,
+    "accent": "#FFAAC1",
+    "shout": "#FFAAC1",
+    "outline": "#180F17",
+    "shadow": "#140911"
+  },
+  "panel": {
+    "enabled": false,
+    "opacity": 0.0,
+    "blur": 0,
+    "padding_x": 0,
+    "padding_y": 0,
+    "border_width": 0
+  },
+  "caption": {
+    "margin": 390,
+    "line_height": 1.18,
+    "max_lines": 3,
+    "fill_max_scale": 1.1,
+    "pinned": true,
+    "shadow_strength": 1.95
+  },
+  "geometry": {"max_line_width_ratio": 0.79},
+  "contrast": {"enabled": false},
+  "animation": {
+    "pop_scale": 1.0,
+    "block_in_ms": 240,
+    "block_out_ms": 220,
+    "block_gap_ms": 0,
+    "block_in_zoom": 0.0,
+    "block_shift_px": 0,
+    "block_leave_px": 0,
+    "block_leave_scale": 1.0,
+    "accent_scale": 1.48,
+    "shout_scale": 1.6,
+    "shout_rotate": 0.0,
+    "shout_shake_px": 0,
+    "word_in_ms": 105,
+    "word_lead_ms": 75,
+    "word_rise_px": 5,
+    "word_blur_px": 6
+  },
+  "grade": {
+    "enabled": true,
+    "contrast": 1.04,
+    "saturation": 0.78,
+    "gamma": 1.035,
+    "vignette": 0.16
+  }
+}

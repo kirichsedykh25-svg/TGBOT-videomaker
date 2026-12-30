@@ -380,6 +380,14 @@ async def process_video(
         if cut_pauses and speech_spans is None:
             # Старый результат ASR может содержать только речь без слов.
             keep_unheard_speech(edl, asr.meta.get("unheard_speech"))
+        if not options.camera:
+            # Движение камеры выключено: один план на весь ролик. Правится EDL, а
+            # не кроп, — тогда и звуковые акценты на укрупнениях пропадают сами,
+            # и сохранённый лист честно описывает то, что видно в кадре.
+            for c in edl.cuts:
+                c.framing = "wide"
+            edl.camera = False  # и наезд внутри плана тоже (`core/camera.py`)
+
         if cut_pauses and top_src is None and asr.meta.get("speech_edges"):
             await asyncio.to_thread(
                 refine_gaze_cuts, edl, src, asr.meta["speech_edges"], cfg.cut_min_segment,
@@ -409,14 +417,6 @@ async def process_video(
             ),
             options.grade,
         )
-
-        if not options.camera:
-            # Движение камеры выключено: один план на весь ролик. Правится EDL, а
-            # не кроп, — тогда и звуковые акценты на укрупнениях пропадают сами,
-            # и сохранённый лист честно описывает то, что видно в кадре.
-            for c in edl.cuts:
-                c.framing = "wide"
-            edl.camera = False  # и наезд внутри плана тоже (`core/camera.py`)
 
         # ---------------------------------------------------------- заголовок
         # Метаданные считаются ЗДЕСЬ, а не после рендера, как раньше: заголовок

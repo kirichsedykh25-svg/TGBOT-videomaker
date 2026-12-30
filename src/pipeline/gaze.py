@@ -219,6 +219,94 @@ def _pose_distance(a: _Pose, b: _Pose) -> float:
     )
 
 
+def _join_cost(a: _Pose, b: _Pose) -> float:
+    yaw_a, yaw_b = a.yaw or 0.0, b.yaw or 0.0
+    return _pose_distance(a, b) + 80 * abs(yaw_a - yaw_b) + 90 * (abs(yaw_a) + abs(yaw_b))
+
+
+def _lip_change(a: _Pose, b: _Pose) -> float:
+    """Change of articulation, ignoring slight landmark jitter or a nod."""
+    def similarity(src: _Pose, dst: _Pose) -> float:
+        scores = cv2.matchTemplate(
+            dst.patch[31:59, 15:49], src.patch[37:53, 22:42], cv2.TM_CCOEFF_NORMED
+        )
+        return float(scores.max())
+
+    return 1 - (similarity(a, b) + similarity(b, a)) / 2
+
+
+def _settled_join(gap: Cut, poses: list[_Pose], room: float) -> None:
+    """Use the silent tail of a sentence to leave before a blink or slow turn.
+
+    Compare synchronized pairs, walking back from the existing match. Require
+    three good pairs: one flattering frame can be halfway through a blink.
+    The incoming run will be shown in full, so stop at a missing or turned face.
+    """
+    if room < 0.1:
+        return
+    # The outer sample is evidence only, never permission to exceed room.
+    left = [a for a in poses if gap.src_in - room - 0.12 <= a.time < gap.src_in]
+    right = [b for b in poses if gap.src_out - room - 0.06 <= b.time <= gap.src_out + 0.001]
+    if not right or gap.src_out - right[-1].time > 0.001:
+        return
+
+    pairs = []
+    for b in reversed(right):
+        lead = max(0.0, gap.src_out - b.time)
+        at = gap.src_in - lead
+        a = next((p for p in reversed(left) if p.time < at - 0.001), None)
+        if (
+            a is None
+            or at - a.time > 0.06
+            or a.yaw is None
+            or b.yaw is None
+            or abs(b.yaw) >= 0.085
+            or abs(math.log(a.scale[0] / b.scale[0])) > 0.17
+            or np.max(abs(a.center - b.center)) > 0.09
+        ):
+            break
+        if pairs:
+            _, previous_a, previous_b, _ = pairs[-1]
+            if not (0 < previous_b.time - b.time <= 0.06 and 0 < previous_a.time - a.time <= 0.06):
+                break
+            # Every frame back to the original entry will play. A good
+            # splice must not uncover a flash or a jump later in that run.
+            if (
+                np.max(abs(previous_b.center - b.center)) > 0.045
+                or _pose_distance(previous_b, b) > 38
+            ):
+                break
+        pairs.append((_join_cost(a, b), a, b, lead))
+
+    if len(pairs) < 4:
+        return
+    baseline, first_a, first_b, _ = pairs[0]
+    # Do not trade an expression or lighting mismatch for a better yaw.
+    appearance = _pose_distance(first_a, first_b)
+    best = min(baseline * 0.8, baseline - 4.0)
+    for i, (before, current, after) in enumerate(zip(pairs, pairs[1:], pairs[2:]), 1):
+        cost, a, b, lead = current
+        # Prefer a stable neighbourhood over a single minimum, then the
+        # shortest advance. Neither audio boundaries nor shot speed change.
+        score = (before[0] + 2 * cost + after[0]) / 4 + 13 * lead
+        # Pairs run backwards. Avoid the last instant of a lip closure
+        # followed by an abrupt reopening, even if the eyes match perfectly.
+        change = _lip_change(after[1], a)
+        if i + 2 < len(pairs) and a.time - pairs[i + 2][1].time <= 0.1:
+            change = max(change, _lip_change(pairs[i + 2][1], after[1]))
+        change = min(change, _lip_change(a, b))
+        score += min(5.0, 55 * max(0.0, change - 0.05))
+        if (
+            lead <= room
+            and max(before[0], cost, after[0]) < baseline
+            and score < best
+            and _pose_distance(a, b) <= appearance
+        ):
+            gap.picture_lead = round(lead, 3)
+            gap.shot_offset = _offset(a, b)
+            best = score
+
+
 def _real_join(
     gap: Cut,
     poses: list[_Pose],
@@ -249,13 +337,7 @@ def _real_join(
         if np.max(abs(a.center - b.center)) > 0.16 or abs(math.log(a.scale[0] / b.scale[0])) > 0.22:
             continue
         # Учитываем не только сходство, но и сам поворот к экрану.
-        yaw_a, yaw_b = a.yaw or 0.0, b.yaw or 0.0
-        score = (
-            _pose_distance(a, b)
-            + 80 * abs(yaw_a - yaw_b)
-            + 90 * (abs(yaw_a) + abs(yaw_b))
-            + 28 * abs(lead)
-        )
+        score = _join_cost(a, b) + 28 * abs(lead)
         if departure is not None:
             score += 140 * min(0.25, max(0.0, a.time - departure + 0.065))
         if score < best:
@@ -282,26 +364,31 @@ def _match_filler(gap: Cut, poses: list[_Pose], room: float) -> None:
     """
     if room < 0.1:
         return
+    silent = gap.reason == "drop_silence"
     near = [p for p in poses if gap.src_in - LOOKBACK <= p.time <= gap.src_out + 0.08]
-    before = [p for p in near if p.time < gap.src_in - 0.015]
+    before = [p for p in near if p.time < gap.src_in - (0.001 if silent else 0.015)]
     after = next((p for p in near if p.time >= gap.src_out - 0.015), None)
     if not before or not after or gap.src_in - before[-1].time > 0.08:
         return
     travel = after.center - before[-1].center
     direct = _pose_distance(before[-1], after)
-    min_travel = 0.065 if gap.reason == "drop_silence" else 0.09
+    min_travel = 0.065 if silent else 0.09
     if direct < 38 or np.linalg.norm(travel) < min_travel:
         return
     middle = [p for p in near if gap.src_in + 0.12 < p.time < gap.src_out - 0.12]
     best = min(48.0, direct * 0.8)
     for lead in (0.2, 0.233, 0.267, 0.3):
-        if lead > room + 0.10:
+        # A silent turn starts AFTER the spoken tail. Its duration comes
+        # from unused punctuation padding, not from the preceding syllable.
+        if lead > (room if silent else room + 0.10):
             continue
-        exit_at = gap.src_in - lead
+        exit_at = gap.src_in if silent else gap.src_in - lead
         left = next((p for p in reversed(before) if p.time < exit_at - 0.001), None)
         if left is None or exit_at - left.time > 0.075:
             continue
         for i, first in enumerate(middle):
+            if silent and first.time <= gap.src_in + lead + MIN_PAD:
+                continue
             window = [p for p in middle[i:] if p.time < first.time + lead - 0.005]
             if not window or window[-1].time < first.time + lead - 0.06:
                 continue
@@ -313,6 +400,12 @@ def _match_filler(gap: Cut, poses: list[_Pose], room: float) -> None:
             ):
                 continue
             a, b = _pose_distance(left, first), _pose_distance(last, after)
+            if silent and (
+                max(a, b) > 0.60 * direct
+                or any(p.yaw is None or abs(p.yaw) > 0.35 for p in window)
+                or any(np.linalg.norm(v.center - u.center) > 0.045 for u, v in pairwise(window))
+            ):
+                continue
             score = max(a, b) + 0.4 * min(a, b)
             if score < best:
                 best = score
@@ -320,6 +413,18 @@ def _match_filler(gap: Cut, poses: list[_Pose], room: float) -> None:
                 gap.bridge_start = first.time
                 # Маркер склейки из реальных кадров: никакого оптического потока.
                 gap.shot_offset = (0.0, 0.0)
+
+
+def _sustained_turn(poses: list[_Pose], left: _Pose, right: _Pose, onset: float) -> bool:
+    """A glance that ends before speech resumes should disappear, not be replayed."""
+    if left.yaw is None or right.yaw is None or abs(right.yaw - left.yaw) < 0.10:
+        return False
+    run = [p for p in poses if right.time <= p.time <= right.time + 0.2]
+    return (
+        len(run) >= 3 and run[-1].time >= max(right.time + 0.12, onset + 0.08)
+        and all(b.time - a.time <= 0.06 for a, b in pairwise(run))
+        and all(p.yaw is not None and abs(p.yaw - right.yaw) < 0.06 for p in run)
+    )
 
 
 def refine_gaze_cuts(
@@ -461,18 +566,20 @@ def refine_gaze_cuts(
                 # Если в паузе человек действительно перешёл в другую позу,
                 # вернём движение, не перепрыгивая с одного профиля на другой.
                 # Если он успел вернуться обратно, показывать паузу незачем.
-                if (
-                    0.8 <= gap.duration <= 1.5
-                    and abs((left.yaw or 0) - (right.yaw or 0)) >= 0.10
-                    and not any(a < gap.src_out and b > gap.src_in for a, b in speech_edges)
-                ):
-                    _match_filler(
-                        gap, poses, min(previous.duration - min_segment, gap.src_in - last_word)
-                    )
-                    if gap.bridge_start is not None:
-                        continue
+                spare = gap.src_in - tail
                 previous.src_out = gap.src_in = round(tail, 3)
                 following.src_in = gap.src_out = round(head, 3)
+                if (
+                    0.8 <= gap.duration <= 1.5 and spare >= 0.2
+                    and abs(right.yaw or 0) >= 0.12
+                    and _sustained_turn(poses, left, right, onset)
+                    and not any(a < gap.src_out and b > gap.src_in for a, b in speech_edges)
+                    and not any(w.start < gap.src_out and w.end > gap.src_in for w in edl.words)
+                ):
+                    _match_filler(gap, poses, spare)
+                    if gap.bridge_start is not None:
+                        previous.src_out = gap.src_in = round(tail + gap.picture_lead, 3)
+                        continue
                 _real_join(
                     gap,
                     poses,
@@ -518,9 +625,27 @@ def refine_gaze_cuts(
                 audio -= shorten
                 following.src_in = gap.src_out = round(chosen + gap.picture_lead, 3)
                 gap.shot_offset = offset
-            # Моргание выглядит как отвод глаз. Если поза уже вернулась,
-            # сравним шов после моргания вместо раннего ухода на немой рот.
-            if gap.picture_lead > 0.15 and gap.reason == "drop_silence" and edl.camera:
-                gap.src_in = round(audio, 3)
-                _real_join(gap, poses, early=gap.picture_lead, late=0.0)
+            if gap.reason == "drop_silence" and edl.camera:
+                # Моргание выглядит как отвод глаз. Если поза уже вернулась,
+                # сравним шов после моргания вместо раннего ухода на немой рот.
+                if gap.picture_lead > 0.15:
+                    gap.src_in = round(audio, 3)
+                    _real_join(gap, poses, early=gap.picture_lead, late=0.0)
+                elif (
+                    offset is not None
+                    and not gap.picture_lead
+                    and last is not None
+                    and gap.src_in not in departures
+                    and occupied == gap.src_in
+                    and not any(a < gap.src_out and b > audio for a, b in speech_edges)
+                ):
+                    # No departure detected: only move the picture inside two
+                    # quiet handles, never across the last syllable or a take.
+                    quiet = min(
+                        MAX_LEAD,
+                        room,
+                        audio - max(last_sound, last_word) - TAIL_PAD,
+                        audio - previous.src_in - min_segment,
+                    )
+                    _settled_join(gap, poses, quiet)
         previous.src_out = gap.src_in = round(audio, 3)

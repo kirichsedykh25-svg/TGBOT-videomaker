@@ -6,3 +6,6 @@ product.webp https://images.unsplash.com/photo-1523275335684-37898b6baf30
 warm.webp https://images.unsplash.com/photo-1524504388940-b1c1722653e1
 night.webp https://images.unsplash.com/photo-1536098561742-ca998e48cbcc
 outdoor.webp https://images.unsplash.com/photo-1500530855697-b586d89ba3ee
+fashion.webp https://images.unsplash.com/photo-1529139574466-a303027c1d8b
+
+avatar.webp ClipLy project illustration from assets/bot/menu-ru.jpg, optimized for the Studio example only.

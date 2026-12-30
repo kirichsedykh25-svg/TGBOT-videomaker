@@ -28,6 +28,7 @@ async def understand(
     preset: str,
     presets: Iterable[str],
     switches: Iterable[str],
+    history: list[str] | None = None,
     cfg: Settings | None = None,
 ) -> Understood | None:
     """Описание ролика → заявка. `None` — разобрать не удалось."""
@@ -36,7 +37,12 @@ async def understand(
     presets = list(presets)
     if not text or llm is None or not llm.ready:
         return None
+    if history is None:  # Одно описание, не продолжение диалога.
+        current = current.model_copy(update={"wish": ""})
+    switches = set(switches)
     variables = {
+        "context": {"history": history or [], "note": current.wish},
+        "unavailable": [name for name in SWITCHES if name not in switches],
         "text": text,
         "current": "\n".join(f"{name}: {'on' if getattr(current, name) else 'off'}" for name in SWITCHES),
         "preset": preset,
@@ -55,11 +61,11 @@ async def understand(
             "understand_wish", variables, wish_schema(presets), "cheap", max_tokens=1500
         )
     except (LLMUnavailable, LLMBadOutput) as e:
-        log.warning("описание ролика не разобрано: %s", e)
+        log.warning("описание ролика не разобрано: %s", type(e).__name__)
         return None
     got = settle(result.data, current=current, preset=preset, presets=presets, switches=switches)
     log.info(
-        "описание ролика: «%s» → галочки %s, тема %s, цвет %s, режиссёру «%s», не умеем %s (%.4f $)",
-        text[:120], got.switches, got.preset, got.accent, got.note, got.unsupported, result.usage.cost_usd,
+        "описание ролика: изменено галочек %d, отказов %d (%.4f $)",
+        len(got.switches), len(got.unsupported) + len(got.dead), result.usage.cost_usd,
     )
     return got
