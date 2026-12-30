@@ -174,6 +174,24 @@ async def test_a_file_over_the_limit_is_squeezed_under_it(tmp_path):
 
 
 @pytest_anyio
+async def test_admin_preview_limits_frame_size_without_changing_the_original(tmp_path):
+    src = tmp_path / "portrait.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=900x1600:r=60:d=2",
+        "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", str(src),
+    ], check=True, timeout=60)
+    before = src.stat().st_size
+    assert before > 2_000_000
+    fitted = await fit.for_chat(src, 2_000_000, threads=1, preset="superfast", preview=True)
+    assert src.stat().st_size == before and 0 < fitted.stat().st_size <= 2_000_000
+    stream = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "stream=width,height,r_frame_rate", "-of", "json", str(fitted),
+    ], timeout=15)
+    assert json.loads(stream)["streams"][0] == {"width": 720, "height": 1280, "r_frame_rate": "30/1"}
+
+
+@pytest_anyio
 async def test_a_failed_squeeze_says_so_and_leaves_no_copy(tmp_path, monkeypatch):
     src = tmp_path / "r.mp4"
     src.write_bytes(b"not a video" * 1000)

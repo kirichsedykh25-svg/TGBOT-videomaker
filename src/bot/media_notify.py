@@ -1,9 +1,11 @@
-"""Deliver new reel attachments to the configured private operations group."""
+"""Deliver new photo and video attachments to the configured private operations group."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from datetime import timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,7 +13,7 @@ from aiogram import Bot
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 from aiogram.methods import GetChat
-from aiogram.types import FSInputFile, InputMediaDocument
+from aiogram.types import FSInputFile, InputMediaDocument, Message
 
 from src.bot import notify
 from src.core import erasure_gate
@@ -19,11 +21,13 @@ from src.core.config import settings
 from src.db import audit
 from src.db.models import ActivityEvent, Job
 from src.pipeline import fit
-from src.storage.s3 import storage
-from src.worker.tasks import part_key
+from src.storage.s3 import RESULTS, storage
+from src.worker.tasks import original_clips
 
 log = logging.getLogger(__name__)
 POLL_SECONDS = 2
+# Only one ffmpeg in the bot container. Ready files do not wait for the encoder.
+_encode_lock = asyncio.Lock()
 
 
 async def chat_allows_media(bot: Bot, chat_id: int) -> bool:
@@ -39,30 +43,86 @@ def _same_target(state: notify.State) -> bool:
     return current is not None and (current.chat_id, current.media_since) == (state.chat_id, state.media_since)
 
 
-async def _files(job: Job, event: ActivityEvent, directory: Path) -> list[Path]:
-    limit = fit.send_limit_bytes(settings)
-    if event.action == "job_done":
-        key = job.result_key
+async def chat_photo(message: Message) -> None:
+    """Reuse Telegram's file without relaying the sender or the original caption."""
+    if (not settings.notify_admin_media or message.chat.type != ChatType.PRIVATE
+            or message.has_protected_content):
+        return
+    state = notify.load_state()
+    if not state or not state.media_since or message.date < state.media_since:
+        return
+    try:
+        async with asyncio.timeout(20):
+            if not await chat_allows_media(message.bot, state.chat_id) or not _same_target(state):
+                return
+            if message.photo:
+                await message.bot.send_photo(
+                    state.chat_id, message.photo[-1].file_id, caption="Загруженное фото", protect_content=True,
+                )
+            elif message.document and message.document.mime_type in {"image/png", "image/jpeg", "image/webp"}:
+                await message.bot.send_document(
+                    state.chat_id, message.document.file_id, caption="Загруженное фото", protect_content=True,
+                )
+    except (TelegramAPIError, TimeoutError) as exc:
+        log.warning("Admin chat photo not confirmed: %s", type(exc).__name__)
+
+
+def _rerender_key(event: ActivityEvent) -> str:
+    match = re.fullmatch(r"rerender:(\d{4})(\d{2})(\d{2}):([a-zA-Z0-9_-]+):[0-9a-f]{32}", event.event_key or "")
+    if not match:
+        raise FileNotFoundError
+    year, month, day, preset = match.groups()
+    return f"{RESULTS}/{year}/{month}/{day}/{event.reference_id}-{preset}/result.mp4"
+
+
+async def _files(job: Job | None, event: ActivityEvent, directory: Path) -> list[Path]:
+    if event.action == "edit_media":
+        day = event.created_at.astimezone(timezone.utc).strftime("%Y/%m/%d")
+        key = f"edit-media/{day}/{event.user_id}/{event.reference_id.hex}.jpg"
+        return [await storage.download(key, directory / "source.jpg")]
+    if job is None:
+        raise FileNotFoundError
+    if event.kind in {"photo", "cover"}:
+        name = Path(job.result_key).name
+        if name not in {"photo.jpg", "photo.png", "photo.webp", "cover.jpg"}:
+            raise FileNotFoundError
+        return [await storage.download(job.result_key, directory / name)]
+    if event.action == "source_stored":
+        keys = original_clips(job)
+        if job.top_source_key:
+            keys.append(job.top_source_key)
+        paths = [await storage.download(key, directory / f"source-{index}.mp4")
+                 for index, key in enumerate(keys, 1)]
+    else:
+        key = _rerender_key(event) if event.action == "rerender_done" else job.result_key
         copy = fit.chat_key(key)
         if await storage.exists(copy):
             key = copy
         paths = [await storage.download(key, directory / "reel.mp4")]
-    else:
-        keys = [("source.mp4", job.source_key)]
-        keys += [(f"part-{index + 1}.mp4", part_key(job.id, index, source_key=job.source_key))
-                 for index in range(1, (job.source_parts or 0) + 1)]
-        if job.top_source_key:
-            keys.append(("top.mp4", job.top_source_key))
-        paths = [await storage.download(key, directory / filename) for filename, key in keys]
-    return [await fit.for_chat(path, limit, threads=1) for path in paths]
+
+    limit = fit.send_limit_bytes(settings)
+    for index, path in enumerate(paths):
+        if path.stat().st_size > limit:
+            async with _encode_lock:
+                paths[index] = await fit.for_chat(path, limit, threads=1, preset="superfast", preview=True)
+    return paths
 
 
 async def _send(bot: Bot, chat_id: int, event: ActivityEvent, paths: list[Path]) -> None:
-    title = "Готовый ролик" if event.action == "job_done" else "Загруженное видео"
+    if event.kind in {"photo", "cover"}:
+        title = "Готовая обложка" if event.kind == "cover" else "Готовое фото"
+        if event.action == "edit_media":
+            title = "Загруженное фото"
+        await bot.send_document(
+            chat_id, FSInputFile(paths[0]), caption=f"{title} · {event.reference_id}",
+            disable_content_type_detection=paths[0].suffix == ".webp", protect_content=True,
+        )
+        return
+    title = "Загруженное видео" if event.action == "source_stored" else "Готовый ролик"
     caption = f"{title} · заказ {event.reference_id}"
     if any(path.name.endswith(".fit.mp4") for path in paths):
         caption += " · сжато для Telegram"
-    if event.action == "job_done":
+    if event.action in {"job_done", "rerender_done"}:
         await bot.send_video(
             chat_id, FSInputFile(paths[0]), caption=caption, supports_streaming=True, protect_content=True,
         )
@@ -76,8 +136,8 @@ async def _send(bot: Bot, chat_id: int, event: ActivityEvent, paths: list[Path])
         await bot.send_media_group(chat_id, media, protect_content=True)
 
 
-async def _deliver(bot: Bot, state: notify.State, event: ActivityEvent, job: Job) -> bool:
-    with erasure_gate.request(job.user_id) as allowed:
+async def _deliver(bot: Bot, state: notify.State, event: ActivityEvent, job: Job | None) -> bool:
+    with erasure_gate.request(event.user_id) as allowed:
         if not allowed:
             return False
         with TemporaryDirectory(prefix="cliply-ops-") as directory:
@@ -86,7 +146,7 @@ async def _deliver(bot: Bot, state: notify.State, event: ActivityEvent, job: Job
             except (FileNotFoundError, fit.TooBigToSend) as error:
                 if await audit.claim_admin_media(event.id):
                     await audit.finish_admin_media(event.id, "failed")
-                log.warning("Admin media unavailable for %s: %s", job.id, type(error).__name__)
+                log.warning("Admin media unavailable for %s: %s", event.reference_id, type(error).__name__)
                 return False
             if not _same_target(state) or not await chat_allows_media(bot, state.chat_id):
                 return False
@@ -105,21 +165,21 @@ async def _deliver(bot: Bot, state: notify.State, event: ActivityEvent, job: Job
                 raise
             except (TelegramNetworkError, TelegramServerError):
                 await audit.finish_admin_media(event.id, "uncertain")
-                log.warning("Admin media upload unconfirmed for %s", job.id)
+                log.warning("Admin media upload unconfirmed for %s", event.reference_id)
             except TelegramAPIError as error:
                 await audit.finish_admin_media(event.id, "failed")
-                log.warning("Admin media rejected for %s: %s", job.id, type(error).__name__)
+                log.warning("Admin media rejected for %s: %s", event.reference_id, type(error).__name__)
             else:
                 await audit.finish_admin_media(event.id, "sent")
                 return True
     return False
 
 
-async def poll(bot: Bot) -> int:
+async def poll(bot: Bot, *, video_sources: bool | None = None) -> int:
     state = notify.load_state()
     if not settings.notify_admin_media or state is None or state.media_since is None:
         return 0
-    rows = await audit.pending_admin_media(since=state.media_since)
+    rows = await audit.pending_admin_media(since=state.media_since, video_sources=video_sources)
     if not rows or not await chat_allows_media(bot, state.chat_id):
         return 0
     sent = 0
@@ -137,13 +197,19 @@ async def run(bot: Bot) -> None:
         state = notify.load_state()
         if state is not None and state.media_since is not None:
             ready = await chat_allows_media(bot, state.chat_id)
-            log.info("Admin video notifications: %s", "ready" if ready else "chat not eligible")
+            log.info("Admin media notifications: %s", "ready" if ready else "chat not eligible")
     except TelegramAPIError as error:
-        log.warning("Admin video notifications: chat unavailable (%s)", type(error).__name__)
+        log.warning("Admin media notifications: chat unavailable (%s)", type(error).__name__)
+    async with asyncio.TaskGroup() as group:
+        group.create_task(_run_queue(bot, video_sources=True))
+        group.create_task(_run_queue(bot, video_sources=False))
+
+
+async def _run_queue(bot: Bot, *, video_sources: bool) -> None:
     while True:
         delay = POLL_SECONDS
         try:
-            await poll(bot)
+            await poll(bot, video_sources=video_sources)
         except TelegramRetryAfter as error:
             delay = max(delay, error.retry_after)
         except Exception as error:

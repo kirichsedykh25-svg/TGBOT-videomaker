@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import time
@@ -471,12 +472,20 @@ def part_key(job_id: Any, index: int, *, source_key: str | None = None) -> str:
     return storage.key_for(SOURCES, str(job_id), filename)
 
 
+def original_clips(job: Any) -> list[str]:
+    """Uploads retain their own keys when a joined master replaces the job's source."""
+    source = PurePosixPath(job.source_key)
+    joined = re.fullmatch(r"joined-([1-9])\.mp4", source.name)
+    count = int(joined[1]) if joined else (getattr(job, "source_parts", None) or 0)
+    first = str(source.with_name("source.mp4")) if joined else job.source_key
+    return [first] + [part_key(job.id, i, source_key=first) for i in range(1, count + 1)]
+
+
 async def join_source_parts(job: Any, src: Path, work: Path) -> Path:
     """Ролик из нескольких видео: докачать куски и склеить в один исходник.
 
-    Склейка кладётся в хранилище НА МЕСТО исходника, а счётчик кусков
-    обнуляется. Так перерендер и повтор задачи после перезапуска воркера видят
-    обычный ролик из одного файла и не склеивают заново.
+    После склейки счётчик обнуляется: повтор и перерендер видят один файл.
+    Для уведомлений исходные части нужны и после склейки, пока бот их отправляет.
     """
     from src.pipeline.join import join_clips
     from src.core.video_limits import LongVideoAdmissionError
@@ -511,7 +520,11 @@ async def join_source_parts(job: Any, src: Path, work: Path) -> Path:
     for clip in clips:
         clip.unlink(missing_ok=True)
     joined.replace(src)
-    if job.source_key:
+    if job.source_key and getattr(job, "notify_admin_media", False) and loaded_keys == original_clips(job)[1:]:
+        joined_key = str(PurePosixPath(job.source_key).with_name(f"joined-{count}.mp4"))
+        await storage.upload(src, joined_key, content_type="video/mp4")
+        await repo.update_job(job.id, source_key=joined_key, source_parts=0)
+    elif job.source_key:
         await storage.upload(src, job.source_key, content_type="video/mp4")
         await repo.update_job(job.id, source_parts=0)
         for key in loaded_keys:
@@ -1029,8 +1042,11 @@ async def rerender_job(ctx: dict[str, Any], job_id: str, preset: str) -> dict[st
             }),
             ex=PROGRESS_TTL,
         )
+        # Record only the preset and UTC day, never the storage key or a signed URL.
+        day = "".join(PurePosixPath(key).parts[1:4])
         await audit.record(user_id=job.user_id, source="worker", action="rerender_done",
-                           outcome="done", reference_id=job.id)
+                           outcome="done", reference_id=job.id, kind="video",
+                           event_key=f"rerender:{day}:{preset}:{uuid.uuid4().hex}")
         return {"job_id": str(job.id), "preset": preset, "result_key": key}
     except asyncio.CancelledError:
         # Выкладка перезапускает воркер: arq поставит перерендер заново, поэтому
@@ -1254,11 +1270,8 @@ async def purge_expired_files(ctx: dict[str, Any]) -> dict[str, int]:
         # Копия для чата есть только у видео (`upload_result`).
         if job.result_key and getattr(job, "kind", "video") == "video":
             keys.add(fit.chat_key(job.result_key))
-        # Куски несклеенного ролика (задача упала до склейки).
-        keys |= {
-            part_key(job.id, i, source_key=job.source_key)
-            for i in range(1, int(getattr(job, "source_parts", None) or 0) + 1)
-        }
+        if job.source_key:
+            keys.update(original_clips(job))
         for key in keys - {None}:
             try:
                 await storage.delete(key)

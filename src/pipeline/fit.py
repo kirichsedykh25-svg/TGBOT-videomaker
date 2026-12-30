@@ -120,7 +120,10 @@ def _size(path: Path) -> int | None:
         return None
 
 
-async def for_chat(path: Path, limit_bytes: int, *, threads: int = 2, preset: str = "veryfast") -> Path:
+async def for_chat(
+    path: Path, limit_bytes: int, *, threads: int = 2, preset: str = "veryfast",
+    preview: bool = False,
+) -> Path:
     """Файл, который можно отправить: сам `path` или ужатая копия рядом.
 
     Копию (`<имя>.fit.mp4`) убирает вызывающий. Не получилось ужать —
@@ -138,6 +141,16 @@ async def for_chat(path: Path, limit_bytes: int, *, threads: int = 2, preset: st
     try:
         info = await asyncio.to_thread(probe, path)
         b = budget(info.duration, limit_bytes)
+        filters = []
+        if preview:
+            # У бота 768 МиБ вместе с Python. Уменьшаем кадр до буферов x264,
+            # только для копии в рабочую группу. Не растягиваем маленькое видео.
+            filters = [
+                "-filter_threads", "1", "-vf",
+                "scale=w='min(1280,iw)':h='min(1280,ih)':force_original_aspect_ratio=decrease:"
+                "force_divisible_by=2:flags=fast_bilinear",
+                "-fpsmax", "30",
+            ]
         log.warning(
             "ролик %s весит %.1f МБ при пределе %.0f — пережимаю копию до %d кбит/с",
             path.name, size / MB, limit_bytes / MB, b.video_kbps,
@@ -151,7 +164,7 @@ async def for_chat(path: Path, limit_bytes: int, *, threads: int = 2, preset: st
              # Один проход со средним битрейтом и тем же потолком: быстрее двух
              # проходов, а точности хватает — запас заложен в `MARGIN` (тот же
              # замер: цель 46.0 МБ, вышло 46.1).
-             "-c:v", "libx264", "-preset", preset,
+             *filters, "-c:v", "libx264", "-preset", preset,
              "-b:v", f"{b.video_kbps}k", "-maxrate", f"{b.video_kbps}k",
              "-bufsize", f"{b.video_kbps * 2}k", "-pix_fmt", "yuv420p",
              "-c:a", "aac", "-b:a", f"{b.audio_kbps or AUDIO_DEFAULT_KBPS}k",

@@ -65,14 +65,15 @@ def test_clips_of_different_shapes_join_into_one_playable_video(tmp_path):
     assert info.duration == pytest.approx(3.5, abs=0.25)
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-async def test_the_worker_joins_parts_once_and_leaves_one_source(tmp_path, monkeypatch, legacy):
+@pytest.mark.parametrize("legacy,notify", [(False, False), (True, False), (False, True)])
+async def test_the_worker_joins_parts_once_and_leaves_one_source(tmp_path, monkeypatch, legacy, notify):
     """Склейка ложится на место исходника, счётчик кусков обнуляется, куски
     удаляются: перерендер и повтор задачи видят обычный ролик из одного файла."""
     from src.worker import tasks
 
     prefix = "sources/2026/01/01/job-1"
-    job = SimpleNamespace(id="job-1", source_key=f"{prefix}/source.mp4", source_parts=2)
+    job = SimpleNamespace(id="job-1", source_key=f"{prefix}/source.mp4", source_parts=2,
+                          notify_admin_media=notify)
     dated_keys = [f"{prefix}/part{i}.mp4" for i in (1, 2)]
     stored_keys = [tasks.part_key(job.id, i) for i in (1, 2)] if legacy else dated_keys
     src = tmp_path / "source.mp4"
@@ -109,10 +110,20 @@ async def test_the_worker_joins_parts_once_and_leaves_one_source(tmp_path, monke
 
     assert got == src and src.read_bytes() == b"joined"
     assert calls["join"] == [["source.mp4", "part1.mp4", "part2.mp4"]], "порядок кусков — порядок выбора"
-    assert calls["upload"] == [(b"joined", job.source_key)]
-    assert calls["update"] == [{"source_parts": 0}]
+    if notify:
+        joined_key = f"{prefix}/joined-2.mp4"
+        assert calls["upload"] == [(b"joined", joined_key)]
+        assert calls["update"] == [{"source_key": joined_key, "source_parts": 0}]
+        assert not calls["delete"]
+        expected = [job.source_key, *dated_keys]
+        assert tasks.original_clips(job) == expected
+        vars(job).update(calls["update"][0])
+        assert tasks.original_clips(job) == expected
+    else:
+        assert calls["upload"] == [(b"joined", job.source_key)]
+        assert calls["update"] == [{"source_parts": 0}]
+        assert calls["delete"] == stored_keys
     assert calls["download"][0] == dated_keys[0]
-    assert calls["delete"] == stored_keys
     assert not list(tmp_path.glob("part*.mp4")), "куски не должны оставаться в рабочей папке"
 
     # Обычный ролик: ни скачиваний, ни склейки.

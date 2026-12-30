@@ -2395,8 +2395,10 @@ async def edit_media(request: web.Request) -> web.Response:
     request.setdefault(ACTIVITY_KEY, {})["size_bytes"] = raw.tell()
     raw.seek(0)
 
-    day = datetime.now(timezone.utc).strftime("%Y/%m/%d")
-    key = f"{EDIT_MEDIA_PREFIX}/{day}/{user.id}/{uuid.uuid4().hex}.jpg"
+    uploaded_at = datetime.now(timezone.utc)
+    day = uploaded_at.strftime("%Y/%m/%d")
+    name = uuid.uuid4().hex
+    key = f"{EDIT_MEDIA_PREFIX}/{day}/{user.id}/{name}.jpg"
     try:
         with tempfile.TemporaryDirectory(prefix="cliply-photo-") as folder:
             out = Path(folder) / "input.jpg"
@@ -2413,6 +2415,9 @@ async def edit_media(request: web.Request) -> web.Response:
     except _IMAGE_STORAGE_ERRORS as exc:
         log.warning("фото: временная ошибка сохранения (%s)", type(exc).__name__)
         return await _fail(request, 503, "api.media_store_failed")
+    if request.app[CFG_KEY].notify_admin_media:
+        # The same UTC date locates the file even if the upload crossed midnight.
+        request[ACTIVITY_KEY].update(reference_id=name, kind="photo", created_at=uploaded_at)
     return web.json_response({"key": key, "aspect": round(aspect, 4), "thumb": thumb})
 
 

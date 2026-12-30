@@ -125,11 +125,19 @@ async def test_missing_upload_and_bad_json_never_charged(studio):
 
 @pytest.mark.parametrize("extra", [{}, {"strokes": [STROKE]}])
 async def test_uploaded_file_and_mask_are_private(studio, extra):
-    client, log, _ = studio
+    client, log, cfg = studio
+    cfg.notify_admin_media = bool(extra)
     buf = io.BytesIO()
     Image.new("RGB", (100, 200), "blue").save(buf, format="WEBP")
     upload = await client.post("/api/edit-media", data=buf.getvalue(), headers=auth())
     data = await upload.json()
+    fields = log.audit.await_args.kwargs
+    assert data["key"] not in str(fields)
+    if cfg.notify_admin_media:
+        assert fields["kind"] == "photo" and fields["action"] == "edit_media"
+        assert data["key"] == f"edit-media/{fields['created_at']:%Y/%m/%d}/42/{fields['reference_id']}.jpg"
+    else:
+        assert "reference_id" not in fields
     assert data["aspect"] == 0.5 and data["thumb"].startswith("data:image/jpeg;base64,")
     body = {**ORDER, "mode": "edit", "photo_key": data["key"], **extra}
     r = await client.post("/api/photos", json=body, headers=auth())

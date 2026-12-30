@@ -231,10 +231,14 @@ async def on_photo(message: Message) -> None:
         await message.answer(t("api.blocked", lang))
         return
     markup = app_keyboard("photo", lang, "btn.photo")
-    if not markup:
-        await message.answer(t("photo.no_app", lang))
-        return
-    await message.answer(t("photo.open", lang), reply_markup=markup)
+    text = t("photo.open" if markup else "photo.no_app", lang)
+    if settings.notify_admin_media:
+        text += "\n\n" + t("photo.admin_media_notice", lang)
+    await message.answer(text, reply_markup=markup)
+    if settings.notify_admin_media and (message.photo or message.document):
+        from src.bot.media_notify import chat_photo
+
+        await chat_photo(message)
 
 
 @router.message(Command("preset"))

@@ -62,7 +62,7 @@ async def add(
     reference_id: UUID | str | None = None, kind: str | None = None,
     version: int | None = None, size_bytes: int | None = None,
     duration_s: float | None = None, http_status: int | None = None,
-    error_code: str | None = None, event_key: str | None = None,
+    error_code: str | None = None, event_key: str | None = None, created_at: datetime | None = None,
 ) -> None:
     if source not in SOURCES or action not in ACTIONS or outcome not in OUTCOMES:
         raise ValueError("unknown audit event")
@@ -77,7 +77,7 @@ async def add(
         duration_s=_positive(duration_s, max_value=86400),
         http_status=http_status if type(http_status) is int and 100 <= http_status <= 599 else None,
         error_code=error_code if isinstance(error_code, str) and _SAFE_CODE.fullmatch(error_code) else None,
-        event_key=event_key,
+        event_key=event_key, created_at=created_at or datetime.now(timezone.utc),
     ).on_conflict_do_nothing(index_elements=["event_key"]))
 
 
@@ -136,7 +136,9 @@ async def published(ids: list[UUID]) -> None:
         ).values(published_at=datetime.now(timezone.utc)))
 
 
-async def pending_admin_media(*, since: datetime) -> list[tuple[ActivityEvent, Job]]:
+async def pending_admin_media(
+    *, since: datetime, video_sources: bool | None = None,
+) -> list[tuple[ActivityEvent, Job | None]]:
     from src.db import repo
 
     origin = aliased(Job)
@@ -144,29 +146,49 @@ async def pending_admin_media(*, since: datetime) -> list[tuple[ActivityEvent, J
         origin.id == Job.root_id, origin.user_id == Job.user_id, origin.created_at >= since,
         origin.notify_admin_media.is_(True),
     ).exists()
+    video_source = and_(
+        ActivityEvent.source == "job", ActivityEvent.action == "source_stored",
+        Job.kind == "video", Job.root_id.is_(None), Job.source_key.is_not(None),
+    )
+    result = and_(
+        Job.status == JobStatus.DONE, Job.result_key.is_not(None),
+        or_(
+            and_(ActivityEvent.source == "job", ActivityEvent.action == "job_done"),
+            and_(ActivityEvent.source == "worker", ActivityEvent.action == "rerender_done",
+                 Job.kind == "video", ActivityEvent.event_key.is_not(None)),
+        ),
+    )
+    # A completed image upload can precede an order (or a failed generation).
+    # Only uploads explicitly tagged by the enabled Mini App have this UUID.
+    image = and_(
+        ActivityEvent.source == "webapp", ActivityEvent.action == "edit_media",
+        ActivityEvent.outcome == "accepted", ActivityEvent.kind == "photo",
+        ActivityEvent.reference_id.is_not(None),
+    )
+    job_media = and_(
+        Job.kind == ActivityEvent.kind, Job.kind.in_(("video", "photo", "cover")),
+        Job.created_at >= since, Job.notify_admin_media.is_(True), Job.files_purged_at.is_(None),
+        or_(Job.root_id.is_(None), fresh_origin),
+        or_(video_source, result),
+    )
     query = (
         select(ActivityEvent, Job)
-        .join(Job, and_(Job.id == ActivityEvent.reference_id, Job.user_id == ActivityEvent.user_id))
+        .outerjoin(Job, and_(Job.id == ActivityEvent.reference_id, Job.user_id == ActivityEvent.user_id))
         .options(load_only(
             Job.id, Job.user_id, Job.source_key, Job.source_parts, Job.top_source_key, Job.result_key,
             raiseload=True,
         ))
         .where(
-            ActivityEvent.source == "job", ActivityEvent.kind == "video",
             ActivityEvent.created_at >= max(since, datetime.now(timezone.utc) - RETENTION),
             ActivityEvent.admin_media_state.is_(None),
-            Job.kind == "video", Job.created_at >= since, Job.notify_admin_media.is_(True),
-            or_(Job.root_id.is_(None), fresh_origin),
-            or_(
-                and_(ActivityEvent.action == "source_stored", Job.root_id.is_(None),
-                     Job.source_key.is_not(None),
-                     or_(Job.source_parts.is_(None), Job.source_parts == 0,
-                         Job.status.in_([JobStatus.FAILED, JobStatus.CANCELLED]))),
-                and_(ActivityEvent.action == "job_done", Job.status == JobStatus.DONE, Job.result_key.is_not(None)),
-            ),
+            or_(image, job_media),
         )
         .order_by(ActivityEvent.created_at, ActivityEvent.id).limit(5)
     )
+    if video_sources is not None:
+        # Filter before LIMIT so even a long backlog of originals cannot hide results.
+        source_event = ActivityEvent.action == "source_stored"
+        query = query.where(source_event if video_sources else ~source_event)
     async with repo.session() as session:
         return [(event, job) for event, job in (await session.execute(query)).all()]
 

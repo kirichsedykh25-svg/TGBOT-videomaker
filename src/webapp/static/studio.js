@@ -93,13 +93,15 @@ const studio = (() => {
     const config = state.boot.photo;
     const cost = config?.cost || 0;
     const short = config?.enabled && cost > state.boot.user.balance;
+    const teamNotice = state.boot.admin_media_notice ? tr("photo.team") : "";
     if (mode === "avatar") {
       const prompt = $("#avatar-prompt");
       const action = avatarMode === "avatar" ? "avatar.go" : "avatar." + avatarMode + ".go";
       $("#avatar-go").disabled = !config?.enabled || submitting || !avatarRefs.ready() ||
         (prompt.required && !prompt.value.trim());
       $("#avatar-go").textContent = orderLabel(short ? "cta.topup" : action, submitting);
-      $("#avatar-notice").textContent = tr(config?.enabled ? "ref.notice" : "ref.offline");
+      $("#avatar-notice").textContent = config?.enabled
+        ? [tr("ref.notice"), teamNotice].filter(Boolean).join(". ") : tr("ref.offline");
       return;
     }
     const length = Array.from(composedPrompt()).length;
@@ -110,7 +112,7 @@ const studio = (() => {
     $("#photo-dismiss").hidden = !fileError || !!source.photo?.failed;
     $("#photo-dismiss").textContent = tr(source.photo ? "photo.keep" : "photo.skip");
     const notice = $("#photo-notice");
-    notice.textContent = !config?.enabled ? tr("photo.offline") : length > 4000 ? tr("photo.too_long") : "";
+    notice.textContent = !config?.enabled ? tr("photo.offline") : length > 4000 ? tr("photo.too_long") : teamNotice;
     notice.hidden = !notice.textContent;
     $("#photo-go").disabled = !config?.enabled || submitting || readingPhoto || fileError || !!drawing ||
       (!short && (!length || length > 4000 || (source.photo && !source.photo.key)));

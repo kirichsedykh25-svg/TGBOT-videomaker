@@ -697,7 +697,7 @@ async def on_notify(message: Message) -> None:
         log.info("уведомления: группа %s, подключил %s", message.chat.id, user.id)
     await show_menu(message.bot, message.chat.id)
     media_note = (
-        "Исходные и готовые видео новых заказов поступают только в закрытую группу.\n"
+        "Фото, видео и готовые обложки поступают только в закрытую группу.\n"
         if settings.notify_admin_media else ""
     )
     await message.answer(

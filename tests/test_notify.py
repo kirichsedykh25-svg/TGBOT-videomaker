@@ -264,3 +264,85 @@ async def test_admin_media_does_not_copy_an_order_from_before_policy_change(db, 
     await repo.mark_done(revision.id, result_key="new-version.mp4")
 
     assert await audit.pending_admin_media(since=now) == []
+
+
+async def test_media_queue_sends_uploads_and_results_independently_of_video_encoding(db, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+
+    from src.bot import media_notify
+    from src.db import audit, repo
+
+    now = datetime.now(timezone.utc)
+    state = notify.State(-100123, now, now, media_since=now)
+    monkeypatch.setattr(notify, "load_state", lambda: state)
+    monkeypatch.setattr(notify, "PAUSE_S", 0)
+    monkeypatch.setattr(media_notify.settings, "notify_admin_media", True)
+    await repo.upsert_user(42)
+
+    async def new_job(kind="video"):
+        return await repo.create_job(42, source_file_id=None, source_key=None, source_size=None,
+                                     preset="pulse", kind=kind)
+
+    # A full page of slow uploads must not prevent the other poller seeing images and results.
+    for _ in range(5):
+        job = await new_job()
+        await repo.update_job(job.id, source_key="slow.mp4")
+    await repo.mark_done(job.id, result_key="reel.mp4")
+    await audit.record(user_id=42, source="worker", action="rerender_done", outcome="done",
+                       kind="video", reference_id=job.id, event_key=f"rerender:20261230:pulse:{uuid4().hex}")
+    image_id = uuid4()
+    uploaded_at = datetime.now(timezone.utc)
+    await audit.record(user_id=42, source="webapp", action="edit_media", outcome="accepted",
+                       kind="photo", reference_id=image_id, created_at=uploaded_at)
+    for kind, filename in (("photo", "photo.webp"), ("cover", "cover.jpg")):
+        image = await new_job(kind)
+        await repo.mark_done(image.id, result_key="result/" + filename)
+    await audit.record(user_id=42, source="webapp", action="edit_media", outcome="rejected",
+                       kind="photo", reference_id=uuid4())
+    expired = await new_job("photo")
+    await repo.mark_done(expired.id, result_key="old/photo.png", files_purged_at=now)
+
+    downloaded = []
+
+    async def download(key, dst):
+        downloaded.append(key)
+        dst.write_bytes(b"attachment")
+        return dst
+
+    monkeypatch.setattr(media_notify.storage, "download", download)
+    monkeypatch.setattr(media_notify.storage, "exists", AsyncMock(return_value=False))
+    bot = AsyncMock(return_value=SimpleNamespace(id=state.chat_id, type="supergroup",
+                                                username=None, active_usernames=None))
+    assert await media_notify.poll(bot, video_sources=False) == 5
+    assert await media_notify.poll(bot, video_sources=False) == 0
+    assert len(await audit.pending_admin_media(since=now, video_sources=True)) == 5
+    assert bot.send_video.await_count == 2
+    assert bot.send_document.await_count == 3
+    assert all(call.kwargs["protect_content"] for call in bot.send_document.await_args_list)
+    assert bot.send_document.await_args_list[1].kwargs["disable_content_type_detection"]
+    assert downloaded == [
+        "reel.mp4", f"results/2026/12/30/{job.id}-pulse/result.mp4",
+        f"edit-media/{uploaded_at:%Y/%m/%d}/42/{image_id.hex}.jpg", "result/photo.webp", "result/cover.jpg",
+    ]
+
+
+async def test_private_chat_photo_never_relays_caption_or_goes_to_public_group(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from src.bot import media_notify
+
+    state = notify.State(-100123, T0, T0, media_since=T0)
+    monkeypatch.setattr(notify, "load_state", lambda: state)
+    monkeypatch.setattr(media_notify.settings, "notify_admin_media", True)
+    group = SimpleNamespace(id=state.chat_id, type="supergroup", username="public", active_usernames=None)
+    bot = AsyncMock(return_value=group)
+    message = SimpleNamespace(bot=bot, date=T0, chat=SimpleNamespace(type="private"), caption="not shared",
+                              has_protected_content=False, photo=[SimpleNamespace(file_id="photo")])
+    await media_notify.chat_photo(message)
+    bot.send_photo.assert_not_awaited()
+    group.username = None
+    await media_notify.chat_photo(message)
+    bot.send_photo.assert_awaited_once_with(state.chat_id, "photo", caption="Загруженное фото", protect_content=True)

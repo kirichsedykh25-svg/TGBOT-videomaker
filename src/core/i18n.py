@@ -579,6 +579,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Фотостудия сейчас недоступна. Попробуйте открыть /photo позже.",
         "en": "The photo studio is unavailable. Try /photo again later.",
     },
+    "photo.admin_media_notice": {
+        "ru": "Загруженные фото и результаты доступны команде ClipLy в закрытом чате.",
+        "en": "The ClipLy team can see uploaded photos and results in a private chat.",
+    },
     "photo.open": {
         "ru": "<b>Фотостудия</b>\nВыберите пример или опишите, что хотите увидеть. Чтобы изменить своё фото, нажмите «+» внизу. Оригинал придёт в этот чат.",
         "en": "<b>Photo studio</b>\nChoose an example or describe what you want to see. Tap + to edit your own photo. You’ll get the full-size file here.",
