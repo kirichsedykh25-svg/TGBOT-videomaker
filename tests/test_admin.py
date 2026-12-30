@@ -15,7 +15,8 @@ from src.bot.middlewares.audit import OperationalAudit
 from src.db import admin, audit, repo
 from src.db.models import AdminAction, Job, JobStatus, Payment, User
 
-pytestmark = pytest.mark.anyio
+# В режиме asyncio_mode=auto тест и фикстура db должны работать в одном
+# цикле pytest-asyncio. Маркер anyio создавал второй цикл для asyncpg.
 
 
 async def test_first_purchase_counts_only_mature_cohort_and_confirmed_money(db):
