@@ -65,7 +65,7 @@ class AdminInput(StatesGroup):
     erase = State()
 
 
-_ANALYTICS = {"stats", "regs", "pays", "videos", "costs"}
+_ANALYTICS = {"stats", "regs", "pays", "videos"}
 _REEL_ACTIONS = {"reel", "reels_old", "reels_new"}
 _USER_ACTIONS = {"user", "history", "access", "grant", "message", "block", "unblock", "erase"}
 
@@ -131,9 +131,10 @@ async def navigate(callback: CallbackQuery, callback_data: AdminNav, state: FSMC
         or (action in _REEL_ACTIONS and not 0 < value < 2**128)
         or (action == "queue" and value not in range(3))
         or (action == "funnel" and value not in (0, 7, 30))
+        or (action == "costs" and value not in views.COST_PERIODS)
         or action not in _USER_ACTIONS | _ANALYTICS | _REEL_ACTIONS | {
             "home", "search", "users", "older", "newer", "queue", "audit", "reports_more", "reels", "funnel",
-            "grant_self",
+            "grant_self", "costs",
         }
     ):
         await callback.answer("Кнопка устарела. Откройте /admin.", show_alert=True)
@@ -191,6 +192,8 @@ async def _navigate(
             screen = views.extra_reports()
         elif action == "funnel":
             screen = await views.funnel(value or 30)
+        elif action == "costs":
+            screen = await views.costs(value)
         elif action == "reels":
             screen = await views.reels()
         elif action in {"reels_old", "reels_new"}:

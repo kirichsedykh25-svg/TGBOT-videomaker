@@ -1103,8 +1103,13 @@ async def funnel_report(days: int = 30) -> dict[str, int]:
     }
 
 
-async def cost_report(days: int = 7) -> list[dict[str, Any]]:
-    """Себестоимость по типам вызова — то, что надо мерить с первого дня (§7)."""
+async def cost_report(days: int | None = 7, *, job_only: bool = False) -> list[dict[str, Any]]:
+    """Записанные расходы по типу вызова и модели; None означает всю историю."""
+    where = []
+    if days is not None:
+        where.append(LLMCall.created_at > func.now() - func.make_interval(0, 0, 0, days))
+    if job_only:
+        where.append(LLMCall.job_id.is_not(None))
     async with session() as s:
         q = (
             select(
@@ -1116,7 +1121,7 @@ async def cost_report(days: int = 7) -> list[dict[str, Any]]:
                 func.sum(LLMCall.output_tokens).label("output_tokens"),
                 func.sum(LLMCall.cost_usd).label("cost_usd"),
             )
-            .where(LLMCall.created_at > func.now() - func.make_interval(0, 0, 0, days))
+            .where(*where)
             .group_by(LLMCall.prompt, LLMCall.model)
             .order_by(func.sum(LLMCall.cost_usd).desc())
         )

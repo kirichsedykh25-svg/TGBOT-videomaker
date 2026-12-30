@@ -13,7 +13,7 @@ from aiogram.types import Message, Update
 from src.bot.handlers import admin as panel, payments
 from src.bot.middlewares.audit import OperationalAudit
 from src.db import admin, audit, repo
-from src.db.models import AdminAction, Job, JobStatus, Payment, User
+from src.db.models import AdminAction, Job, JobStatus, LLMCall, Payment, User
 
 # В режиме asyncio_mode=auto тест и фикстура db должны работать в одном
 # цикле pytest-asyncio. Маркер anyio создавал второй цикл для asyncpg.
@@ -119,15 +119,31 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
     await repo.upsert_user(8, is_admin=True)
     await repo.upsert_user(9, is_admin=True)
     await repo.upsert_user(42, first_name="<Clip>", username="clip")
+    now = datetime.now(timezone.utc)
     async with repo.session() as session:
         owner = await session.get(User, 42)
-        owner.created_at = datetime.now(timezone.utc) - timedelta(days=10)
-        session.add(Job(user_id=42, kind="cover", status=JobStatus.RUNNING, stage="<stage>", progress=0.5))
-        session.add(Job(user_id=42, status=JobStatus.FAILED, error_code="worker_lost", error="private raw error"))
-        session.add(Job(user_id=42, kind="cover", status=JobStatus.DONE))
-        session.add(Job(user_id=42, status=JobStatus.DONE, version=2, result_duration=21,
-                        result_key="private/storage/key"))
-        session.add(Payment(user_id=42, telegram_charge_id="test", stars=0, tokens=23, rub=199, payload="test"))
+        owner.created_at = now - timedelta(days=10)
+        failed = Job(user_id=42, status=JobStatus.FAILED, error_code="worker_lost", error="private raw error")
+        done = Job(user_id=42, status=JobStatus.DONE, version=2, result_duration=21,
+                   result_key="private/storage/key", cost_usd=9)
+        session.add_all([
+            Job(user_id=42, kind="cover", status=JobStatus.RUNNING, stage="<stage>", progress=0.5),
+            Job(user_id=42, kind="cover", status=JobStatus.DONE),
+            failed, done,
+            Payment(user_id=42, telegram_charge_id="test", stars=0, tokens=23, rub=199, payload="test"),
+        ])
+        await session.flush()
+        session.add_all([
+            LLMCall(job_id=done.id, prompt="direct", tier="fast", model="<model>",
+                    cost_usd=0.125, created_at=now),
+            LLMCall(job_id=done.id, prompt="title", tier="fast", model="<model>",
+                    cost_usd=0.5, created_at=now - timedelta(days=14)),
+            LLMCall(job_id=done.id, prompt="old", tier="fast", model="old-model",
+                    cost_usd=0.25, created_at=now - timedelta(days=40)),
+            LLMCall(job_id=failed.id, prompt="direct", tier="fast", model="failed-model",
+                    cost_usd=0.1, created_at=now),
+            LLMCall(prompt="outside", tier="fast", model="not-a-generation", cost_usd=99, created_at=now),
+        ])
     actor = {"id": 9, "first_name": "Owner", "is_bot": False}
     bot_user = {"id": 123456, "first_name": "Test bot", "is_bot": True}
     private = {"id": actor["id"], "type": "private"}
@@ -181,8 +197,18 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         await send("/admin")
         assert "Админка ClipLy" in requests[-1].text
         assert [button.text for row in requests[-1].reply_markup.inline_keyboard for button in row] == [
-            "Пользователи", "Ролики", "Очередь · 1", "Воронка", "Отчёты", "Начислить себе +1\xa0000",
+            "Пользователи", "Ролики", "Очередь · 1", "Воронка", "Отчёты", "Расходы", "Начислить себе +1\xa0000",
         ]
+        await click(control("Расходы"))
+        assert "Расходы на генерации · Всё время" in requests[-1].text
+        assert "Учтено: <b>$0.975</b> · вызовов ИИ: 4" in requests[-1].text
+        assert "&lt;model&gt;: $0.625" in requests[-1].text and "not-a-generation" not in requests[-1].text
+        await click(control("7 дней"))
+        assert "Учтено: <b>$0.225</b> · вызовов ИИ: 2" in requests[-1].text
+        assert "failed-model: $0.100" in requests[-1].text
+        await click(control("30 дней"))
+        assert "Учтено: <b>$0.725</b> · вызовов ИИ: 3" in requests[-1].text
+        await click(control("‹ Главная"))
         await click(control("Ролики"))
         assert "0:21 · v2" in requests[-1].text and "№2" not in str(requests[-1].reply_markup)
         await click(control("№1 · <Clip>"))
@@ -259,10 +285,10 @@ async def test_admin_router_permissions_and_actions(db, monkeypatch):
         assert "Выдано вручную: 1\xa0500" in requests[-1].text
         await click(control("‹ Отчёты"))
         await click(control("Другие отчёты"))
-        await click(control("Расходы ИИ"))
-        assert "Расходы ИИ за 7 дней" in requests[-1].text
-        await click(control("‹ Другие отчёты"))
         assert "Другие отчёты" in requests[-1].text
+        # Старые сообщения с кнопкой «Расходы ИИ» открывают новый экран.
+        await click("adm:costs:0")
+        assert "Расходы на генерации · Всё время" in requests[-1].text
         await click("adm:unblock:42")
         await click(control("Разблокировать"))
         await click("adm:block:9")

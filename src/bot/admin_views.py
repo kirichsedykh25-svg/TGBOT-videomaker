@@ -1,7 +1,9 @@
 """Message and keyboard layouts for the private Telegram admin panel."""
 
+from collections import defaultdict
 from datetime import datetime, timezone
 from html import escape
+from math import fsum
 from uuid import UUID
 
 from aiogram.filters.callback_data import CallbackData
@@ -67,7 +69,7 @@ async def home() -> Screen:
         keyboard(
             [button("Пользователи", "users"), button("Ролики", "reels")],
             [button(f"Очередь{active}", "queue", 1 if running else 0), button("Воронка", "funnel")],
-            [button("Отчёты", "stats")],
+            [button("Отчёты", "stats"), button("Расходы", "costs")],
             [button(f"Начислить себе +{stats.num(ADMIN_START_TOKENS)}", "grant_self")],
         ),
     )
@@ -343,7 +345,6 @@ async def funnel(days: int) -> Screen:
 def extra_reports() -> Screen:
     return "<b>Другие отчёты</b>", keyboard(
         [button("Регистрации", "regs"), button("Статистика роликов", "videos")],
-        [button("Расходы ИИ", "costs")],
         [button("‹ Отчёты", "stats")],
     )
 
@@ -361,20 +362,53 @@ async def analytics(section: str) -> Screen:
             [button("Оплаты", "pays"), button("Журнал админов", "audit")],
             [button("Другие отчёты", "reports_more"), home_button()],
         )
-    if section == "costs":
-        rows = await repo.cost_report(days=7)
-        total = sum(float(row["cost_usd"] or 0) for row in rows)
-        details = [f"{escape(str(row['prompt']))}: {row['calls']} запросов · ${float(row['cost_usd'] or 0):.3f}"
-                   for row in rows[:15]]
-        if len(rows) > 15:
-            details.append(f"Показано 15 из {len(rows)} категорий.")
-        if not rows:
-            details.append("За этот период вызовов нет.")
-        text = "\n".join(["<b>Расходы ИИ за 7 дней</b>", f"Всего: ${total:.3f}", "", *details])
-    else:
-        text = await stats.report(section, with_commands=False)
+    text = await stats.report(section, with_commands=False)
     back = button("‹ Отчёты", "stats") if section == "pays" else button("‹ Другие отчёты", "reports_more")
     return text, keyboard([back])
+
+
+COST_PERIODS = {0: "Всё время", 7: "7 дней", 30: "30 дней"}
+
+
+def _usd(value: float) -> str:
+    return "&lt; $0.001" if 0 < value < 0.001 else f"${value:,.3f}".replace(",", " ")
+
+
+async def costs(days: int) -> Screen:
+    rows = await repo.cost_report(days=days or None, job_only=True)
+    per_model: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        per_model[row["model"]].append(row["cost_usd"] or 0)
+    ranked = sorted(
+        ((model, fsum(amounts)) for model, amounts in per_model.items()),
+        key=lambda entry: (-entry[1], entry[0]),
+    )
+    total = fsum(cost for _, cost in ranked)
+    calls = sum(row["calls"] for row in rows)
+
+    lines = [
+        f"<b>Расходы на генерации · {COST_PERIODS[days]}</b>",
+        "",
+        f"Учтено: <b>{_usd(total)}</b> · вызовов ИИ: {stats.num(calls)}",
+        "",
+    ]
+    if ranked:
+        lines.append("<b>По моделям</b>")
+        lines.extend(f"{escape(model)}: {_usd(cost)}" for model, cost in ranked[:8])
+        if len(ranked) > 8:
+            lines.append(f"Другие модели: {_usd(fsum(cost for _, cost in ranked[8:]))}")
+    else:
+        lines.append("За этот период нет записанных вызовов по задачам.")
+    lines.extend([
+        "",
+        "По журналу вызовов, включая неудачные задачи. "
+        "Распознавание речи, генерация изображений и серверы в эту сумму не входят.",
+    ])
+    return "\n".join(lines), keyboard(
+        [button(("↻ " if period == days else "") + name, "costs", period)
+         for period, name in COST_PERIODS.items()],
+        [home_button()],
+    )
 
 
 async def audit() -> Screen:
