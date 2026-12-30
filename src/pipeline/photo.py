@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 from PIL import Image, ImageDraw
 
+from src.core.photo_gallery import example_path
 from src.db.models import Job, JobStatus
 
 _API = "https://api.openai.com/v1/images"
@@ -63,6 +64,15 @@ def _edit_files(source: Path, strokes: list[dict]) -> dict[str, tuple[str, bytes
         if strokes:
             files["mask"] = ("mask.png", _mask(image.size, strokes), "image/png")
         return files
+
+
+def _reference_files(source: Path | None, spec: dict) -> list:
+    # The mask belongs to the first image. Never resolve a client URL or path.
+    parts = list(_edit_files(source, spec.get("strokes") or []).items()) if source else []
+    if spec.get("reference"):
+        with Image.open(example_path(spec["reference"]), formats=["WEBP"]) as ref:
+            parts.append(("image[]", ("example.png", _png(ref.convert("RGB")), "image/png")))
+    return parts
 
 
 PHOTO_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
@@ -199,13 +209,22 @@ async def make_photo(
             endpoint, params = "edits", {"data": fields, "files": parts}
         else:
             endpoint, params = "generations", {"json": fields}
-    elif spec["mode"] == "edit":
-        if source is None:
+    elif spec["mode"] in ("generate", "edit") and (spec["mode"] == "edit" or spec.get("reference")):
+        if (spec["mode"] == "edit") != (source is not None):
             raise PhotoError("photo_input")
         try:
-            files = await asyncio.to_thread(_edit_files, source, spec.get("strokes") or [])
+            files = await asyncio.to_thread(_reference_files, source, spec)
         except (OSError, ValueError, Image.DecompressionBombError):
             raise PhotoError("photo_input") from None
+        if spec.get("reference"):
+            guide = (
+                "Edit image 1. Preserve its subject and identity. Use image 2 only as a visual "
+                "reference for lighting, palette, atmosphere and framing. Do not transfer its identity."
+                if source else
+                "Create a new photograph inspired by the supplied example, not a duplicate. "
+                "Use its light, palette and framing. Follow the user's subject if specified."
+            )
+            fields["prompt"] = guide + "\n" + fields["prompt"]
         endpoint, params = "edits", {"data": fields, "files": files}
     elif spec["mode"] == "generate" and source is None:
         endpoint, params = "generations", {"json": fields}

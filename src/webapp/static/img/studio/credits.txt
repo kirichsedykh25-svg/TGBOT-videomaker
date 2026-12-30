@@ -8,4 +8,20 @@ night.webp https://images.unsplash.com/photo-1536098561742-ca998e48cbcc
 outdoor.webp https://images.unsplash.com/photo-1500530855697-b586d89ba3ee
 fashion.webp https://images.unsplash.com/photo-1529139574466-a303027c1d8b
 
-avatar.webp ClipLy project illustration from assets/bot/menu-ru.jpg, optimized for the Studio example only.
+avatar.webp Custom ClipLy host portrait generated with ImageGen for the Studio example only.
+neonface.webp https://images.unsplash.com/photo-1531746020798-e6953c6e8e04
+splash.webp https://images.unsplash.com/photo-1542291026-7eec264c27ff
+sea.webp https://images.unsplash.com/photo-1506929562872-bb421503ef21
+portrait2.webp https://images.unsplash.com/photo-1521119989659-a83eee488004
+scent.webp https://images.unsplash.com/photo-1541643600914-78b084683601
+paris.webp https://images.unsplash.com/photo-1502602898657-3e91760cbb34
+mist.webp https://images.unsplash.com/photo-1473448912268-2022ce9509d8
+car.webp https://images.unsplash.com/photo-1503376780353-7e6692767b70
+food.webp https://images.unsplash.com/photo-1484723091739-30a097e8f929
+bw.webp https://images.unsplash.com/photo-1531123897727-8f129e1688ce
+canyon.webp https://images.unsplash.com/photo-1519681393784-d120267933ba
+tokyo.webp https://images.unsplash.com/photo-1519501025264-65ba15a82390
+street.webp https://images.unsplash.com/photo-1517841905240-472988babdf9
+snow.webp https://images.unsplash.com/photo-1531366936337-7c912a4589a7
+house.webp https://images.unsplash.com/photo-1600585154340-be6161a56a0c
+coffee.webp https://images.unsplash.com/photo-1495474472287-4d71bcdd2085

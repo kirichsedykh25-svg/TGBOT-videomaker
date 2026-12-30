@@ -7,6 +7,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
 
+from src.core.photo_gallery import EXAMPLES
+
 MAX_POINTS = 5000
 Coordinate = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -23,6 +25,7 @@ class PhotoParams(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     prompt: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    reference: str | None = None
     size: Literal["auto", "1024x1024", "1024x1536", "1536x1024", "864x1536", "1536x864"]
     quality: Literal["auto", "low", "medium", "high"]
     output_format: Literal["png", "jpeg", "webp"]
@@ -30,6 +33,8 @@ class PhotoParams(BaseModel):
 
     @model_validator(mode="after")
     def _compatible(self) -> Self:
+        if "reference" in self.model_fields_set and self.reference not in EXAMPLES:
+            raise ValueError("unknown photo example")
         if "\0" in self.prompt:  # JSONB в PostgreSQL не допускает U+0000
             raise ValueError("invalid prompt")
         if self.background == "transparent" and self.output_format == "jpeg":

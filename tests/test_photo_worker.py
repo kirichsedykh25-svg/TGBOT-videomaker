@@ -529,3 +529,35 @@ def test_remote_retry_does_not_echo_sensitive_paths(monkeypatch, tmp_path, caplo
         store.exists_sync(key)
     assert key not in caplog.text + str(error.value)
     assert "12" in caplog.text and len(caplog.records) == store.TRIES
+
+
+@pytest.mark.parametrize("edited", [False, True])
+async def test_example_is_an_actual_image_after_any_masked_original(tmp_path, monkeypatch, edited):
+    from src.core.photo_gallery import example_path
+
+    spec = order(reference="film")
+    source = None
+    if edited:
+        source = tmp_path / "my.jpg"
+        source.write_bytes(picture("JPEG", (300, 450)))
+        spec.update(mode="edit", strokes=[{"points": [[.5, .5]], "width": .1}])
+    calls = transport(monkeypatch, image_reply(picture()))
+    await generate(spec, source)
+    request, = calls
+    assert request.url.path == "/v1/images/edits"
+    msg = BytesParser(policy=default).parsebytes(
+        f'Content-Type: {request.headers["content-type"]}\r\n\r\n'.encode() + request.content
+    )
+    parts = [(p.get_param("name", header="content-disposition"), p.get_payload(decode=True))
+             for p in msg.iter_parts()]
+    images = [Image.open(io.BytesIO(data)) for name, data in parts if name == "image[]"]
+    assert len(images) == 1 + int(edited)
+    with Image.open(example_path("film")) as ref:
+        assert images[-1].tobytes() == ref.convert("RGB").tobytes()
+    fields = dict(parts)
+    assert spec["prompt"].encode() in fields["prompt"]
+    assert "reference" not in fields
+    if edited:
+        assert Image.open(io.BytesIO(fields["mask"])).size == images[0].size == (300, 450)
+    else:
+        assert "mask" not in fields

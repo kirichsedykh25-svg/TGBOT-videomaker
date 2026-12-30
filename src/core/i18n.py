@@ -579,8 +579,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "The photo studio is unavailable. Try /photo again later.",
     },
     "photo.open": {
-        "ru": "<b>Фотостудия</b>\nВыберите пресет или напишите свой промпт. Чтобы изменить снимок, добавьте его в студии. Оригинал придёт в этот чат.",
-        "en": "<b>Photo studio</b>\nChoose a preset or write a prompt. To edit a photo, add it in the studio. You’ll get the full-size file here.",
+        "ru": "<b>Фотостудия</b>\nВыберите пример или опишите, что хотите увидеть. Чтобы изменить своё фото, нажмите «+» внизу. Оригинал придёт в этот чат.",
+        "en": "<b>Photo studio</b>\nChoose an example or describe what you want to see. Tap + to edit your own photo. You’ll get the full-size file here.",
     },
     "photo.caption": {
         "ru": "Фото готово. В файле — оригинал без сжатия Telegram.",

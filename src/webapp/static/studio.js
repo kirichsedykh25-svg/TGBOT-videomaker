@@ -1,20 +1,17 @@
 "use strict";
 
-// Studio drafts live only in this WebView. Upload a source only on explicit
-// photo submission; the motion draft never uses the API.
+// Only the file selected with + is uploaded immediately. The prompt, example
+// and mask are submitted together, once, on explicit confirmation.
 const studio = (() => {
   const ratios = [
     ["auto", ""], ["1024x1024", "1:1"], ["1024x1536", "2:3"], ["1536x1024", "3:2"],
     ["864x1536", "9:16"], ["1536x864", "16:9"],
   ];
-  const presets = ["portrait", "film", "outdoor", "warm", "fashion", "product"];
   const imagePath = name => "/static/img/studio/" + name + ".webp";
-  let promptText = "";
-  let mode = "preset", preset = presets[0], size = "auto", submitting = false;
-  let selecting = false, progress = "";
+  let mode = "gallery", category = "all", example = null, size = "auto";
+  let selecting = false, submitting = false, readingPhoto = false;
   let motionMode = "text", camera = "still";
   const source = { photo: null, motion: null };
-  let readingPhoto = false;
   const strokes = [];
   let avatarRefs;
   let drawing = null;
@@ -34,55 +31,59 @@ const studio = (() => {
     });
   }
 
-  function renderOptions() {
-    $("#photo-examples").replaceChildren(...presets.map(name =>
-      choice(name, [el("img", { alt: "", src: imagePath(name) }),
-        el("b", { text: tr("photo." + name) }), icon("check", 20, "lab-check")])));
-    markChoice($("#photo-examples"), preset);
-    $("#photo-ratios").replaceChildren(...ratios.map(([value, ratio]) => {
-      let shape = icon("expand", 17);
-      if (ratio) {
-        shape = el("span");
-        const [w, h] = ratio.split(":").map(Number);
-        shape.style.width = (17 * w / Math.max(w, h)) + "px";
-        shape.style.height = (17 * h / Math.max(w, h)) + "px";
-      }
-      const button = choice(value, [el("i", {}, shape), ratio || tr("photo.auto")]);
-      if (ratio) button.title = value.replace("x", " × ");
-      return button;
+  function renderGallery() {
+    const feed = $("#photo-examples");
+    const items = (state.boot.photo_examples || []).filter(item => category === "all" || item.group === category);
+    feed.replaceChildren(...items.map(({ id, title }, i) => {
+      const tile = choice(id, [
+        el("img", { alt: "", src: imagePath(id), loading: i < 6 ? "eager" : "lazy", decoding: "async" }),
+        el("b", { text: title }), icon("plus", 18, "add"), icon("check", 18, "checked"),
+      ]);
+      tile.setAttribute("aria-label", tr("photo.sample") + ": " + title);
+      return tile;
     }));
-    markChoice($("#photo-ratios"), size);
+    markChoice(feed, example?.id);
+  }
+
+  function renderOptions() {
+    $("#photo-filters").replaceChildren(...["all", "people", "nature", "city", "objects"].map(key =>
+      choice(key, tr("photo.filter." + key))));
+    markChoice($("#photo-filters"), category);
+    $("#photo-ratios").replaceChildren(...ratios.map(([value, ratio]) =>
+      el("option", { value, text: ratio || tr("photo.auto") })));
+    $("#photo-ratios").value = size;
+    if (example) example = state.boot.photo_examples?.find(item => item.id === example.id);
+    renderGallery();
   }
 
   function renderMode() {
     const edit = !!source.photo;
-    const custom = mode === "prompt";
-    const maskActive = edit && custom && selecting;
     markChoice($("#photo-modes"), mode);
     $("#avatar-panel").hidden = mode !== "avatar";
-    $('[data-screen="photo"] .lab-grid').hidden = mode === "avatar";
+    $("#photo-workspace").hidden = mode === "avatar";
     if (mode === "avatar") { updateCta(); return; }
-    $("#photo-ideas").hidden = custom;
-    $("#photo-compose").hidden = !custom;
-    $("#photo-presets-title").textContent = tr(edit ? "photo.looks" : "photo.ideas");
-    $("#photo-pick").hidden = edit;
+    $("#photo-ideas").hidden = mode !== "gallery" || selecting;
+    $("#photo-library").hidden = mode !== "mine" || selecting;
     $("#photo-preview").hidden = !edit;
-    $("#photo-select").hidden = !custom;
-    $("#photo-select").setAttribute("aria-expanded", String(maskActive));
-    $("#photo-select span").textContent = tr(maskActive ? "photo.whole" : "photo.select");
-    $("#photo-mask").hidden = $("#photo-tools").hidden = !maskActive;
+    $("#photo-editor").hidden = $("#photo-mask").hidden = !selecting;
+    $("#photo-select").setAttribute("aria-expanded", String(selecting));
     $("#photo-tip").hidden = true;
-    $("#photo-prompt-label").textContent = tr(edit ? "photo.change" : "photo.prompt");
-    $("#photo-prompt").placeholder = tr(edit ? "photo.edit_placeholder" : "photo.placeholder");
-    $("#photo-prompt").value = promptText;
+    $("#photo-example").hidden = !example;
+    if (example) {
+      $("#photo-example img").src = imagePath(example.id);
+      $("#photo-example span").textContent = example.title;
+      $("#photo-example").title = tr("photo.sample") + ": " + example.title;
+    }
+    markChoice($("#photo-examples"), example?.id);
+    $("#photo-pick").title = tr(edit ? "photo.replace" : "photo.pick");
+    $("#photo-pick").setAttribute("aria-label", $("#photo-pick").title);
+    $("#photo-prompt").placeholder = tr(example ? "photo.details" : edit ? "photo.edit_placeholder" : "photo.placeholder");
     updateMaskTools();
     updateCta();
   }
 
   function composedPrompt() {
-    if (mode === "prompt") return promptText.trim();
-    const subject = tr(source.photo ? "photo.preserve" : "photo.idea." + preset);
-    return subject + " " + tr("photo.style." + preset);
+    return $("#photo-prompt").value.trim() || (example ? tr(source.photo ? "photo.transfer" : "photo.similar") : "");
   }
 
   function updateCta() {
@@ -96,60 +97,82 @@ const studio = (() => {
       return;
     }
     const length = Array.from(composedPrompt()).length;
-    const over = length > 4000;
-    $("#photo-count").textContent = length + " / 4000";
+    $("#photo-count").hidden = length < 3600;
+    $("#photo-count").textContent = length + "/4000";
     $("#photo-clear").hidden = !$("#photo-prompt").value;
-    $("#photo-reading").hidden = !readingPhoto;
     const fileError = !!$("#photo-file-error").textContent;
-    $("#photo-dismiss").hidden = !fileError;
+    $("#photo-dismiss").hidden = !fileError || !!source.photo?.failed;
     $("#photo-dismiss").textContent = tr(source.photo ? "photo.keep" : "photo.skip");
-    $("#photo-notice").textContent = tr(!config?.enabled ? "photo.offline" : over ? "photo.too_long" : "photo.notice");
+    $("#photo-notice").textContent = tr(!config?.enabled ? "photo.offline" : length > 4000 ? "photo.too_long" : "photo.notice");
     $("#photo-go").disabled = !config?.enabled || submitting || readingPhoto || fileError || !!drawing ||
-      (!short && (!length || over));
-    const action = source.photo ? (mode === "preset" ? "photo.remake" : "photo.apply") : "photo.go";
-    $("#photo-action").textContent = submitting ? progress : tr(short ? "cta.topup" : action);
-    $("#photo-price").textContent = config?.enabled && !submitting ? tokensText(cost) : "";
+      (!short && (!length || length > 4000 || (source.photo && !source.photo.key)));
+    const action = source.photo ? "photo.change" : "photo.create";
+    $("#photo-action").textContent = tr(submitting ? "photo.busy" : short ? "cta.topup" : action);
+    $("#photo-price").textContent = config?.enabled && !submitting ? cost ? tokensText(cost) : tr("ref.free") : "";
   }
 
-  function showProgress(message) {
-    progress = message;
-    $("#photo-action").textContent = message;
+  function transfer(message, percent, failed = false) {
+    $("#photo-transfer").hidden = !message;
+    $("#photo-status").textContent = message;
+    $("#photo-retry").hidden = !failed;
+    const bar = $("#photo-progress");
+    bar.hidden = failed;
+    if (percent == null) bar.removeAttribute("value");
+    else bar.value = percent;
   }
 
-  // Only retry the unbilled upload. A lost /api/photos response may already mean
-  // a job was created, so that request must never be automatically replayed.
-  function uploadFile(file) {
+  function uploadFile(picture, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      picture.xhr = xhr;
       xhr.open("POST", "/api/edit-media");
       xhr.setRequestHeader("Authorization", "tma " + (initData || ""));
       xhr.responseType = "json";
       xhr.timeout = 90000;
       xhr.upload.onprogress = e => {
-        if (!e.lengthComputable) return;
-        showProgress(e.loaded === e.total ? tr("photo.saving")
-          : tr("photo.uploading", { n: Math.floor(e.loaded / e.total * 100) }));
+        if (!e.lengthComputable || !e.total) return;
+        const n = Math.floor(e.loaded / e.total * 100);
+        if (n === 100) onProgress(tr("photo.saving"));
+        else onProgress(tr("photo.uploading", { n }), n);
       };
       xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject({ status: 0 });
       xhr.onload = () => {
         if (xhr.status === 200 && xhr.response?.key) resolve(xhr.response.key);
         else reject({ status: xhr.status, data: xhr.response });
       };
-      xhr.send(file);
+      xhr.send(picture.file);
     });
   }
 
   async function uploadSource(picture) {
-    if (picture.key) return picture.key;
-    try {
-      picture.key = await uploadFile(picture.file);
-    } catch (e) {
-      if (![0, 408, 499, 500, 502, 503, 504].includes(e.status)) throw e;
-      showProgress(tr("photo.retrying"));
-      await new Promise(done => setTimeout(done, 650));
-      picture.key = await uploadFile(picture.file);
+    picture.failed = false;
+    $("#photo-file-error").textContent = "";
+    transfer(tr("photo.uploading", { n: 0 }));
+    updateCta();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const key = await uploadFile(picture, (message, n) => {
+          if (picture === source.photo && !readingPhoto) transfer(message, n);
+        });
+        if (picture !== source.photo) return;
+        picture.key = key;
+        transfer(tr("photo.uploaded"), 100);
+        break;
+      } catch (e) {
+        if (picture !== source.photo) return;
+        if (!attempt && [0, 408, 499, 500, 502, 503, 504].includes(e.status)) {
+          transfer(tr("photo.retrying"));
+          await new Promise(done => setTimeout(done, 650));
+          if (picture !== source.photo) return;
+          continue;
+        }
+        picture.failed = true;
+        transfer(e.data?.error || tr("photo.upload_failed"), null, true);
+      } finally {
+        picture.xhr = null;
+      }
     }
-    return picture.key;
+    updateCta();
   }
 
   async function submit() {
@@ -159,19 +182,18 @@ const studio = (() => {
     const picture = avatar ? null : source.photo;
     const body = avatar ? { mode } : { mode: picture ? "edit" : "generate", prompt: composedPrompt(), size,
       quality: "auto", output_format: "png", background: "auto" };
-    if (picture && mode === "prompt" && selecting && strokes.length) body.strokes = strokes;
+    if (!avatar && example) body.reference = example.id;
+    if (picture && strokes.length) body.strokes = strokes;
     submitting = true;
-    progress = picture && !picture.key ? tr("photo.uploading", { n: 0 }) : tr("photo.busy");
     const error = $(avatar ? "#avatar-error" : "#photo-error");
     error.textContent = "";
-    const controls = $(avatar ? "#avatar-inputs" : '[data-screen="photo"] .lab-grid');
+    const controls = $(avatar ? "#avatar-inputs" : "#photo-workspace");
     controls.inert = true;
     $("#photo-modes").inert = true;
     updateCta();
     try {
       if (avatar) await avatarRefs.upload(body);
-      if (picture) body.photo_key = await uploadSource(picture);
-      showProgress(tr("photo.busy"));
+      if (picture) body.photo_key = picture.key;
       const { job } = await api("/api/photos", { method: "POST", body });
       state.jobs = [job, ...state.jobs.filter(j => j.id !== job.id)];
       state.jobsLoaded = true;
@@ -183,9 +205,11 @@ const studio = (() => {
       } else loadJobs();
     } catch (e) {
       haptic("error");
-      const failedUpload = picture && !body.photo_key;
-      if (e.status === 410 && picture) picture.key = null;
-      const message = e.data?.error || tr(failedUpload ? "photo.upload_failed" : "photo.failed");
+      if (e.status === 410 && picture) {
+        picture.key = null;
+        void uploadSource(picture);
+      }
+      const message = e.data?.error || tr("photo.failed");
       error.textContent = message;
       if (state.screen !== "photo") toast(message);
       if (e.status === 402 && state.screen === "photo") {
@@ -256,7 +280,8 @@ const studio = (() => {
       ]);
       const remove = el("button", { type: "button", id: id + "-remove", class: "ref-remove", hidden: true }, icon("close", 18));
       const error = el("p", { class: "lab-warning", role: "alert" });
-      container.append(el("div", { class: "ref-field" }, [input, pick, remove, error]));
+      const meter = el("progress", { max: 100, hidden: true, "aria-labelledby": id + "-hint" });
+      container.append(el("div", { class: "ref-field" }, [input, pick, remove, meter, error]));
       let revision = 0, reading = false, file = null;
       function relabel() {
         pick.setAttribute("aria-label", tr(file ? "photo.replace" : "photo.pick") + ": " + tr(label));
@@ -295,24 +320,42 @@ const studio = (() => {
           update();
         }
       });
-      return { role, relabel, ready: () => !reading && (!required || !!file), file: () => file };
+      async function upload(body) {
+        if (!file) return;
+        const status = pick.querySelector("small");
+        meter.hidden = false;
+        meter.removeAttribute("value");
+        status.textContent = tr("photo.uploading", { n: 0 });
+        try {
+          // Materialize file-backed data before XHR (some WebViews invalidate
+          // the file handle when the native picker is dismissed).
+          const blob = new Blob([await file.arrayBuffer()], { type: file.type });
+          body[role + "_key"] = await uploadFile({ file: blob }, (message, n) => {
+            status.textContent = message;
+            if (n == null) meter.removeAttribute("value");
+            else meter.value = n;
+          });
+        } finally {
+          meter.hidden = true;
+          relabel();
+        }
+      }
+      return { relabel, ready: () => !reading && (!required || !!file), upload };
     });
     return {
       ready: () => fields.every(field => field.ready()),
       relabel: () => fields.forEach(field => field.relabel()),
       async upload(body) {
-        for (const field of fields) {
-          if (!field.file()) continue;
-          const { key } = await api("/api/edit-media", { method: "POST", raw: true, body: field.file() });
-          if (!key) throw new Error();
-          body[field.role + "_key"] = key;
-        }
+        for (const field of fields) await field.upload(body);
       },
     };
   }
 
   function setSource(kind, picture) {
-    if (source[kind]) URL.revokeObjectURL(source[kind].url);
+    if (source[kind]) {
+      source[kind].xhr?.abort();
+      URL.revokeObjectURL(source[kind].url);
+    }
     source[kind] = picture;
     $("#" + kind + "-file-error").textContent = "";
     if (kind === "motion") { renderMotionFrame(); return; }
@@ -324,12 +367,17 @@ const studio = (() => {
     $("#photo-tip").hidden = true;
     const image = $("#photo-image");
     if (picture) {
-      image.src = picture.url;
+      $("#photo-thumb").src = image.src = picture.url;
       const k = Math.min(1, 1400 / Math.max(picture.width, picture.height));
       const mask = $("#photo-mask");
       mask.width = Math.max(1, Math.round(picture.width * k));
       mask.height = Math.max(1, Math.round(picture.height * k));
-    } else image.removeAttribute("src");
+      void uploadSource(picture);
+    } else {
+      image.removeAttribute("src");
+      $("#photo-thumb").removeAttribute("src");
+      transfer("");
+    }
     renderMode();
   }
 
@@ -344,7 +392,7 @@ const studio = (() => {
         if (!file) return;
         const request = ++revision;
         $("#" + kind + "-file-error").textContent = "";
-        if (kind === "photo") { readingPhoto = true; updateCta(); }
+        if (kind === "photo") { readingPhoto = true; transfer(tr("photo.reading")); updateCta(); }
         try {
           const picture = await readPicture(file);
           if (request === revision) setSource(kind, picture);
@@ -352,7 +400,13 @@ const studio = (() => {
         } catch (e) {
           if (request === revision) {
             $("#" + kind + "-file-error").textContent = e.message;
-            if (kind === "photo") { readingPhoto = false; updateCta(); }
+            if (kind === "photo") {
+              readingPhoto = false;
+              if (source.photo?.failed) transfer(tr("photo.upload_failed"), null, true);
+              else if (source.photo?.key) transfer(tr("photo.uploaded"), 100);
+              else transfer(source.photo ? tr("photo.saving") : "");
+              updateCta();
+            }
           }
         } finally {
           if (request === revision) input.value = "";
@@ -363,10 +417,13 @@ const studio = (() => {
       $("#photo-file-error").textContent = "";
       updateCta();
     });
-    $("#photo-replace").addEventListener("click", () => $("#photo-input").click());
+    $("#photo-retry").addEventListener("click", () => {
+      if (source.photo?.failed && !readingPhoto) void uploadSource(source.photo);
+    });
   }
 
   function updateMaskTools() {
+    $("#photo-select span").textContent = tr(strokes.length ? "photo.brush" : "photo.mine");
     $("#photo-reset").disabled = $("#photo-undo").disabled = !strokes.length || !!drawing;
     $("#photo-hint").textContent = tr(strokes.length ? "photo.selected" : "photo.hint");
   }
@@ -472,7 +529,7 @@ const studio = (() => {
 
   function renderRecent() {
     const results = state.jobs.filter(j => isPhoto(j) && playable(j)).slice(0, 5);
-    $("#photo-library").hidden = !results.length;
+    $("#photo-empty").hidden = !!results.length;
     $("#photo-recent").replaceChildren(...results.map(job =>
       el("button", { type: "button", "aria-label": jobTitle(job) + " · " + jobSub(job),
         onclick: () => openPlayer(job) }, jobThumb(job))));
@@ -488,8 +545,10 @@ const studio = (() => {
       if (!response.ok) throw new Error();
       const picture = await readPicture(await response.blob());
       if (!button.isConnected) { URL.revokeObjectURL(picture.url); return; }
-      mode = "prompt";
-      promptText = "";
+      mode = "gallery";
+      example = null;
+      $("#photo-prompt").value = "";
+      resizePrompt();
       size = "auto";
       setSource("photo", picture);
       go("photo");
@@ -538,31 +597,55 @@ const studio = (() => {
     go("photo");
   }
 
+  function resizePrompt() {
+    const field = $("#photo-prompt");
+    field.style.height = "auto";
+    field.style.height = field.scrollHeight + "px";
+  }
+
+  function syncHeight() {
+    const viewport = window.visualViewport;
+    if (!viewport || viewport.scale !== 1) return;
+    $("#photo-workspace").parentElement.style.setProperty("--photo-height", viewport.height + "px");
+  }
+
   function init() {
+    window.visualViewport?.addEventListener("resize", syncHeight, { passive: true });
     avatarRefs = initReferences("avatar", updateCta);
     $("#avatar-entry").addEventListener("click", openAvatar);
     $('.hero[data-nav="photo"]').addEventListener("click", () => {
-      if (!submitting && mode === "avatar") mode = "preset";
+      if (!submitting && mode === "avatar") mode = "gallery";
     });
     $("#avatar-go").addEventListener("click", submit);
     select("#photo-modes", value => {
       mode = value;
+      selecting = false;
       $("#photo-error").textContent = "";
       renderMode();
+      resizePrompt();
     });
-    select("#photo-examples", value => {
-      preset = value;
+    select("#photo-filters", value => {
+      category = value;
+      renderGallery();
+      $("#photo-feed").scrollTop = 0;
+    });
+    function chooseExample(value) {
+      example = example?.id === value ? null : state.boot.photo_examples.find(item => item.id === value);
       $("#photo-error").textContent = "";
-      updateCta();
-    });
-    select("#photo-ratios", value => { size = value; });
-    $("#photo-select").addEventListener("click", () => {
+      renderMode();
+    }
+    select("#photo-examples", chooseExample);
+    $("#photo-unlink").addEventListener("click", () => chooseExample(null));
+    $("#photo-ratios").addEventListener("change", e => { size = e.target.value; });
+    function toggleEditor() {
       selecting = !selecting;
-      if (!selecting) $("#photo-reset").click();
       renderMode();
-    });
-    $("#photo-prompt").addEventListener("input", event => {
-      promptText = event.target.value;
+      $("#photo-feed").scrollTop = 0;
+    }
+    $("#photo-select").addEventListener("click", toggleEditor);
+    $("#photo-done").addEventListener("click", toggleEditor);
+    $("#photo-prompt").addEventListener("input", () => {
+      resizePrompt();
       $("#photo-error").textContent = "";
       updateCta();
     });
@@ -580,10 +663,12 @@ const studio = (() => {
 
   function render(screen) {
     if (screen === "video-gen") { renderMotion(); return; }
+    syncHeight();
     avatarRefs.relabel();
     renderOptions();
     renderMode();
     renderRecent();
+    resizePrompt();
   }
 
   return { init, render, updateCta, renderRecent, editResult, openAvatar, initReferences, orderLabel };

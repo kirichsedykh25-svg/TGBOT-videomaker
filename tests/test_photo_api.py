@@ -659,3 +659,24 @@ async def test_interrupted_cover_download_removes_private_partial(studio, ai_cov
     response = await client.get(url)
     assert response.status == 404 and job.result_key not in await response.text() + caplog.text
     assert not list((cfg.work_dir / "media-cache").iterdir())
+
+
+async def test_builtin_examples_are_local_and_reach_the_job(studio):
+    from src.core.photo_gallery import EXAMPLES, example_path
+
+    client, log, _ = studio
+    gallery = (await (await client.get("/api/bootstrap", headers=auth())).json())["photo_examples"]
+    assert len(gallery) >= 20
+    assert {item["id"] for item in gallery} == set(EXAMPLES)
+    for item in gallery:
+        with Image.open(example_path(item["id"]), formats=["WEBP"]) as image:
+            image.verify()
+    for value in ("../avatar", "https://example.org/test", "unknown", None, ["film"]):
+        r = await client.post("/api/photos", json=dict(ORDER, reference=value), headers=auth())
+        assert r.status == 400
+    assert not log.queued and not log.created
+    order = dict(ORDER, reference="film")
+    r = await client.post("/api/photos", json=order, headers=auth())
+    assert r.status == 200
+    assert (await r.json())["job"]["photo"] == order
+    assert log.created[0]["options"]["photo"] == order

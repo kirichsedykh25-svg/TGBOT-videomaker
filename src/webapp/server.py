@@ -55,6 +55,7 @@ from src.core import looks
 from src.core.geometry import load_metrics, metrics_for, space_width
 from src.core.i18n import LANGS, error_text, lang_of, stage_title, t, tokens_text, videos_word
 from src.core.options import ACCENTS, FONTS, JobOptions, available_switches, theme_label
+from src.core.photo_gallery import gallery
 from src.core.photo_request import (
     PHOTO_ORDER, EditPhoto, GeneratePhoto, StudioPhoto, current_upload,
     own_media_key as _own_media_key,
@@ -547,7 +548,7 @@ def _job_view(
     if view["kind"] == "photo":
         # Только параметры для повторной генерации: без ключа исходника и маски.
         spec = (job.options or {}).get("photo") or {}
-        view["photo"] = {key: spec.get(key) for key in GeneratePhoto.model_fields}
+        view["photo"] = {key: spec.get(key) for key in GeneratePhoto.model_fields if key in spec}
         view["image_url"] = None
     elif view["kind"] == "cover":
         spec = (job.options or {}).get("cover") if isinstance(job.options, dict) else None
@@ -874,6 +875,7 @@ async def bootstrap(request: web.Request) -> web.Response:
             # Экран «Обложка»: стили, цена, предел длины надписи.
             "cover": _cover_view(cfg, lang=lang),
             "photo": _photo_view(cfg),
+            "photo_examples": gallery(lang),
             # Цена версии ролика из редактора сцен (ноль — бесплатно).
             "edit_cost": cfg.tokens_per_edit if cfg.charges() else 0,
             # Куда ведут строки профиля: канал, поддержка, оферта. Пустая

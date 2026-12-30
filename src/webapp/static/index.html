@@ -253,10 +253,10 @@
         </section>
 
         <section class="screen lab" data-screen="photo" hidden>
-          <div class="lab-modes" id="photo-modes" role="group" data-i18n-aria="photo.modes">
-            <button type="button" data-value="preset"><svg width="18" height="18"><use href="#i-looks"/></svg><span data-i18n="photo.presets"></span></button>
-            <button type="button" data-value="prompt"><svg width="17" height="17"><use href="#i-pencil"/></svg><span data-i18n="photo.custom"></span></button>
-            <button type="button" data-value="avatar"><span data-i18n="photo.avatar"></span></button>
+          <div id="photo-modes" role="group" data-i18n-aria="photo.modes">
+            <button type="button" data-value="gallery" data-i18n="photo.examples"></button>
+            <button type="button" data-value="mine" data-i18n="photo.recent"></button>
+            <button type="button" data-value="avatar"><img src="/static/img/studio/avatar.webp" alt="" width="22" height="22"><span data-i18n="photo.avatar"></span></button>
           </div>
           <section id="avatar-panel" hidden>
             <div class="avatar-intro">
@@ -274,20 +274,22 @@
               <button type="button" id="avatar-go" class="lab-action" aria-describedby="avatar-notice" disabled></button>
             </div>
           </section>
-          <div class="lab-grid">
-            <div id="photo-source">
-              <input type="file" id="photo-input" accept="image/*" hidden />
-              <button type="button" class="lab-pick" id="photo-pick">
-                <svg width="23" height="23"><use href="#i-photo"/></svg>
-                <span><b data-i18n="photo.add"></b><small data-i18n="photo.optional"></small></span>
-                <svg width="21" height="21"><use href="#i-plus"/></svg>
-              </button>
-              <p class="lab-note" id="photo-reading" role="status" hidden data-i18n="photo.reading"></p>
-              <div id="photo-preview" hidden>
+          <div id="photo-workspace">
+            <div id="photo-feed">
+              <div id="photo-ideas">
+                <div id="photo-filters" role="group" data-i18n-aria="photo.filter"></div>
+                <p class="lab-note" id="photo-guide" data-i18n="photo.guide"></p>
+                <div class="lab-examples" id="photo-examples" role="group" aria-labelledby="photo-guide"></div>
+              </div>
+              <section id="photo-library" hidden>
+                <div id="photo-recent"></div>
+                <p class="lab-note" id="photo-empty" data-i18n="photo.empty"></p>
+                <button type="button" id="photo-all" data-i18n="photo.all"></button>
+              </section>
+              <section id="photo-editor" hidden>
                 <div class="lab-head">
-                  <h2 class="lab-label" data-i18n="photo.original"></h2>
-                  <button type="button" id="photo-replace" data-i18n="photo.replace"></button>
-                  <button type="button" id="photo-remove" data-i18n-aria="photo.remove"><svg width="18" height="18"><use href="#i-close"/></svg></button>
+                  <h2 class="lab-label" data-i18n="photo.select"></h2>
+                  <button type="button" id="photo-done" data-i18n="photo.done"></button>
                 </div>
                 <div class="lab-stage">
                   <div class="lab-image">
@@ -296,10 +298,7 @@
                     <span id="photo-tip" hidden></span>
                   </div>
                 </div>
-                <button type="button" id="photo-select" aria-controls="photo-tools" aria-expanded="false" hidden>
-                  <svg width="16" height="16"><use href="#i-pencil"/></svg><span></span>
-                </button>
-                <div id="photo-tools" hidden>
+                <div id="photo-tools">
                   <div class="lab-tools">
                     <label for="photo-brush" data-i18n="photo.brush"></label>
                     <input id="photo-brush" type="range" min="1" max="50" value="10" />
@@ -310,37 +309,53 @@
                   <p class="lab-note" id="photo-hint"></p>
                   <p class="lab-note" id="photo-keyboard" data-i18n="photo.keyboard"></p>
                 </div>
+              </section>
+            </div>
+            <div id="photo-compose">
+              <input type="file" id="photo-input" accept="image/*" hidden />
+              <div id="photo-attachments">
+                <div id="photo-preview" class="photo-attachment" hidden>
+                  <button type="button" id="photo-select" aria-controls="photo-editor" data-i18n-aria="photo.select">
+                    <img id="photo-thumb" alt=""><span data-i18n="photo.mine"></span>
+                    <svg width="13" height="13"><use href="#i-pencil"/></svg>
+                  </button>
+                  <button type="button" id="photo-remove" data-i18n-aria="photo.remove"><svg width="15" height="15"><use href="#i-close"/></svg></button>
+                </div>
+                <div class="photo-attachment" id="photo-example" hidden>
+                  <img alt=""><span></span>
+                  <button type="button" id="photo-unlink" data-i18n-aria="photo.unlink"><svg width="15" height="15"><use href="#i-close"/></svg></button>
+                </div>
               </div>
-              <p class="lab-warning" id="photo-file-error" role="alert"></p>
-              <button type="button" id="photo-dismiss" hidden></button>
-            </div>
-            <div id="photo-ideas">
-              <h2 class="lab-label" id="photo-presets-title"></h2>
-              <div class="lab-examples" id="photo-examples" role="group" aria-labelledby="photo-presets-title"></div>
-            </div>
-            <div class="lab-compose" id="photo-compose" hidden>
-              <label class="lab-label" for="photo-prompt" id="photo-prompt-label"></label>
-              <textarea rows="5" id="photo-prompt" maxlength="4000"></textarea>
-              <div class="lab-count"><button type="button" id="photo-clear" data-i18n-aria="photo.reset_prompt"><svg width="16" height="16"><use href="#i-close"/></svg></button><span id="photo-count"></span></div>
-            </div>
-            <div id="photo-shape">
-              <h2 class="lab-label" data-i18n="photo.ratio"></h2>
-              <div id="photo-ratios" class="lab-ratios" role="group" data-i18n-aria="photo.ratio"></div>
-            </div>
-            <div class="lab-order">
+              <div class="photo-transfer" id="photo-transfer" hidden>
+                <span role="status" id="photo-status"></span>
+                <button id="photo-retry" type="button" data-i18n="photo.retry" hidden></button>
+                <progress id="photo-progress" max="100" aria-labelledby="photo-status"></progress>
+              </div>
+              <div class="photo-message">
+                <p class="lab-warning" id="photo-file-error" role="alert"></p>
+                <button type="button" id="photo-dismiss" hidden></button>
+              </div>
               <p class="lab-warning" id="photo-error" role="alert"></p>
-              <button type="button" id="photo-go" class="lab-action" aria-describedby="photo-notice" disabled>
-                <svg width="20" height="20"><use href="#i-spark"/></svg><span id="photo-action" aria-live="polite"></span><span id="photo-price"></span>
-              </button>
+              <div class="photo-write">
+                <button type="button" id="photo-pick"><svg width="22" height="22"><use href="#i-plus"/></svg></button>
+                <textarea id="photo-prompt" rows="1" maxlength="4000" data-i18n-aria="photo.prompt"></textarea>
+                <button type="button" id="photo-clear" data-i18n-aria="photo.reset_prompt" hidden><svg width="16" height="16"><use href="#i-close"/></svg></button>
+              </div>
+              <div class="photo-footer">
+                <label class="photo-ratio"><svg width="16" height="16"><use href="#i-expand"/></svg>
+                  <select id="photo-ratios" data-i18n-aria="photo.ratio"></select>
+                  <svg width="12" height="12"><use href="#i-down"/></svg>
+                </label>
+                <span id="photo-count" hidden></span>
+                <button type="button" id="photo-go" aria-describedby="photo-notice" disabled>
+                  <span id="photo-action" aria-live="polite"></span>
+                  <span id="photo-price"></span>
+                  <svg width="17" height="17"><use href="#i-arrow"/></svg>
+                </button>
+              </div>
               <p class="lab-note" id="photo-notice"></p>
             </div>
           </div>
-          <section id="photo-library" hidden>
-            <div class="lab-head"><h2 class="lab-label" data-i18n="photo.recent"></h2>
-              <button type="button" id="photo-all" data-i18n="photo.all"></button>
-            </div>
-            <div id="photo-recent"></div>
-          </section>
         </section>
 
         <section class="screen lab" data-screen="video-gen" hidden>
