@@ -285,6 +285,8 @@ class Settings(BaseSettings):
     visuals_llm: bool = True
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
+    # Фотостудия Mini App: независимо от моделей для вставок и режиссуры.
+    photo_model: str = "gpt-image-2.5-flare"
     # 09.12.2026 владелец: «можешь улучшить модельку, чтобы не жалеть на
     # качестве, прям вообще на токены не смотри» — графику ставит сильная модель
     # с размышлениями вместо младшей gpt-6-luna. Откат без выкладки:
@@ -737,6 +739,8 @@ class Settings(BaseSettings):
     tokens_per_edit: int = Field(default=4, ge=0)
     # Обложка для ролика (кадр + надпись в стиле). Ноль — бесплатно.
     tokens_per_cover: int = Field(default=5, ge=0)
+    # Создание фото и редактирование стоят одинаково.
+    tokens_per_photo: int = Field(default=5, ge=0)
     # Пакеты токенов. Своё имя, а не прежнее STAR_PACKAGES: старое значение на
     # сервере («1 → 50 ⭐») продавало бы теперь ОДИН ТОКЕН за 50 звёзд.
     # В .env — JSON-список: [{"tokens":240,"stars":879,"rub":1290}, …].

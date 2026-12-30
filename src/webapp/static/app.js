@@ -12,6 +12,90 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 // Тексты интерфейса. Язык приходит с сервера (`user.lang`) и меняется в шапке и в профиле.
 const I18N = {
   ru: {
+    "photo.title": "Фотостудия", "photo.reset_prompt": "Очистить описание",
+    "photo.tag": "Создание и ретушь",
+    "photo.create": "Создать",
+    "photo.edit": "Изменить",
+    "photo.edit_again": "Изменить фото",
+    "photo.modes": "Режим фото",
+    "photo.ideas": "Идеи для старта",
+    "photo.portrait": "Портрет",
+    "photo.product": "Предметы",
+    "photo.night": "Город",
+    "photo.idea.portrait": "Крупный портрет на лавандовом фоне. Холодный синий свет сбоку, мягкие тени, естественная текстура кожи.",
+    "photo.idea.product": "Минималистичные белые часы на молочном фоне, съёмка сверху. Мягкая тень уходит по диагонали вниз.",
+    "photo.idea.night": "Вечерний Токио после дождя. Огни отражаются в реке, на горизонте красная башня и облака цвета персика.",
+    "photo.prompt": "Описание",
+    "photo.placeholder": "Что на снимке? Опишите свет, детали и настроение…",
+    "photo.change": "Что изменить?",
+    "photo.edit_placeholder": "Замените фон на морское побережье, сохраните естественный свет…",
+    "photo.appearance": "Стиль",
+    "photo.plain": "Без стиля",
+    "photo.analog": "Плёнка",
+    "photo.film": "Неон",
+    "photo.warm": "Моно",
+    "photo.rose": "Яркий",
+    "photo.style.analog": "Тёплая аналоговая плёнка, мелкое зерно, мягкий контраст.",
+    "photo.style.film": "Как на ночной киноплёнке: синие и розовые неоновые блики, глубокие тени.",
+    "photo.style.warm": "Чёрно-белая фотография с выразительным светотеневым рисунком.",
+    "photo.style.rose": "Чистые насыщенные цвета, яркий солнечный свет, выразительный контраст.",
+    "photo.ratio": "Пропорции",
+    "photo.auto": "Авто",
+    "photo.quality": "Качество",
+    "photo.low": "Быстро",
+    "photo.medium": "Среднее",
+    "photo.high": "Высокое",
+    "photo.file": "Файл",
+    "photo.background": "Фон",
+    "photo.opaque": "Сплошной",
+    "photo.transparent": "Прозрачный",
+    "photo.transparency": "Для прозрачности выберите PNG или WebP.",
+    "photo.original": "Исходное фото",
+    "photo.pick": "Добавить фото",
+    "photo.types": "JPEG, PNG, WebP · до 8 МБ",
+    "photo.bad_file": "Нужен файл JPEG, PNG или WebP до 8 МБ и 40 Мп.",
+    "photo.replace": "Заменить",
+    "photo.remove": "Удалить",
+    "photo.brush": "Кисть", "photo.keyboard": "Стрелки двигают кисть, пробел наносит штрих.",
+    "photo.undo": "Отменить штрих",
+    "photo.reset": "Сбросить выделение",
+    "photo.hint": "Закрасьте область кистью или оставьте всё фото для правки.",
+    "photo.selected": "ИИ может изменить и детали за границей выделения.",
+    "photo.max_mask": "Лимит выделения. Отмените штрих или увеличьте кисть.",
+    "photo.notice": "Описание и исходное фото обрабатывает OpenAI.",
+    "photo.offline": "Генерация фото пока недоступна. Можно подготовить описание и настройки.",
+    "photo.too_long": "Сократите описание: со стилем нужно не больше 4000 символов.",
+    "photo.go": "Создать фото",
+    "photo.apply": "Применить правки",
+    "photo.busy": "Отправляем…",
+    "photo.failed": "Не удалось отправить фото. Проверьте подключение и попробуйте снова.",
+    "photo.queued": "Фото в работе. Оригинал придёт в чат.",
+    "photo.ready": "Фото готово",
+    "photo.created": "Фото по описанию",
+    "photo.edited": "Обработка фото",
+    "photo.error": "Не удалось создать фото",
+    "photo.recent": "Мои фото",
+    "photo.expired": "Не удалось открыть фото. Обновите результаты.",
+    "jobs.photos": "Фото", "photo.progress": "в обработке",
+    "motion.title": "ИИ-видео",
+    "motion.tag": "Генерация видео",
+    "motion.soon": "Скоро",
+    "motion.mode": "Источник видео",
+    "motion.text": "Из текста",
+    "motion.image": "Из фото",
+    "motion.sample": "Пример кадра",
+    "motion.frame": "Первый кадр",
+    "motion.local": "Это черновик. Фото и описание остаются на устройстве, токены не списываются.",
+    "motion.prompt": "Сцена и движение",
+    "motion.placeholder": "По дороге едет кабриолет, пыль поднимается над асфальтом…",
+    "motion.camera": "Движение камеры",
+    "motion.still": "Статика",
+    "motion.in": "Наезд",
+    "motion.out": "Отъезд",
+    "motion.pan": "Панорама",
+    "motion.duration": "Длительность",
+    "motion.seconds": "{n} с",
+    "motion.go": "Создать видео · скоро",
     theme: "Сменить тему", back: "Назад", forward: "Вперёд", close: "Закрыть",
     "nav.home": "Главная", "nav.invite": "Рефералка", "nav.studio": "Студия", "nav.edit": "Монтаж", "nav.videos": "Результаты",
     "nav.tariffs": "Тарифы", "nav.profile": "Профиль", "nav.collapse": "Свернуть панель",
@@ -255,6 +339,90 @@ const I18N = {
     "blocker.manual": "Закройте это окно и отправьте /start в чат с ботом.",
   },
   en: {
+    "photo.title": "Photo studio", "photo.reset_prompt": "Clear prompt",
+    "photo.tag": "Create & retouch",
+    "photo.create": "Create",
+    "photo.edit": "Edit",
+    "photo.edit_again": "Edit photo",
+    "photo.modes": "Photo mode",
+    "photo.ideas": "Ideas to try",
+    "photo.portrait": "Portrait",
+    "photo.product": "Product",
+    "photo.night": "City",
+    "photo.idea.portrait": "Close-up portrait against a lavender backdrop. Cool blue side lighting, soft shadows, natural skin texture.",
+    "photo.idea.product": "Minimal white watch on an ivory surface, shot from above. A soft shadow falls diagonally across the frame.",
+    "photo.idea.night": "Tokyo after an evening shower. City lights reflected in the river, a red tower on the horizon and peach-coloured clouds.",
+    "photo.prompt": "Prompt",
+    "photo.placeholder": "Describe the subject, light, details and mood…",
+    "photo.change": "What should change?",
+    "photo.edit_placeholder": "Replace the background with a rocky coast. Keep the natural lighting…",
+    "photo.appearance": "Style",
+    "photo.plain": "None",
+    "photo.analog": "Film",
+    "photo.film": "Neon",
+    "photo.warm": "Mono",
+    "photo.rose": "Vivid",
+    "photo.style.analog": "Warm analogue film, fine grain, soft contrast.",
+    "photo.style.film": "Like a night shot on film: blue and pink neon reflections, deep shadows.",
+    "photo.style.warm": "Black and white photography with sculpted highlights and shadows.",
+    "photo.style.rose": "Rich, pure colours, bright sunlight and vivid contrast.",
+    "photo.ratio": "Aspect ratio",
+    "photo.auto": "Auto",
+    "photo.quality": "Quality",
+    "photo.low": "Fast",
+    "photo.medium": "Medium",
+    "photo.high": "High",
+    "photo.file": "File type",
+    "photo.background": "Background",
+    "photo.opaque": "Opaque",
+    "photo.transparent": "Transparent",
+    "photo.transparency": "Choose PNG or WebP for transparency.",
+    "photo.original": "Source photo",
+    "photo.pick": "Add photo",
+    "photo.types": "JPEG, PNG, WebP · up to 8 MB",
+    "photo.bad_file": "Choose a JPEG, PNG or WebP up to 8 MB and 40 MP.",
+    "photo.replace": "Replace",
+    "photo.remove": "Remove",
+    "photo.brush": "Brush", "photo.keyboard": "Move with arrow keys. Press Space to paint.",
+    "photo.undo": "Undo stroke",
+    "photo.reset": "Clear selection",
+    "photo.hint": "Paint an area to edit, or leave the whole photo unmarked.",
+    "photo.selected": "AI may also change details outside your selection.",
+    "photo.max_mask": "Selection limit reached. Undo a stroke or use a bigger brush.",
+    "photo.notice": "OpenAI processes the prompt and any source photo.",
+    "photo.offline": "Photo generation is unavailable. You can still prepare a prompt and settings.",
+    "photo.too_long": "Shorten the prompt. It can be up to 4,000 characters including the style.",
+    "photo.go": "Create photo",
+    "photo.apply": "Apply edits",
+    "photo.busy": "Submitting…",
+    "photo.failed": "Couldn’t submit your photo. Check your connection and try again.",
+    "photo.queued": "Photo queued. The original will arrive in chat.",
+    "photo.ready": "Your photo is ready",
+    "photo.created": "Generated photo",
+    "photo.edited": "Photo edit",
+    "photo.error": "Photo creation failed",
+    "photo.recent": "My photos",
+    "photo.expired": "Can’t open this photo. Refresh your results.",
+    "jobs.photos": "Photos", "photo.progress": "processing",
+    "motion.title": "AI video",
+    "motion.tag": "Video generation",
+    "motion.soon": "Coming soon",
+    "motion.mode": "Video source",
+    "motion.text": "From text",
+    "motion.image": "From photo",
+    "motion.sample": "Example frame",
+    "motion.frame": "First frame",
+    "motion.local": "This is a draft. The image and prompt stay on your device. No tokens are spent.",
+    "motion.prompt": "Scene and motion",
+    "motion.placeholder": "A convertible drives down the highway, dust rising from the road…",
+    "motion.camera": "Camera movement",
+    "motion.still": "Static",
+    "motion.in": "Push in",
+    "motion.out": "Pull back",
+    "motion.pan": "Pan",
+    "motion.duration": "Duration",
+    "motion.seconds": "{n} sec",
+    "motion.go": "Create video · coming soon",
     theme: "Toggle theme", back: "Back", forward: "Forward", close: "Close",
     "nav.home": "Home", "nav.invite": "Referrals", "nav.studio": "Studio", "nav.edit": "Editor", "nav.videos": "Results",
     "nav.tariffs": "Pricing", "nav.profile": "Profile", "nav.collapse": "Collapse sidebar",
@@ -499,12 +667,12 @@ const I18N = {
   },
 };
 
-const SCREENS = ["home", "invite", "studio", "edit", "editor", "cover", "videos", "tariffs", "profile"];
+const SCREENS = ["home", "invite", "studio", "edit", "editor", "cover", "photo", "video-gen", "videos", "tariffs", "profile"];
 // Вкладки нижней панели. У них в шапке логотип, тема, уведомления и баланс;
 // у вложенных экранов (монтаж, тарифы) — «назад» и название.
 const ROOT_SCREENS = ["home", "invite", "studio", "videos", "profile"];
 // Какая вкладка подсвечена на вложенном экране: монтаж открывают из «Студии».
-const NAV_OF = { edit: "studio", cover: "studio" };
+const NAV_OF = { photo: "studio", "video-gen": "studio", edit: "studio", cover: "studio" };
 // Старые имена вкладок: бот присылает кнопки с `?screen=balance`.
 const SCREEN_ALIASES = { balance: "tariffs" };
 
@@ -2536,6 +2704,7 @@ async function uploadAndStart() {
 // ------------------------------------------------------------------ «Главная»
 
 function jobTitle(j) {
+  if (j && isPhoto(j)) return tr(j.photo?.mode === "edit" ? "photo.edited" : "photo.created");
   if (j && j.kind === "cover") return tr("cover.title");
   const title = tr("jobs.reel");
   // Версия из редактора сцен называет себя: «Монтаж · версия 3».
@@ -2551,8 +2720,36 @@ function fmtDay(iso) {
   return iso ? new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "long" }) : "";
 }
 
+// Та же кривая, что в core.progress.display_progress у бота. Оценка
+// замедляется у границы этапа и не заменяет замеры самого кодировщика.
 function jobPercent(j) {
-  return Math.max(0, Math.min(99, Math.round((j.progress || 0) * 100)));
+  const measured = j.progress || 0;
+  const motion = j.progress_motion;
+  let share = measured;
+  if (motion) {
+    j.receivedAt ??= performance.now();
+    const age = Math.max(0, motion.age + (performance.now() - j.receivedAt) / 1000);
+    share = Math.max(measured, motion.start + (motion.end - motion.start) * age / (age + motion.scale));
+  }
+  const value = Math.max(j.percentFloor || 0, Math.min(99.9, Math.round(share * 1000) / 10));
+  const approx = value > Math.round(measured * 1000) / 10;
+  const label = (approx ? "≈" : "") + value.toLocaleString(locale());
+  return { value, label };
+}
+
+function updateJobProgress(row, j) {
+  const { value, label } = jobPercent(j);
+  const stage = j.stage || tr(isPhoto(j) ? "photo.progress" : "status.running");
+  const detail = Number.isFinite(j.stage_progress) ? ` · ${Math.round(j.stage_progress * 100)}%` : "";
+  const total = tr("jobs.total", { p: label });
+  row.querySelector(".list-row__text .muted").textContent = j.step && j.steps
+    ? tr("jobs.step", { n: j.step, m: j.steps }) : tr(isPhoto(j) ? "photo.progress" : "status.running");
+  row.querySelector(".job-stage span").textContent = stage + detail;
+  row.querySelector(".job-stage b").textContent = total;
+  const bar = row.querySelector(".bar");
+  bar.setAttribute("aria-valuenow", value);
+  bar.setAttribute("aria-valuetext", total);
+  bar.firstChild.style.width = value + "%";
 }
 
 function elapsedClock(seconds) {
@@ -2573,6 +2770,12 @@ function jobClock(j) {
 
 function updateJobClocks() {
   if (document.hidden) return;
+  for (const node of $$("[data-job-progress]")) {
+    const j = state.jobs.find((item) => item.id === node.dataset.jobProgress);
+    if (j?.status !== "running") continue;
+    if (node.classList.contains("job-row")) updateJobProgress(node, j);
+    else node.textContent = jobSub(j);
+  }
   for (const node of $$("[data-job-clock]")) {
     const j = state.jobs.find((item) => item.id === node.dataset.jobClock);
     if (j && isActive(j) && Number.isFinite(j.elapsed_seconds)) node.textContent = jobClock(j);
@@ -2588,7 +2791,7 @@ function jobTimer(j) {
 
 function jobSub(j) {
   if (j.status === "queued") return tr("status.queued");
-  if (j.status === "running") return `${jobPercent(j)}% · ${j.stage || tr("status.running")}`;
+  if (j.status === "running") return `${jobPercent(j).label}% · ${j.stage || tr(isPhoto(j) ? "photo.progress" : "status.running")}`;
   const parts = [fmtClock(j.created_at)];
   if (j.status !== "done") parts.push(tr(`status.${j.status}`));
   else if (j.purged) parts.push(tr("jobs.purged_short"));
@@ -2611,7 +2814,7 @@ function thumbOf(j) {
 }
 
 function jobThumb(j) {
-  const box = el("span", { class: "thumb" }, [icon(isActive(j) ? "clock" : "film", 20)]);
+  const box = el("span", { class: isImage(j) ? "thumb thumb--image" : "thumb" }, [icon(isActive(j) ? "clock" : isImage(j) ? "photo" : "film", 20)]);
   const url = thumbOf(j);
   if (url) {
     const img = el("img", { src: url, alt: "", loading: "lazy", decoding: "async" });
@@ -2624,7 +2827,9 @@ function jobThumb(j) {
 }
 
 const isCover = (j) => j.kind === "cover";
-const playable = (j) => j.status === "done" && !!(isCover(j) ? j.image_url : j.video_url) && !j.purged;
+const isPhoto = (j) => j.kind === "photo";
+const isImage = (j) => isCover(j) || isPhoto(j);
+const playable = (j) => j.status === "done" && !!(isImage(j) ? j.image_url : j.video_url) && !j.purged;
 
 // Нажатие на ролик: готовый открывается в плеере, остальные ведут в «Результаты».
 function openJob(j) {
@@ -2653,10 +2858,14 @@ async function sendToChat(j, btn) {
 function downloadJob(j) {
   j = state.jobs.find((item) => item.id === j.id) || j;
   haptic();
-  const mediaUrl = isCover(j) ? j.image_url : j.video_url;
+  const mediaUrl = isImage(j) ? j.image_url : j.video_url;
   if (!mediaUrl) return;
-  const url = new URL(`${mediaUrl}&dl=1`, location.href).href;
-  const name = `ClipLy-${String(j.id).slice(0, 8)}${j.watermarked ? "-trial" : ""}.${isCover(j) ? "jpg" : "mp4"}`;
+  const target = new URL(mediaUrl, location.href);
+  target.searchParams.set("dl", "1");
+  const url = target.href;
+  const photoExt = { jpeg: "jpg", png: "png", webp: "webp" }[j.photo?.output_format] || "png";
+  const ext = isPhoto(j) ? photoExt : isCover(j) ? "jpg" : "mp4";
+  const name = `ClipLy-${String(j.id).slice(0, 8)}${j.watermarked ? "-trial" : ""}.${ext}`;
   try {
     if (tg && tg.downloadFile && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
       tg.downloadFile({ url, file_name: name });
@@ -2743,7 +2952,7 @@ function maybeTrialOffer() {
     state.trialTarget = null;
     try { localStorage.removeItem(trialTargetKey()); } catch (_) {}
   }
-  const ready = state.jobs.filter((j) => playable(j) && j.watermarked && !isCover(j));
+  const ready = state.jobs.filter((j) => playable(j) && j.watermarked && !isImage(j));
   if (!ready.length || state.trialPrompted) return;
   const key = `cliply-trial-offer-v1:${state.boot.user.id}`;
   try { if (localStorage.getItem(key)) { state.trialPrompted = true; return; } } catch (_) {}
@@ -2757,13 +2966,20 @@ function openPlayer(j) {
   j = state.jobs.find((item) => item.id === j.id) || j;
   haptic();
   openSheet(jobTitle(j), [
-    isCover(j)
-      ? el("img", { class: "player", src: j.image_url, alt: (j.cover && j.cover.text) || tr("cover.title") })
+    isImage(j)
+      ? el("img", { class: isPhoto(j) ? "player lab-result" : "player", src: j.image_url, alt: j.cover?.text || jobTitle(j) })
       // `#t=0.1` — пока ролик не запущен, плеер показывает кадр, а не чёрный прямоугольник.
       : el("video", { class: "player", src: `${j.video_url}#t=0.1`, controls: true, playsinline: true, preload: "metadata" }),
     el("p", { class: "muted small player__meta", text: jobSub(j) }),
+    isPhoto(j) && j.photo ? el("details", { class: "lab-details" }, [
+      el("summary", { text: [tr("photo.prompt"), j.photo.size === "auto" ? null : j.photo.size,
+        j.photo.output_format?.toUpperCase()].filter(Boolean).join(" · ") }),
+      el("p", { text: j.photo.prompt }),
+    ]) : null,
     j.watermarked ? el("div", { class: "trial-inline", text: tr("trial.pay_hint") }) : null,
     el("div", { class: "player__actions" }, [
+      isPhoto(j) ? el("button", { class: "btn-soft", type: "button", text: tr("photo.edit_again"),
+        onclick: (ev) => studio.editResult(j, ev.currentTarget) }) : null,
       j.watermarked ? el("button", { class: "cta cta--slim", type: "button", onclick: () => openTrialUpsell(j) }, [
         el("span", { class: "cta__title", text: tr("trial.unlock") }),
       ]) : null,
@@ -2801,7 +3017,10 @@ function renderHome() {
   box.replaceChildren(...recent.map((j) =>
     el("button", { class: "list-row", type: "button", onclick: () => openJob(j) }, [
       jobThumb(j),
-      el("span", { class: "list-row__text" }, [el("b", { text: jobTitle(j) }), el("span", { class: "muted", text: jobSub(j) })]),
+      el("span", { class: "list-row__text" }, [
+        el("b", { text: jobTitle(j) }),
+        el("span", { class: "muted", text: jobSub(j), "data-job-progress": j.status === "running" && j.id }),
+      ]),
       jobTimer(j) || el("span", { class: "more-btn", "aria-hidden": "true" }, [icon("more", 18)]),
     ])));
 }
@@ -2812,7 +3031,7 @@ function renderHome() {
 // после загрузки картинки — до неё (и если кадра нет) виден нарисованный.
 function renderStudio() {
   const phone = $("#studio-phone");
-  const last = state.jobs.find((j) => j.thumb_url && !isCover(j));
+  const last = state.jobs.find((j) => j.thumb_url && !isImage(j));
   const url = last ? thumbOf(last) : "";
   // Стопка у строки «Обложка» — превью первых трёх стилей.
   const stack = $("#cover-stack");
@@ -2838,8 +3057,9 @@ function renderStudio() {
 
 const JOB_FILTERS = {
   all: () => true,
-  reels: (j) => !isCover(j),
-  covers: (j) => isCover(j),
+  reels: (j) => !isImage(j),
+  photos: isPhoto,
+  covers: isCover,
 };
 
 function renderJobFilter() {
@@ -2861,10 +3081,11 @@ function renderJobs() {
   const jobs = state.jobs.filter(JOB_FILTERS[state.jobsFilter]);
   if (!jobs.length) {
     const none = !state.jobs.length;
+    const photos = state.jobsFilter === "photos";
     box.replaceChildren(el("div", { class: "card empty" }, [
-      el("b", { text: tr(none ? "jobs.empty" : "jobs.empty_filter") }),
-      none ? el("p", { class: "muted", text: tr("jobs.empty_hint") }) : null,
-      el("button", { class: "btn-soft", type: "button", text: tr("jobs.to_edit"), onclick: () => go("edit") }),
+      el("b", { text: tr(none && !photos ? "jobs.empty" : "jobs.empty_filter") }),
+      none && !photos ? el("p", { class: "muted", text: tr("jobs.empty_hint") }) : null,
+      el("button", { class: "btn-soft", type: "button", text: tr(photos ? "photo.go" : "jobs.to_edit"), onclick: () => go(photos ? "photo" : "edit") }),
     ]));
     return;
   }
@@ -2885,12 +3106,9 @@ function renderJobs() {
 // Строка «Результатов»: миниатюра, название, срок хранения и кнопка «прислать
 // в чат». У ролика в работе под строкой — этап и полоса, у упавшего — причина.
 function jobRow(j) {
-  const subtitle = j.status === "running"
-    ? (j.step && j.steps ? tr("jobs.step", { n: j.step, m: j.steps }) : tr("status.running"))
-    : jobSub(j);
   const text = el("span", { class: "list-row__text" }, [
     el("b", { text: jobTitle(j) }),
-    el("span", { class: "muted", text: subtitle }),
+    el("span", { class: "muted", text: j.status === "running" ? "" : jobSub(j) }),
   ]);
   const ready = playable(j);
   const main = ready
@@ -2911,23 +3129,19 @@ function jobRow(j) {
   }
   const more = [];
   if (j.status === "running") {
-    const percent = jobPercent(j);
-    const stage = j.stage || tr("status.running");
-    const detail = Number.isFinite(j.stage_progress) ? ` · ${Math.round(j.stage_progress * 100)}%` : "";
-    more.push(el("div", { class: "job-stage" }, [
-      el("span", { text: stage + detail }),
-      el("b", { text: tr("jobs.total", { p: percent }) }),
-    ]));
+    row.dataset.jobProgress = j.id;
+    more.push(el("div", { class: "job-stage" }, [el("span"), el("b")]));
     more.push(el("div", {
-      class: "bar", role: "progressbar", "aria-label": tr("jobs.overall"), "aria-valuenow": percent,
-    }, [el("i", { style: `width:${percent}%` })]));
+      class: "bar", role: "progressbar", "aria-label": tr("jobs.overall"),
+    }, [el("i")]));
   } else if (j.status === "failed") {
     if (j.error) more.push(el("div", { class: "muted", text: j.error }));
-    if (pays()) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
+    if (pays() && (!isPhoto(j) || state.boot.photo?.cost)) more.push(el("div", { class: "muted", text: tr("jobs.refunded") }));
   } else if (j.purged) {
     more.push(el("div", { class: "muted", text: tr("jobs.purged") }));
   }
   if (more.length) row.append(el("div", { class: "job-row__more" }, more));
+  if (j.status === "running") updateJobProgress(row, j);
   return row;
 }
 
@@ -2969,14 +3183,17 @@ function openNotifications() {
   }
   openSheet(tr("notif.title"), items.map((j) => {
     const failed = j.status === "failed";
-    const when = [fmtWhen(j.created_at), failed && pays() ? tr("notif.failed_sub") : null].filter(Boolean).join(" · ");
+    const refunded = failed && pays() && (!isPhoto(j) || state.boot.photo?.cost);
+    const when = [fmtWhen(j.created_at), refunded ? tr("notif.failed_sub") : null].filter(Boolean).join(" · ");
+    const title = isPhoto(j) ? (failed ? "photo.error" : "photo.ready")
+      : failed ? "notif.failed" : isCover(j) ? "cover.ready" : "notif.done";
     return el("button", {
       class: "history-row", type: "button",
       onclick: () => { closeSheet(); openJob(j); },
     }, [
       jobThumb(j),
       el("span", { class: "list-row__text" }, [
-        el("b", { text: tr(failed ? "notif.failed" : (isCover(j) ? "cover.ready" : "notif.done")) }),
+        el("b", { text: tr(title) }),
         el("span", { class: "muted", text: when }),
       ]),
       icon("chevron", 18, "chev"),
@@ -2991,10 +3208,17 @@ async function loadJobs() {
   try {
     const data = await api("/api/jobs");
     if (request !== jobsRefresh) return;
-    const sig = (list) => JSON.stringify(list.map((j) => [j.id, j.status, j.progress, j.stage, j.step, j.steps, j.stage_progress, j.elapsed_seconds != null, j.watermarked]));
+    const sig = (list) => JSON.stringify(list.map((j) => [j.id, j.status, j.elapsed_seconds != null, j.watermarked, !!j.purged]));
     const changed = !state.jobsLoaded || sig(data.jobs) !== sig(state.jobs);
     const receivedAt = performance.now();
-    for (const j of data.jobs) if (isActive(j)) j.receivedAt = receivedAt;
+    for (const j of data.jobs) {
+      if (!isActive(j)) continue;
+      j.receivedAt = receivedAt;
+      // Сетевые задержки не должны отматывать индикатор на каждом опросе.
+      const old = state.jobs.find((item) => item.id === j.id);
+      if (j.status === "running" && old?.status === "running" && j.step === old.step)
+        j.percentFloor = jobPercent(old).value;
+    }
     state.jobs = data.jobs;
     state.jobsLoaded = true;
     state.boot.user.balance = data.balance;
@@ -3008,7 +3232,10 @@ async function loadJobs() {
       if (state.screen === "videos") renderJobs();
       if (state.screen === "home") renderHome();
       if (state.screen === "studio") renderStudio();
+      if (state.screen === "photo") studio.renderRecent();
       if (state.screen === "cover") renderCover();
+    } else {
+      updateJobClocks();
     }
     maybeTrialOffer();
   } catch (e) {
@@ -4621,7 +4848,7 @@ function initEditor() {
 const cover = { jobId: null, style: null, text: "", typed: false, who: "graphic", format: "portrait", photoKey: null, all: false, order: null, busy: false };
 
 function coverReels() {
-  return state.jobs.filter((j) => !isCover(j) && j.status === "done");
+  return state.jobs.filter((j) => !isImage(j) && j.status === "done");
 }
 function coverStyles() {
   const styles = (state.boot.cover && state.boot.cover.styles) || [];
@@ -5128,6 +5355,7 @@ function renderBalance() {
   }
   renderCta();
   if (state.screen === "cover") renderCoverCta();
+  if (state.screen === "photo") studio.updateCta();
 }
 
 function renderLanguages() {
@@ -5186,7 +5414,7 @@ function rerenderAll() {
 
 // ------------------------------------------------------------------ навигация
 
-const TITLES = { home: "nav.home", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "cover.title", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
+const TITLES = { photo: "photo.title", "video-gen": "motion.title", home: "nav.home", invite: "title.invite", studio: "nav.studio", edit: "nav.edit", editor: "nav.editor", cover: "cover.title", videos: "nav.videos", tariffs: "nav.tariffs", profile: "nav.profile" };
 
 const isRoot = () => ROOT_SCREENS.includes(state.screen);
 
@@ -5227,7 +5455,7 @@ function goBack() {
   const prev = state.history.pop();
   // Вложенный экран открыли сразу (кнопкой из чата) — возвращаемся туда,
   // откуда в него попадают: монтаж из «Студии», редактор из «Результатов».
-  const home = { edit: "studio", editor: "videos" }[state.screen] || "home";
+  const home = { edit: "studio", editor: "videos", photo: "studio", "video-gen": "studio" }[state.screen] || "home";
   go(prev || home, { push: false });
 }
 
@@ -5247,6 +5475,7 @@ function renderScreen(screen) {
   if (screen === "videos") renderJobs();
   if (screen === "editor") renderEditor();
   if (screen === "cover") renderCover();
+  if (screen === "photo" || screen === "video-gen") studio.render(screen);
   if (screen === "tariffs") renderTariffs();
   if (screen === "profile") renderProfile();
   if (screen === "invite") { renderInviteStatic(); renderReferrals(); }
@@ -5299,6 +5528,7 @@ async function refreshBoot() {
   const fresh = await api("/api/bootstrap");
   const wasUnlocked = !!state.boot.user.clean_export_unlocked;
   state.boot.user = fresh.user;
+  state.boot.photo = fresh.photo;
   state.boot.packages = fresh.packages;
   state.boot.referral = fresh.referral;
   state.boot.links = fresh.links;
@@ -5420,6 +5650,7 @@ async function main() {
   initEdit();
   initEditor();
   initCover();
+  studio.init();
   initSidebar();
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
@@ -5448,7 +5679,7 @@ async function main() {
   addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !closeSheet() && $(".design.is-expanded")) expandPreview(false);
     if (ev.key !== "Tab" || $("#sheet").hidden) return;
-    const focusable = $$("#sheet :is(button:not(:disabled), a[href], input:not(:disabled), video[controls], audio[controls])")
+    const focusable = $$("#sheet :is(button:not(:disabled), a[href], input:not(:disabled), summary, video[controls], audio[controls])")
       .filter((node) => node.getClientRects().length);
     const edge = ev.shiftKey ? focusable[0] : focusable.at(-1);
     if (edge && document.activeElement === edge) {
@@ -5524,7 +5755,7 @@ const guide = (() => {
         ["Сохраните ролик", "Откройте «Результаты». Там можно поправить монтаж и скачать ролик."],
       ],
       home: ["Первый ролик", "Загрузите видео, и ClipLy поможет смонтировать его для Reels."],
-      studio: ["Ваша студия", "Здесь начинайте монтаж или создавайте обложки и баннеры."],
+      studio: ["Ваша студия", "Здесь можно создавать и менять фото, монтировать ролики и делать обложки."],
       upload: ["Выберите видео", "Добавьте один или несколько клипов. Подойдёт и горизонтальное видео."],
       cut: ["Уберите лишние паузы", "Включите нарезку, если хотите сократить тишину между фразами."],
       style: ["Выберите оформление", "После загрузки выбирайте шаблон, субтитры, эффекты и музыку. Пример покажет результат."],
@@ -5542,7 +5773,7 @@ const guide = (() => {
         ["Save your reel", "Open “Results” to make final edits and download your reel."],
       ],
       home: ["Your first reel", "Upload a video and ClipLy will help edit it for Reels."],
-      studio: ["Your studio", "Start editing or create covers and banners here."],
+      studio: ["Your studio", "Create and edit photos, edit reels and design covers here."],
       upload: ["Choose a video", "Add one or more clips. Landscape videos work too."],
       cut: ["Remove extra pauses", "Turn on pause cutting to shorten silence between phrases."],
       style: ["Choose a look", "After uploading, choose a template, captions, effects and music. The preview shows the look."],

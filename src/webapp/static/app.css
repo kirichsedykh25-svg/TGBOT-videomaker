@@ -959,7 +959,8 @@ html.is-design .balance-pill { box-shadow: none; }
   min-height: 44px; padding: 10px 16px; text-align: center; line-height: 1.3; overflow-wrap: anywhere;
 }
 .bar { height: 6px; border-radius: 999px; background: var(--field); overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--grad); border-radius: inherit; transition: width 400ms ease; }
+.bar i { display: block; height: 100%; background: var(--grad); border-radius: inherit; transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 .btn-soft { min-height: 40px; padding: 0 16px; border-radius: 12px; background: var(--field); font-weight: 600; }
 .empty { padding: 34px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .empty p { margin: 0 0 10px; }

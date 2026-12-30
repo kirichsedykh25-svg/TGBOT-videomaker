@@ -52,6 +52,24 @@ let jobs = [job, { id: "2", created_at, status: "queued", elapsed_seconds: 3601 
     await page.evaluate(() => loadJobs());
     assert.match(await row.innerText(), /Рендер видео · 51%/);
     assert.equal(await row.getByRole("timer").textContent(), "01:15");
+    // A long ASR step advances between polls without changing the measured fraction.
+    const asr = { ...job, stage: "Распознаю речь", step: 3, steps: 14, stage_progress: null,
+      progress: 2 / 14, progress_motion: { start: 2 / 14, end: 3 / 14 - 0.001, age: 0, scale: 45 } };
+    jobs = [asr];
+    await page.evaluate(() => loadJobs());
+    const bar = row.getByRole("progressbar");
+    const percent = async () => Number(await bar.getAttribute("aria-valuenow"));
+    const start = await percent();
+    await page.clock.fastForward(2000);
+    const moved = await percent();
+    assert.ok(start >= 14.2 && start < 14.5 && moved > start);
+    assert.match(await row.innerText(), /Всего ≈14,\d%/);
+    // A delayed poll with an older timestamp cannot move the bar backwards.
+    await page.evaluate(() => loadJobs());
+    assert.ok(await percent() >= moved);
+    jobs = [{ ...asr, progress_motion: { ...asr.progress_motion, age: 3600 } }];
+    await page.evaluate(() => loadJobs());
+    assert.ok(await percent() > 20 && await percent() < 300 / 14);
     jobs = [{ ...job, progress: 1, status: "done", elapsed_seconds: 89 }];
     await page.evaluate(() => loadJobs());
     await page.clock.fastForward(5000);

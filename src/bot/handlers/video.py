@@ -8,6 +8,7 @@ import json
 import logging
 import shutil
 import time
+import uuid
 from pathlib import Path
 
 from aiogram import Bot, F, Router
@@ -25,6 +26,7 @@ from src.core.video_limits import long_video_error, long_space_ok
 from src.core.options import JobOptions, theme_label
 from src.core.i18n import error_text, lang_of, stage_title, t, tokens_text, videos_word
 from src.core.preset import available
+from src.core.progress import display_progress
 from src.db import audit, repo
 from src.db.models import JobStatus
 from src.pipeline import fit, trial_preview
@@ -301,10 +303,40 @@ def _is_cover(job) -> bool:
     return getattr(job, "kind", "video") == "cover"
 
 
+async def _send_photo(bot: Bot, chat_id: int, job, lang: str | None, *, tag: str) -> None:
+    """Документ сохраняет оригинал, в том числе альфа-канал PNG и WebP."""
+    if (chat_id != job.user_id or job.status != JobStatus.DONE
+            or job.files_purged_at is not None or not job.result_key):
+        raise ValueError("photo unavailable")
+    filename = Path(job.result_key).name
+    if filename not in {"photo.png", "photo.webp", "photo.jpg"}:
+        raise ValueError("invalid photo format")
+    # Параллельные повторы доставки не удаляют файл друг у друга.
+    dst = Path(settings.work_dir) / f"{tag}-{job.id}.{uuid.uuid4().hex}.{filename}"
+    try:
+        await storage.download(job.result_key, dst)
+        await bot.send_document(
+            chat_id=chat_id, document=FSInputFile(dst, filename=filename),
+            caption=_with_generation_time(
+                t("photo.caption", lang), getattr(job, "duration_seconds", None), lang,
+            ),
+            # Не превращать WebP в Telegram-стикер.
+            disable_content_type_detection=filename.endswith(".webp"),
+            reply_markup=app_keyboard("photo", lang, "btn.photo"),
+        )
+    except Exception:
+        # Ошибка хранилища может содержать полный путь, ответ Telegram — данные чата.
+        raise RuntimeError("photo delivery failed") from None
+    finally:
+        dst.unlink(missing_ok=True)
+
+
 async def send_result(bot: Bot, chat_id: int, job) -> None:
-    """Прислать готовый ролик в чат ещё раз — по кнопке в приложении."""
-    if _is_cover(job):
-        await _send_cover(bot, chat_id, job, await _lang_for_job(str(job.id)), tag="resend")
+    """Прислать готовый результат в чат ещё раз — по кнопке в приложении."""
+    kind = getattr(job, "kind", "video")
+    if kind in ("photo", "cover"):
+        send = _send_cover if kind == "cover" else _send_photo
+        await send(bot, chat_id, job, await _lang_for_job(str(job.id)), tag="resend")
         await repo.mark_delivered(job.id)
         return
     dst = Path(settings.work_dir) / f"resend-{job.id}.mp4"
@@ -383,16 +415,22 @@ async def _watch(bot: Bot, chat_id: int, message_id: int, job_id: str, preset: s
 
 
 def _progress_text(data: dict, lang: str) -> str:
-    share = max(0.0, min(0.999, float(data.get("progress") or 0)))
+    now = time.time()
+    share = max(0.0, min(0.999, display_progress(data, now)))
+    percent = f"{round(share * 100, 1):g}"
+    if lang == "ru":
+        percent = percent.replace(".", ",")
+    if share > float(data.get("progress") or 0):
+        percent = "≈" + percent
     title = stage_title(data.get("stage_key"), lang) or data.get("stage", "")
     if data.get("stage_progress") is not None:
         title += f' · {data["stage_progress"]:.0%}'
-    lines = [f"{bar(share)}  {min(99, round(share * 100))}%", title]
+    lines = [f"{bar(share)}  {percent}%", title]
     details = []
     if data.get("step") and data.get("steps"):
         details.append(t("video.step", lang, step=data["step"], total=data["steps"]))
     if data.get("started_at"):
-        seconds = max(0, int(time.time() - data["started_at"]))
+        seconds = max(0, int(now - data["started_at"]))
         hours, rest = divmod(seconds, 3600)
         clock = f"{rest // 60:02}:{rest % 60:02}"
         details.append(t("video.elapsed", lang, time=f"{hours}:{clock}" if hours else clock))
@@ -620,6 +658,18 @@ async def video_dims(path: Path) -> dict[str, int]:
 async def _deliver(bot: Bot, chat_id: int, message_id: int, job_id: str, preset: str) -> None:
     lang = await _lang_for_job(job_id)
     job = await repo.get_job(job_id)
+    if getattr(job, "kind", "video") == "photo":
+        if job.files_purged_at is not None or not job.result_key:
+            await _safe_edit(bot, chat_id, message_id, t("photo.expired", lang))
+            return
+        try:
+            await _send_photo(bot, chat_id, job, lang, tag="deliver")
+            await repo.mark_delivered(job_id)
+            await _safe_edit(bot, chat_id, message_id, t("video.done", lang))
+        except Exception:
+            log.warning("задача %s: не удалось доставить фото", job.id)
+            await _safe_edit(bot, chat_id, message_id, t("photo.not_sent", lang))
+        return
     if job is None or not job.result_key:
         await _safe_edit(bot, chat_id, message_id, t("video.result_lost", lang))
         return

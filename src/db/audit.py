@@ -29,7 +29,7 @@ _SAFE_CODE = re.compile(r"^[a-z][a-z0-9_.-]{0,47}$")
 SOURCES = {"bot", "webapp", "worker", "job", "payment"}
 OUTCOMES = {"attempt", "handled", "accepted", "rejected", "failed", "done", "started",
             "cancelled", "refunded"}
-KINDS = {"video", "cover", "document", "video_note", "audio"}
+KINDS = {"video", "cover", "photo", "document", "video_note", "audio"}
 # The allowlist is intentionally code, not user-supplied route/text values.
 ACTIONS = {
     "start", "help", "language", "preset", "balance", "videos", "referral",
@@ -37,7 +37,7 @@ ACTIONS = {
     "file_upload", "video_note_upload", "photo", "audio", "voice",
     "invoice", "payment", "open_app", "upload_start", "upload_finish", "upload_cancel",
     "upload_chunk_error", "music", "send_video", "open_editor", "edit_video",
-    "music_upload", "wish", "edit_media", "cover", "settings", "partner",
+    "music_upload", "wish", "edit_media", "cover", "photo_create", "settings", "partner",
     "payment_history", "wata_order", "wata_status", "wata_decline", "job_created", "source_stored",
     "job_running", "job_done", "job_failed", "job_cancelled", "job_delivered",
     "job_refund", "trial_preview_failed", "rerender", "rerender_running", "rerender_done", "rerender_failed",

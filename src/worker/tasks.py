@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import time
@@ -28,13 +29,15 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import DBAPIError
 
 from src.core.config import CLAIMED_PREFIX, EDIT_MUSIC_PREFIX, MUSIC_PREFIX, UPLOAD_PREFIX, settings
+from src.core.i18n import t
 from src.core.logging import setup_logging
+from src.core.progress import display_progress
 from src.db import audit, repo
 from src.db.models import JobStatus
 from src.core.options import JobOptions, apply_accent, apply_font, apply_grade, job_settings
 from src.llm.client import LLMClient, Usage
 from src.pipeline.job import STAGE_KEYS_BY_TITLE, JobError, process_video, video_steps
-from src.pipeline import fit, trial_preview
+from src.pipeline import fit, photo, trial_preview
 from src.storage.s3 import RESULTS, SOURCES, LocalStorage, RemoteStorage, storage
 
 log = logging.getLogger(__name__)
@@ -175,7 +178,8 @@ async def through_outage(what: str, call: Any) -> Any:
         except LINK_ERRORS as e:
             if isinstance(e, FileNotFoundError) or time.monotonic() >= deadline:
                 raise
-            log.warning("%s: нет связи с главным сервером, жду (%s: %s)", what, type(e).__name__, e)
+            # Ошибки удалённого хранилища могут содержать полный ключ файла.
+            log.warning("%s: нет связи с главным сервером, жду (%s)", what, type(e).__name__)
             await asyncio.sleep(LINK_RETRY_EVERY)
 
 
@@ -254,6 +258,63 @@ async def build_version(
         options=options, cut_pauses=options.cut, cfg=settings,
         top_path=top_path, music_file=music_path, progress=publish,
     )
+
+
+async def build_photo(job: Any, work: Path, publish: Any) -> str:
+    """В OpenAI уходит только собственный нормализованный файл, не URL из заказа."""
+    spec = job.options["photo"]
+    source = None
+    if spec["mode"] == "edit":
+        key = spec.get("photo_key")
+        if not isinstance(key, str) or not re.fullmatch(
+            rf"edit-media/\d{{4}}/\d{{2}}/\d{{2}}/{int(job.user_id)}/[0-9a-f]{{32}}\.jpg", key
+        ):
+            raise photo.PhotoError("photo_input")
+        await publish(t("stage.download", "ru"), 0.0, "download")
+        source = work / "input.jpg"
+        try:
+            await storage.download(key, source)
+        except FileNotFoundError:
+            raise photo.PhotoError("photo_input") from None
+
+    stage = "photo_edit" if source else "photo_generate"
+    await publish(t(f"stage.{stage}", "ru"), 0.0, stage)
+    original = await photo.make_photo(
+        spec, source, api_key=settings.openai_api_key, model=settings.photo_model,
+    )
+    fmt = spec["output_format"]
+    name = "photo." + {"jpeg": "jpg", "png": "png", "webp": "webp"}[fmt]
+    out = work / name
+    await asyncio.to_thread(out.write_bytes, original)
+    await publish(t("stage.upload", "ru"), 0.0, "upload")
+    key = storage.key_for(RESULTS, str(job.id), name)
+    await through_outage(
+        "загрузка фото", lambda: storage.upload(out, key, content_type=f"image/{fmt}"),
+    )
+    return key
+
+
+async def _fail_photo(
+    redis: Any, job_id: uuid.UUID, code: str, *, expect: JobStatus = JobStatus.RUNNING,
+) -> bool:
+    # Отказ и возврат атомарны. Если связь оборвалась ПОСЛЕ фиксации результата,
+    # нельзя заменить DONE на FAILED и вернуть плату за уже готовое фото.
+    log.warning("задача %s: %s", job_id, code)
+    try:
+        failed = await through_outage("запись отказа фотостудии", lambda: repo.fail_if_still(
+            job_id, code, code=code, expect=expect, refund=True,
+        ))
+    except Exception:
+        log.error("задача %s: отказ не записан, задачу снимет сторож", job_id)
+        return False
+    if failed:
+        with suppress(Exception):
+            await redis.set(
+                progress_key(str(job_id)),
+                json.dumps({"stage": "failed", "progress": 0.0, "error_code": code}),
+                ex=PROGRESS_TTL,
+            )
+    return failed
 
 
 async def build_cover(job: Any, work: Path, publish: Any) -> str:
@@ -421,7 +482,10 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
     # прогона здесь нет только потому, что очередь `cpu` читает одна служба:
     # systemd поднимает новый процесс после того, как старый вышел или убит по
     # `TimeoutStopSec`. Второй воркер на ту же очередь эту гарантию снимает.
-    resume = ctx.get("job_try", 1) > 1
+    # У Images нет безопасного повтора: если ответ на платный запрос потерян,
+    # возвращаем оплату, а не запускаем ещё одну генерацию после перезапуска.
+    is_photo = getattr(job, "kind", "video") == "photo"
+    resume = not is_photo and ctx.get("job_try", 1) > 1
     if not await repo.mark_running(job.id, resume=resume):
         # В работу берётся только задача из очереди. Сюда попадает та, которую
         # arq вернул в очередь после смерти воркера (ключ `in-progress` живёт
@@ -431,17 +495,16 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
         return {"job_id": str(job.id), "skipped": "not_queued"}
 
     work = Path(settings.work_dir) / str(job.id)
-    work.mkdir(parents=True, exist_ok=True)
 
     started_at = time.time()
     steps: list[str] = []
-    last_share = -1.0
+    previous: dict[str, Any] = {}
     publish_lock = asyncio.Lock()
 
     async def publish(stage: str, fraction: float, key: str | None = None) -> None:
         # Каждый этап весит один шаг. Кодировщик сообщает и долю внутри
         # шага. Ни время, ни ожидаемая длительность сюда не входят.
-        nonlocal last_share
+        nonlocal previous
         key = key or STAGE_KEYS_BY_TITLE.get(stage)
         milestone = {
             "retakes": "asr", "broll": "design", "preview": "upload", "fps": "crop",
@@ -472,8 +535,13 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
         async with publish_lock:
             # Повтор рендера или дополнительный проход (например, смена
             # частоты кадров) меняет локальный замер, но не отматывает общую полосу.
-            last_share = max(last_share, share)
-            payload["progress"] = last_share
+            now = time.time()
+            payload["progress"] = max(previous.get("progress", 0), share)
+            # Не сбрасываем видимую полосу при первом замере после долгой
+            # паузы. В БД по-прежнему пишем только подтверждённую долю.
+            payload["progress_from"] = max(payload["progress"], display_progress(previous, now))
+            payload["progress_at"] = now
+            previous = payload
             try:
                 await asyncio.wait_for(write(), PUBLISH_TIMEOUT)
             except LINK_ERRORS as e:
@@ -508,12 +576,20 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
             )
         return True
 
-    llm = LLMClient(usage_sink=_usage_sink(job.id))
-
     try:
+        work.mkdir(parents=True, exist_ok=True)
         # Пульс — вокруг всей работы: пока он есть, сторож зависших задач знает,
         # что воркер жив, и не трогает задачу, сколько бы она ни шла.
         async with heartbeat(redis, str(job.id)):
+            if is_photo:
+                editing = job.options["photo"]["mode"] == "edit"
+                steps.extend(["download", "photo_edit"] if editing else ["photo_generate"])
+                steps.append("upload")
+                result_key = await build_photo(job, work, publish)
+                if not await finish(result_key):
+                    return {"job_id": str(job.id), "skipped": "reaped"}
+                return {"job_id": str(job.id), "result_key": result_key, "kind": "photo"}
+
             if getattr(job, "kind", "video") == "cover":
                 # Обложка — та же задача по жизненному циклу (полоса, возврат
                 # токенов, доставка в чат), но без монтажа.
@@ -526,6 +602,7 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
                     return {"job_id": str(job.id), "skipped": "reaped"}
                 return {"job_id": str(job.id), "result_key": result_key, "kind": "cover"}
 
+            llm = LLMClient(usage_sink=_usage_sink(job.id))
             # Файлы исходника — у самой задачи, а у версии из редактора — у
             # той, от которой она сделана.
             edited = bool(getattr(job, "root_id", None))
@@ -602,6 +679,10 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
                     await repo.bump_videos_done(job.user_id)
             return {"job_id": str(job.id), "result_key": result_key, **result.summary()}
 
+    except asyncio.CancelledError:
+        if is_photo:
+            await _fail_photo(redis, job.id, "photo_failed")
+        raise
     except JobError as e:
         # Понятная пользователю причина: показываем как есть.
         log.warning("задача %s отклонена: %s", job.id, e)
@@ -614,6 +695,10 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
         )
         raise
     except Exception as e:  # noqa: BLE001 — любая другая поломка тоже должна дойти до юзера
+        if is_photo:
+            code = str(e) if isinstance(e, photo.PhotoError) else "photo_failed"
+            await _fail_photo(redis, job.id, code)
+            raise JobError(code, code) from None
         log.exception("задача %s упала", job.id)
         await _settle_failure(
             redis,
@@ -629,7 +714,7 @@ async def process_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
         )
         raise
     finally:
-        if not settings.debug:
+        if is_photo or not settings.debug:
             shutil.rmtree(work, ignore_errors=True)
         else:
             log.info("DEBUG=1: рабочая папка сохранена — %s", work)
@@ -952,6 +1037,10 @@ async def reap_stuck_jobs(ctx: dict[str, Any]) -> dict[str, int]:
         queued = job.status == JobStatus.QUEUED
         if not queued and await redis.exists(heartbeat_key(str(job.id))):
             continue  # воркер жив, ролик просто долгий
+        if getattr(job, "kind", "video") == "photo":
+            if await _fail_photo(redis, job.id, "photo_failed", expect=job.status):
+                reaped["queued" if queued else "running"] += 1
+            continue
         try:
             # Приговор условный: статус обязан быть всё тем же, по которому
             # задачу выбрали. Пульс снимается в конце прогона, поэтому между
@@ -1064,9 +1153,10 @@ async def purge_expired_files(ctx: dict[str, Any]) -> dict[str, int]:
     files = 0
     for job in jobs:
         keys = {job.source_key, getattr(job, "top_source_key", None),
-                getattr(job, "music_key", None), job.result_key,
-                # Копия для чата лежит рядом с мастером (`upload_result`).
-                fit.chat_key(job.result_key) if job.result_key else None}
+                getattr(job, "music_key", None), job.result_key}
+        # Копия для чата есть только у видео (`upload_result`).
+        if job.result_key and getattr(job, "kind", "video") == "video":
+            keys.add(fit.chat_key(job.result_key))
         # Куски несклеенного ролика (задача упала до склейки).
         keys |= {
             part_key(job.id, i, source_key=job.source_key)
@@ -1077,7 +1167,7 @@ async def purge_expired_files(ctx: dict[str, Any]) -> dict[str, int]:
                 await storage.delete(key)
                 files += 1
             except Exception as e:  # noqa: BLE001 — один битый ключ не должен стопорить уборку
-                log.warning("задача %s: не удалил %s: %s", job.id, key, e)
+                log.warning("задача %s: не удалил файл (%s)", job.id, type(e).__name__)
         await repo.mark_files_purged(job.id)
 
     swept = await storage.delete_older_than(cutoff - timedelta(seconds=STORAGE_SWEEP_GRACE))

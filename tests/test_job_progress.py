@@ -1,6 +1,7 @@
 """Часы, измеренный прогресс и граница готовности задачи."""
 
 import asyncio
+import itertools
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ import pytest
 from src.bot.handlers.video import _progress_text
 from src.core.config import Settings
 from src.core.proc import ProcError, ffmpeg, thread_with_progress
+from src.core.progress import display_progress, progress_motion
 from src.db.models import JobStatus
 from src.pipeline.job import video_steps
 from src.webapp.server import _job_view
@@ -47,12 +49,16 @@ def test_job_clock_and_live_data_are_bound_to_the_current_state():
     assert (running["step"], running["steps"]) == (8, 10)
     assert running["stage_progress"] == 0.5 and running["progress"] == 0.75
     assert running["elapsed_seconds"] == pytest.approx(40, abs=2)
+    moving = view({**sample, "progress_from": 0.75, "progress_at": now.timestamp()})
+    assert moving["progress_motion"]["start"] == 0.75
+    assert moving["progress_motion"]["end"] < 0.8
     assert view({"stage": "done", "progress": 1})["progress"] == 0.1
     assert view({"stage_key": "download", "progress": 0})["progress"] == 0
     job.status, job.finished_at, job.progress = JobStatus.DONE, now, 1
     finished = view(sample)
     assert finished["elapsed_seconds"] == 40
     assert finished["progress"] == 1 and finished["stage_progress"] is None
+    assert finished["progress_motion"] is None
 
 
 def test_chat_distinguishes_stage_from_overall_progress(monkeypatch):
@@ -101,3 +107,32 @@ def test_ffmpeg_reports_real_output_time_and_only_finishes_on_success(tmp_path, 
     monkeypatch.setenv("CODE", "0")
     ffmpeg([], duration=10, timeout=5, on_progress=seen.append)
     assert seen == [0.25, 1]
+
+
+def test_long_stage_advances_without_inventing_the_next_stage(monkeypatch):
+    data = {
+        "step": 3, "steps": 14, "progress": 2 / 14, "progress_from": 2 / 14,
+        "progress_at": 1000, "stage_key": "asr",
+    }
+    shares = [display_progress(data, 1000 + t) for t in (0, 3, 15, 45, 120, 300, 3600)]
+    assert shares[0] == 2 / 14
+    assert all(a < b for a, b in itertools.pairwise(shares))
+    assert shares[-1] < 3 / 14
+    assert data["progress"] == 2 / 14
+    monkeypatch.setattr("src.bot.handlers.video.time.time", lambda: 1045)
+    assert "≈17,8%" in _progress_text(data, "ru")
+    assert "≈17.8%" in _progress_text(data, "en")
+
+
+def test_measurements_get_priority_and_only_completion_can_show_100_percent():
+    data = {
+        "step": 14, "steps": 14, "progress": 0.95, "stage_progress": 0.3,
+        "progress_from": 0.95, "progress_at": 1000,
+    }
+    assert display_progress(data, 1003) == 0.95
+    assert 0.95 < display_progress(data, 1100) < 1
+    assert display_progress(data, 1e9) <= 0.999
+    # Пока поздние замеры догоняют оценку, индикатор не застывает.
+    assert display_progress({**data, "progress_from": 0.96}, 1001) > 0.96
+    assert progress_motion({"step": 3, "steps": 14}, 1050) is None
+    assert display_progress({"stage": "done", "progress": 1}, 1100) == 1

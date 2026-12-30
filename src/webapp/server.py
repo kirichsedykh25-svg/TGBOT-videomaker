@@ -43,6 +43,7 @@ from aiogram import Bot
 from aiogram.types import LabeledPrice
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from botocore.exceptions import BotoCoreError, ClientError as S3ClientError
+from sqlalchemy.exc import SQLAlchemyError
 from yarl import URL
 
 from src.core.video_limits import LONG_VIDEO_SECONDS, LONG_VIDEO_MAX_MB, long_video_error, long_space_ok
@@ -52,7 +53,9 @@ from src.core import looks
 from src.core.geometry import load_metrics, metrics_for, space_width
 from src.core.i18n import LANGS, error_text, lang_of, stage_title, t, tokens_text, videos_word
 from src.core.options import ACCENTS, FONTS, JobOptions, available_switches, theme_label
+from src.core.photo_request import PHOTO_ORDER, EditPhoto, GeneratePhoto
 from src.core.preset import available, load_preset
+from src.core.progress import progress_motion
 from src.core.ui_font import unicode_range
 from src.core.referral import code_of
 from src.db import audit, repo
@@ -133,7 +136,7 @@ def check_media_token(job_id: str, token: str, secret: str, *, now: float | None
         exp = int(exp_s)
     except ValueError:
         return False
-    if exp < (time.time() if now is None else now):
+    if not sig.isascii() or exp < (time.time() if now is None else now):
         return False
     return hmac.compare_digest(_media_sig(job_id, exp, secret), sig)
 
@@ -510,18 +513,19 @@ def _job_view(
         "status": status,
         "stage": stage,
         "progress": round(progress, 5),
+        "progress_motion": progress_motion(live, time.time()) if status == JobStatus.RUNNING.value else None,
         "step": live.get("step"),
         "steps": live.get("steps"),
         "stage_progress": live.get("stage_progress"),
         "elapsed_seconds": elapsed,
         "preset": job.preset,
-        "options": JobOptions.from_stored(job.options).model_dump(),
+        "options": {} if getattr(job, "kind", None) == "photo" else JobOptions.from_stored(job.options).model_dump(),
         "created_at": job.created_at.isoformat() if job.created_at else None,
         "source_duration": job.source_duration,
         "result_duration": job.result_duration,
         "error": error,
         "delivered": job.delivered,
-        # `video` — ролик, `cover` — обложка; у ролика — номер версии
+        # `video` — ролик, `cover` — обложка, `photo` — фото; у ролика — номер версии
         # («Монтаж · версия 3») и можно ли открыть его в редакторе сцен.
         "kind": getattr(job, "kind", None) or "video",
         "version": int(getattr(job, "version", None) or 1),
@@ -534,7 +538,12 @@ def _job_view(
         "expires_at": None,
         "purged": job.files_purged_at is not None,
     }
-    if view["kind"] == "cover":
+    if view["kind"] == "photo":
+        # Только параметры для повторной генерации: без ключа исходника и маски.
+        spec = (job.options or {}).get("photo") or {}
+        view["photo"] = {key: spec.get(key) for key in GeneratePhoto.model_fields}
+        view["image_url"] = None
+    elif view["kind"] == "cover":
         spec = (job.options or {}).get("cover") if isinstance(job.options, dict) else None
         view["cover"] = {"style": (spec or {}).get("style"), "text": (spec or {}).get("text") or ""}
         view["image_url"] = None
@@ -544,7 +553,13 @@ def _job_view(
         view["title"] = (edl.get("title") or "") if isinstance(edl, dict) else ""
     if status == JobStatus.DONE.value and job.result_key:
         token = media_token(str(job.id), secret)
-        if view["kind"] == "cover":
+        if view["kind"] == "photo":
+            ext = _photo_extension(job, cfg)
+            if ext is None:
+                view["purged"] = True
+                return view
+            view["image_url"] = f"/media/{job.id}/photo.{ext}?t={token}"
+        elif view["kind"] == "cover":
             if job.files_purged_at is None:
                 view["image_url"] = f"/cover/{job.id}.jpg?t={token}"
         else:
@@ -614,6 +629,7 @@ _ACTIVITY_ROUTES = {
     ("POST", "/api/wish"): "wish",
     ("POST", "/api/edit-media"): "edit_media",
     ("POST", "/api/covers"): "cover",
+    ("POST", "/api/photos"): "photo_create",
     ("POST", "/api/invoice"): "invoice",
     ("POST", "/api/wata/orders"): "wata_order",
     ("POST", "/api/language"): "language",
@@ -844,6 +860,7 @@ async def bootstrap(request: web.Request) -> web.Response:
             "admin_media_notice": cfg.notify_admin_media,
             # Экран «Обложка»: стили, цена, предел длины надписи.
             "cover": _cover_view(cfg, lang=lang),
+            "photo": _photo_view(cfg),
             # Цена версии ролика из редактора сцен (ноль — бесплатно).
             "edit_cost": cfg.tokens_per_edit if cfg.charges() else 0,
             # Куда ведут строки профиля: канал, поддержка, оферта. Пустая
@@ -1656,6 +1673,9 @@ async def job_send(request: web.Request) -> web.Response:
     job = await _own_job(request, user)
     if job is None:
         return await _fail(request, 404, "api.video_not_found")
+    if (getattr(job, "kind", None) == "photo" and job.status == JobStatus.DONE
+            and not _photo_extension(job, request.app[CFG_KEY])):
+        return await _fail(request, 410, "api.photo_missing")
     if job.files_purged_at is not None:
         return await _fail(request, 410, "api.purged")
     if job.status != JobStatus.DONE or not job.result_key:
@@ -1663,9 +1683,154 @@ async def job_send(request: web.Request) -> web.Response:
     try:
         await send_result(request.app[BOT_KEY], user.id, job)
     except Exception as e:  # noqa: BLE001
-        log.warning("задача %s: повторная отправка не удалась: %s", job.id, e)
+        log.warning("задача %s: повторная отправка не удалась: %s", job.id, type(e).__name__)
         return await _fail(request, 503, "api.resend_failed")  # не 502 — см. wata_order
     return web.json_response({"ok": True})
+
+
+# ------------------------------------------------------------------ фотостудия
+
+
+def _photo_view(cfg: Settings) -> dict[str, Any]:
+    return {
+        "enabled": bool(cfg.openai_api_key.strip() and cfg.photo_model.strip()),
+        "cost": cfg.tokens_per_photo if cfg.charges() else 0,
+    }
+
+
+async def photo_create(request: web.Request) -> web.Response:
+    """Один заказ — одно изображение. Исходник принимаем только через edit-media."""
+    cfg = request.app[CFG_KEY]
+    user = await _db_user(request)
+    lang = lang_of(user)
+    request[LANG_KEY] = lang
+    photo = _photo_view(cfg)
+    if not photo["enabled"]:
+        return await _fail(request, 503, "api.photo_disabled")
+    gate = await _new_job_gate(request, user, cfg, busy_key="api.photo_busy")
+    if gate is not None:
+        return gate
+    try:
+        # Запаса хватает на 5000 пар координат и текст, но не на изображение.
+        raw = await request.clone(client_max_size=512 * 1024).read()
+        order = PHOTO_ORDER.validate_json(raw)
+    except web.HTTPRequestEntityTooLarge:
+        return await _fail(request, 413, "api.photo_bad")
+    except ValueError:
+        return await _fail(request, 400, "api.photo_bad")
+    if isinstance(order, EditPhoto):
+        if not _own_media_key(user.id, order.photo_key):
+            return await _fail(request, 400, "api.photo_bad")
+        try:
+            exists = await storage.exists(order.photo_key)
+        except (OSError, BotoCoreError, S3ClientError):
+            return await _fail(request, 503, "api.photo_missing")
+        if not exists:
+            return await _fail(request, 410, "api.photo_missing")
+
+    try:
+        made = await repo.create_job(
+            user.id, source_file_id=None, source_key=None, source_size=None,
+            preset=cfg.default_preset, chat_id=user.id, kind="photo",
+            options={"photo": order.model_dump(mode="json", exclude_unset=True)},
+            charge=photo["cost"] > 0, cost=photo["cost"],
+            queue_limit=cfg.queue_max_size, single_active=not user.is_admin,
+        )
+    except repo.ActiveJob:
+        return await _fail(request, 429, "api.photo_busy")
+    except repo.QueueFull:
+        return await _fail(request, 503, "video.queue_full")
+    except repo.InsufficientBalance:
+        return await _fail(request, 402, "api.no_balance_photo", extra={"balance": user.balance})
+    except SQLAlchemyError as exc:
+        # Диагностика INSERT может содержать весь JSON-заказ, включая описание.
+        log.warning("фото: заказ не записан: %s", type(exc).__name__)
+        return await _fail(request, 503, "api.photo_queue_failed")
+
+    request.setdefault(ACTIVITY_KEY, {}).update(reference_id=made.id, kind="photo")
+    try:
+        await enqueue_processing(made.id)
+    except SubmissionError:
+        return await _fail(request, 500, "api.photo_queue_failed")
+
+    await _notify_queued_job(request.app[BOT_KEY], made, user.id, t("photo.accepted", lang), made.preset)
+    latest = await repo.get_job(made.id)
+    return web.json_response(
+        {"job": _job_view(latest or made, live=None, secret=cfg.bot_token, lang=lang, cfg=cfg)}
+    )
+
+
+_PHOTO_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+
+def _photo_extension(job: Job | None, cfg: Settings) -> str | None:
+    """Не отдаём даже тёплый кеш, если результат удалён или истёк срок хранения."""
+    if (job is None or getattr(job, "kind", None) != "photo" or job.status != JobStatus.DONE
+            or job.files_purged_at is not None or not job.result_key):
+        return None
+    born = getattr(job, "finished_at", None) or job.created_at
+    if (cfg.storage_retention_days > 0 and born
+            and born + timedelta(days=cfg.storage_retention_days) <= datetime.now(timezone.utc)):
+        return None
+    ext = Path(job.result_key).suffix[1:]
+    return ext if ext in _PHOTO_TYPES else None
+
+
+async def _photo_path(job: Job, folder: Path, ext: str) -> Path:
+    """Локальный мастер отдаём напрямую, для S3 используем общий кеш превью."""
+    if isinstance(storage, LocalStorage) and not isinstance(storage, RemoteStorage):
+        return storage._path(job.result_key)
+    cache = folder / f"{job.id}.photo.{ext}"
+    if not cache.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        part = cache.with_suffix(f".{uuid.uuid4().hex}.part")
+        try:
+            await storage.download(job.result_key, part)
+            part.replace(cache)
+        finally:
+            part.unlink(missing_ok=True)
+    return cache
+
+
+async def photo_image(request: web.Request) -> web.StreamResponse:
+    cfg = request.app[CFG_KEY]
+    job_id = request.match_info["job_id"]
+    if not check_media_token(job_id, request.query.get("t", ""), cfg.bot_token):
+        return _json_error(403, t("api.link_expired", _browser_lang(request)))
+    try:
+        job = await repo.get_job(job_id)
+    except ValueError:
+        job = None
+    ext = _photo_extension(job, cfg)
+    if job is None or not ext or ext != request.match_info["ext"]:
+        return _json_error(404, t("api.photo_missing", _browser_lang(request)))
+    try:
+        path = await _photo_path(job, Path(cfg.work_dir) / "media-cache", ext)
+    except (OSError, ValueError, BotoCoreError, S3ClientError):
+        return _json_error(404, t("api.photo_missing", _browser_lang(request)))
+    headers = {"Cache-Control": "private, no-store", "Content-Type": _PHOTO_TYPES[ext]}
+    if request.query.get("dl") == "1":
+        headers["Content-Disposition"] = f'attachment; filename="ClipLy-{str(job.id)[:8]}.{ext}"'
+    return web.FileResponse(path, headers=headers)
+
+
+def _photo_preview(path: Path, cache: Path) -> None:
+    """Прозрачные участки при переводе в JPEG кладём на светлую подложку."""
+    from PIL import Image
+
+    with Image.open(path) as img:
+        img.draft("RGB", (THUMB_WIDTH, THUMB_WIDTH))
+        img.thumbnail((THUMB_WIDTH, THUMB_WIDTH))
+        preview = Image.new("RGB", img.size, "white")
+        rgba = img.convert("RGBA")
+        preview.paste(rgba, mask=rgba.getchannel("A"))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        part = cache.with_suffix(".jpg.part")
+        try:
+            preview.save(part, "JPEG", quality=84)
+            part.replace(cache)
+        finally:
+            part.unlink(missing_ok=True)
 
 
 # ------------------------------------------------------------------ обложки
@@ -1798,8 +1963,10 @@ async def cover_image(request: web.Request) -> web.StreamResponse:
     return web.FileResponse(cache, headers=headers)
 
 
-async def _new_job_gate(request: web.Request, user: Any, cfg: Settings) -> web.Response | None:
-    """Проверки для новой версии и обложки, в том числе их лимит на пользователя.
+async def _new_job_gate(
+    request: web.Request, user: Any, cfg: Settings, *, busy_key: str = "video.one_in_flight",
+) -> web.Response | None:
+    """Проверки для версии, обложки и фото, в том числе их лимит на пользователя.
 
     Без них заблокированный человек продолжал бы ставить задачи, а владелец
     или бесплатный режим (версия и обложка тогда ничего не стоят) — забивать
@@ -1808,7 +1975,7 @@ async def _new_job_gate(request: web.Request, user: Any, cfg: Settings) -> web.R
     if user.is_blocked:
         return await _fail(request, 403, "api.blocked")
     if not user.is_admin and await repo.active_jobs_count(user.id) >= 1:
-        return await _fail(request, 429, "video.one_in_flight")
+        return await _fail(request, 429, busy_key)
     if await repo.active_jobs_count() >= cfg.queue_max_size:
         return await _fail(request, 503, "video.queue_full")
     return None
@@ -2125,9 +2292,13 @@ async def edit_media(request: web.Request) -> web.Response:
 
     cfg = request.app[CFG_KEY]
     user: WebAppUser = request[USER_KEY]
-    body = await request.read()
-    if not body or len(body) > EDIT_MEDIA_MAX_BYTES:
-        return await _fail(request, 413 if body else 400, "api.media_bad")
+    # Лимит картинки не зависит от размера чанка для видео.
+    try:
+        body = await request.clone(client_max_size=EDIT_MEDIA_MAX_BYTES).read()
+    except web.HTTPRequestEntityTooLarge:
+        return await _fail(request, 413, "api.media_bad")
+    if not body:
+        return await _fail(request, 400, "api.media_bad")
     folder = Path(cfg.work_dir) / "edit-media-in"
     folder.mkdir(parents=True, exist_ok=True)
     name = uuid.uuid4().hex
@@ -2735,7 +2906,7 @@ async def media(request: web.Request) -> web.StreamResponse:
     except ValueError:
         job = None
     if (job is None or not job.result_key or job.files_purged_at is not None
-            or getattr(job, "kind", "video") == "cover"):
+            or getattr(job, "kind", "video") != "video"):
         return _json_error(404, t("api.video_not_found", _browser_lang(request)))
     # Media URLs are signed bearer links. Even a forged variant=clean or old
     # signed URL must not expose the original until the owner's paid entitlement.
@@ -2798,17 +2969,25 @@ async def thumb(request: web.Request) -> web.StreamResponse:
         job = None
     if job is None or not job.result_key or job.files_purged_at is not None:
         return _json_error(404, t("api.video_not_found", _browser_lang(request)))
+    ext = _photo_extension(job, cfg)
+    if getattr(job, "kind", None) == "photo" and not ext:
+        return _json_error(404, t("api.photo_missing", _browser_lang(request)))
     folder = Path(cfg.work_dir) / "media-cache"
     cache = folder / f"{job.id}.jpg"
     if not cache.exists():
         async with request.app[THUMB_LOCK_KEY]:
             if not cache.exists():
                 try:
-                    await _grab_frame(job, folder, cache)
+                    if ext:
+                        path = await _photo_path(job, folder, ext)
+                        await asyncio.to_thread(_photo_preview, path, cache)
+                    else:
+                        await _grab_frame(job, folder, cache)
                 except Exception as e:  # noqa: BLE001 — без кадра строка покажет значок
-                    log.warning("задача %s: кадр для миниатюры не снялся: %s", job.id, e)
+                    log.warning("задача %s: кадр для миниатюры не снялся: %s", job.id, type(e).__name__)
                     return _json_error(404, t("api.video_not_found", _browser_lang(request)))
-    return web.FileResponse(cache, headers={"Cache-Control": "private, max-age=86400"})
+    policy = "private, no-store" if ext else "private, max-age=86400"
+    return web.FileResponse(cache, headers={"Cache-Control": policy})
 
 
 # Лента кадров редактора («Вырезать», как в CapCut): кадр ролика на каждый шаг
@@ -2838,7 +3017,7 @@ async def strip(request: web.Request) -> web.StreamResponse:
     except ValueError:
         job = None
     if (job is None or not job.result_key or not job.result_duration
-            or job.files_purged_at is not None or getattr(job, "kind", "video") == "cover"):
+            or job.files_purged_at is not None or getattr(job, "kind", "video") != "video"):
         return _json_error(404, t("api.video_not_found", _browser_lang(request)))
     folder = Path(cfg.work_dir) / "media-cache"
     cache = folder / f"{job.id}.strip.jpg"
@@ -3042,6 +3221,7 @@ def create_app(bot: Bot, cfg: Settings) -> web.Application:
     app.router.add_get("/media/{job_id}.mp4", media)
     app.router.add_get("/media/{job_id}.music.m4a", edit_music_saved_preview)
     app.router.add_get("/media/{job_id}.strip.jpg", strip)
+    app.router.add_get("/media/{job_id}/photo.{ext:png|jpg|webp}", photo_image)
     app.router.add_get("/media/{job_id}.jpg", thumb)
     app.router.add_get("/fonts/ui/{name}", font_ui)
     app.router.add_get("/fonts/{name}", font)
@@ -3065,6 +3245,7 @@ def create_app(bot: Bot, cfg: Settings) -> web.Application:
     app.router.add_post("/api/edit-media", edit_media)
     app.router.add_get("/api/edit-media", edit_media_preview)
     app.router.add_post("/api/covers", cover_create)
+    app.router.add_post("/api/photos", photo_create)
     app.router.add_get("/cover/{job_id}.jpg", cover_image)
     app.router.add_post("/api/invoice", invoice)
     app[WATA_LOCKS_KEY] = {}

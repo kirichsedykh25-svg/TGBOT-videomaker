@@ -153,7 +153,7 @@ _JOB_STATUS = {
 
 
 def _job_label(job: Job, *, show_status: bool = True) -> str:
-    kind = "Обложка" if job.kind == "cover" else "Ролик"
+    kind = {"cover": "Обложка", "photo": "Фото"}.get(job.kind, "Ролик")
     if job.version > 1:
         kind += f" v{job.version}"
     parts = [kind]

@@ -5,13 +5,13 @@ from __future__ import annotations
 import contextlib
 import logging
 
-from aiogram import Bot, Router
+from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, Message, User
 
 from src.bot import stats
 from src.bot.keyboards import (
-    language_keyboard, presets_keyboard, webapp_url, welcome_inline_keyboard,
+    app_keyboard, language_keyboard, presets_keyboard, webapp_url, welcome_inline_keyboard,
 )
 from src.core.config import settings
 from src.core.i18n import DEFAULT_LANG, LANGS, lang_of, t, tokens_text, videos_word
@@ -79,7 +79,11 @@ async def can_try_first_reel(db_user: DbUser) -> bool:
 
 def welcome_text(lang: str, *, trial: bool = False) -> str:
     upload = t("start.upload_app" if webapp_url() else "start.upload_chat", lang)
-    text = f"{t('start.welcome', lang, brand=settings.brand_name)}\n\n{upload} {t('start.no_video', lang)}"
+    text = f"{t('start.welcome', lang, brand=settings.brand_name)}\n\n{upload}"
+    if webapp_url():
+        text += f"\n\n{t('photo.welcome', lang)}"
+    else:
+        text += f" {t('start.no_video', lang)}"
     if trial:
         text += f"\n\n{t('start.trial', lang)}"
     if settings.notify_admin_media:
@@ -210,7 +214,25 @@ async def on_help(message: Message) -> None:
     user = message.from_user
     db_user = await repo.get_user(user.id) if user else None
     lang = lang_of(db_user) if db_user else lang_of(user)
-    await message.answer(t("help.text", lang))
+    await message.answer(t("help.text", lang), reply_markup=app_keyboard("photo", lang, "btn.photo"))
+
+
+@router.message(Command("photo"))
+@router.message(F.photo | F.document.mime_type.in_({"image/png", "image/jpeg", "image/webp"}))
+async def on_photo(message: Message) -> None:
+    """Файл из чата сам по себе не даёт согласия на отправку в OpenAI и списание."""
+    if message.from_user is None:
+        return
+    db_user = await _upsert(message.from_user)
+    lang = lang_of(db_user)
+    if db_user.is_blocked:
+        await message.answer(t("api.blocked", lang))
+        return
+    markup = app_keyboard("photo", lang, "btn.photo")
+    if not markup:
+        await message.answer(t("photo.no_app", lang))
+        return
+    await message.answer(t("photo.open", lang), reply_markup=markup)
 
 
 @router.message(Command("preset"))

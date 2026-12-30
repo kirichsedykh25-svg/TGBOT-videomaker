@@ -95,12 +95,13 @@ ERROR_CODES = (
     "long_video_size", "long_video_format", "long_video_space",
     "no_speech", "edl_invalid", "cut_broken", "crop_broken", "worker_lost", "failed",
     "cover_failed", "unsupported_language", "edit_music_lost",
+    "photo_input", "photo_unavailable", "photo_moderation", "photo_timeout", "photo_failed",
 )
 
 STAGE_KEYS = (
     "download", "join", "probe", "asr", "clean", "direct", "broll", "prepare", "cut",
     "audio", "crop", "design", "analysis", "plan", "render", "cover", "save", "upload",
-    "preview", "retakes", "fps", "done",
+    "preview", "retakes", "fps", "photo_generate", "photo_edit", "done",
 )
 
 
@@ -467,6 +468,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "help.text": {
         "ru": (
             "/start: меню\n"
+            "/photo: создать или отредактировать фото\n"
             "/language: язык\n"
             "/preset: стиль субтитров\n"
             "/stats: статистика\n"
@@ -475,6 +477,7 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "en": (
             "/start: menu\n"
+            "/photo: generate or edit an image\n"
             "/language: language\n"
             "/preset: caption style\n"
             "/stats: stats\n"
@@ -563,6 +566,53 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Не смог скачать файл из Telegram. Попробуйте прислать ещё раз.",
         "en": "Couldn't download the file from Telegram. Please try sending it again.",
     },
+    "btn.photo": {"ru": "Открыть фотостудию", "en": "Open photo studio"},
+    "photo.welcome": {
+        "ru": "/photo — создать изображение по описанию или изменить своё фото.",
+        "en": "/photo — generate an image from text or edit your own photo.",
+    },
+    "photo.no_app": {
+        "ru": "Фотостудия сейчас недоступна. Попробуйте открыть /photo позже.",
+        "en": "The photo studio is unavailable. Try /photo again later.",
+    },
+    "photo.open": {
+        "ru": "<b>Фотостудия</b>\nОпишите новую картинку или загрузите фото в приложении и выделите область для правки. Оригинал придёт в этот чат.",
+        "en": "<b>Photo studio</b>\nDescribe a new image or upload a photo in the app and select the area to edit. You’ll get the full-size file here.",
+    },
+    "photo.caption": {
+        "ru": "Фото готово. В файле — оригинал без сжатия Telegram.",
+        "en": "Your image is ready. This is the original file without Telegram compression.",
+    },
+    "photo.not_sent": {
+        "ru": "Фото готово, но отправить его в чат не удалось. Скачайте оригинал в приложении.",
+        "en": "Your image is ready, but delivery failed. Download the original in the app.",
+    },
+    "photo.expired": {
+        "ru": "Срок хранения фото истёк. Откройте /photo, чтобы создать новое.",
+        "en": "This image has expired. Open /photo to create a new one.",
+    },
+    "stage.photo_generate": {"ru": "Создаю фото", "en": "Generating image"},
+    "stage.photo_edit": {"ru": "Редактирую фото", "en": "Editing image"},
+    "err.photo_input": {
+        "ru": "Не удалось прочитать исходное фото. Загрузите его заново. Токены не списаны.",
+        "en": "Could not read the source image. Upload it again. No tokens were charged.",
+    },
+    "err.photo_unavailable": {
+        "ru": "Фотостудия временно недоступна. Попробуйте позже. Токены не списаны.",
+        "en": "The photo studio is temporarily unavailable. Try later. No tokens were charged.",
+    },
+    "err.photo_moderation": {
+        "ru": "Запрос не прошёл проверку безопасности OpenAI. Измените описание или фото. Токены не списаны.",
+        "en": "This request failed OpenAI’s safety check. Change the prompt or image. No tokens were charged.",
+    },
+    "err.photo_timeout": {
+        "ru": "OpenAI не ответил вовремя. Попробуйте позже. Токены не списаны.",
+        "en": "OpenAI did not respond in time. Try later. No tokens were charged.",
+    },
+    "err.photo_failed": {
+        "ru": "Не получилось обработать фото. Попробуйте ещё раз. Токены не списаны.",
+        "en": "Could not process your image. Try again. No tokens were charged.",
+    },
     "video.done": {"ru": "Готово.", "en": "Done."},
     # Версия ролика из редактора сцен (как у Brandly: «Готова версия 3! ✨»).
     "video.accepted_edit": {"ru": "Собираю версию {n}…", "en": "Building version {n}…"},
@@ -585,6 +635,18 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "api.cover_bad": {"ru": "Не получилось принять заказ обложки. Попробуйте ещё раз.",
                       "en": "Couldn't take the cover order. Please try again."},
+    "photo.accepted": {"ru": "Готовлю фото…", "en": "Preparing your photo…"},
+    "api.photo_bad": {"ru": "Проверьте описание, параметры фото и выделенную область.",
+                      "en": "Check the prompt, image settings and selected area."},
+    "api.photo_disabled": {"ru": "Фотостудия пока не подключена.", "en": "The photo studio isn’t connected yet."},
+    "api.photo_missing": {"ru": "Фото больше недоступно. Загрузите его заново.",
+                          "en": "The photo is no longer available. Upload it again."},
+    "api.photo_busy": {"ru": "Дождитесь завершения текущей задачи.",
+                       "en": "Wait for your current job to finish."},
+    "api.photo_queue_failed": {"ru": "Не удалось поставить фото в очередь. Попробуйте ещё раз.",
+                               "en": "Couldn’t queue the photo. Please try again."},
+    "api.no_balance_photo": {"ru": "На балансе не хватает токенов на фото.",
+                             "en": "Not enough tokens for a photo."},
     "api.no_balance_cover": {"ru": "На балансе не хватает токенов на обложку.",
                              "en": "Not enough tokens for a cover."},
     "video.result_lost": {"ru": "Ролик готов, но файл потерялся. Напишите нам.", "en": "The reel is ready, but the file got lost. Please contact us."},
@@ -839,8 +901,8 @@ TEXTS: dict[str, dict[str, str]] = {
                        "en": "Too many descriptions in a row. Try again in an hour or set things up by hand."},
     "api.wish_failed": {"ru": "Не получилось разобрать описание. Попробуйте ещё раз или настройте вручную.",
                         "en": "Couldn't read the description. Try again or set things up by hand."},
-    "api.media_bad": {"ru": "Не получилось прочитать картинку. Подойдут JPG и PNG до 8 МБ.",
-                      "en": "Couldn't read the picture. JPG and PNG up to 8 MB work."},
+    "api.media_bad": {"ru": "Не получилось прочитать картинку. Подойдут JPG, PNG и WebP до 8 МБ.",
+                      "en": "Couldn't read the picture. Use JPG, PNG or WebP up to 8 MB."},
     "api.no_balance_edit": {"ru": "На балансе не хватает токенов на новую версию.",
                             "en": "Not enough tokens for a new version."},
     "api.not_ready": {"ru": "Ролик ещё не готов.", "en": "The video isn't ready yet."},

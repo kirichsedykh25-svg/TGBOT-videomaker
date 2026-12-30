@@ -278,6 +278,8 @@ async def test_progress_reaches_100_only_after_saving_the_result(world, monkeypa
     assert shares == sorted(shares) and shares[0] == 0 and shares[-1] < 1
     render = active[1]
     assert render["stage_progress"] == 0.5
+    assert render["progress_from"] == render["progress"]
+    assert render["progress_at"] >= render["started_at"]
     assert render["progress"] == (render["step"] - 1 + 0.5) / render["steps"]
     final, saved = events[-1]
     assert saved and final["stage"] == "done" and final["progress"] == 1

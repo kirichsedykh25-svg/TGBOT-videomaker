@@ -217,6 +217,10 @@ class InsufficientBalance(Exception):
     """На балансе нет ни одного ролика — задачу не создаём."""
 
 
+class ActiveJob(Exception):
+    """Пользователь уже запустил задачу в другом запросе."""
+
+
 class QueueFull(Exception):
     """Все места в очереди заняты — задачу не создаём и ничего не списываем."""
 
@@ -243,6 +247,7 @@ async def create_job(
     source_duration: float | None = None,
     music_key: str | None = None,
     queue_limit: int | None = None,
+    single_active: bool = False,
 ) -> Job:
     """Создаёт задачу. С `charge=True` — списывает ролик в ТОЙ ЖЕ транзакции.
 
@@ -257,10 +262,13 @@ async def create_job(
     """
     cost = (default_settings.tokens_per_video if cost is None else max(0, cost)) if charge else 0
     async with session() as s:
-        if queue_limit is not None:
-            # Две одновременные отправки не должны занять одно и то же место.
+        if queue_limit is not None or single_active:
+            # Две одновременные отправки не должны занять одно и то же место
+            # или дважды списать за заказ из двух вкладок фотостудии.
             await s.execute(select(func.pg_advisory_xact_lock(_JOB_CAPACITY_LOCK, 1)))
-            if await _active_jobs_count(s) >= queue_limit:
+            if single_active and await _active_jobs_count(s, user_id):
+                raise ActiveJob
+            if queue_limit is not None and await _active_jobs_count(s) >= queue_limit:
                 raise QueueFull
         if version is None:
             # Номер версии считается в ТОЙ ЖЕ транзакции, что и вставка, под
@@ -522,6 +530,7 @@ async def ready_queued_job_ids(queued_since: datetime) -> list[uuid.UUID]:
                     Job.source_key != "",
                     # Версия берёт видео у исходной задачи, а сама хранит EDL.
                     and_(Job.root_id.is_not(None), func.jsonb_typeof(Job.edl) == "object"),
+                    and_(Job.kind == "photo", func.jsonb_typeof(Job.options["photo"]) == "object"),
                     # Обложке достаточно данных заказа, в том числе без ролика.
                     and_(Job.kind == "cover", or_(
                         Job.root_id.is_not(None), func.jsonb_typeof(Job.options["cover"]) == "object",

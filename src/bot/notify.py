@@ -340,7 +340,8 @@ def failure_text(job: Job, user: User | None, failed: int) -> str:
     what = {"video": "Ролик", "cover": "Обложка"}.get(job.kind, html.escape(job.kind))
     if job.version > 1:
         what += f" (версия {job.version} из редактора)"
-    lines = [f"❌ <b>{what} не собрался</b>", who(job.user_id, user and user.first_name, user and user.username)]
+    title = "Ошибка фотостудии" if job.kind == "photo" else f"{what} не собрался"
+    lines = [f"❌ <b>{title}</b>", who(job.user_id, user and user.first_name, user and user.username)]
     info = job_failure_info(job.stage, job.progress, job.error)
     if job.source_duration or job.source_size:
         size = f"{job.source_size / 1e6:.0f} МБ" if job.source_size else "?"
@@ -472,6 +473,7 @@ _ACTIVITY_LABELS = {
     "upload_chunk_error": "Сбой загрузки части", "music": "Запрос музыки",
     "send_video": "Повторная отправка результата", "open_editor": "Открыл редактор",
     "edit_video": "Запрос новой версии", "music_upload": "Загрузка музыки",
+    "photo_create": "Запрос в фотостудии",
     "wish": "Изменение пожеланий", "edit_media": "Медиа редактора", "cover": "Запрос обложки",
     "settings": "Настройки", "partner": "Партнёрство", "payment_history": "История оплат",
     "wata_order": "Запрос платежа СБП", "wata_status": "Состояние платежа СБП",
@@ -542,6 +544,10 @@ def activity_text(event: ActivityEvent, username: str | None = None,
     label = _ACTIVITY_LABELS.get(event.action, "Действие")
     if event.action == "job_done" and event.kind == "cover":
         label = "Обложка сгенерирована"
+    if event.kind == "photo":
+        label = {"job_running": "Обработка фото началась", "job_done": "Фото готово"}.get(
+            event.action, label,
+        )
     outcome = _ACTIVITY_OUTCOMES.get(event.outcome, "событие")
     icon = "❌" if event.outcome in ("failed", "rejected") else "•"
     # Telegram usernames contain only letters, digits and underscores. Invalid or
@@ -558,6 +564,8 @@ def activity_text(event: ActivityEvent, username: str | None = None,
         details.append(f"{reference_label} <code>{event.reference_id}</code>")
     if event.kind == "cover":
         details.append("обложка")
+    elif event.kind == "photo":
+        details.append("фото")
     if event.version:
         details.append(f"версия {event.version}")
     if event.size_bytes is not None:

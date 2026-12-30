@@ -1,0 +1,8 @@
+Local illustrative previews, not outputs or user uploads. Source: https://unsplash.com/license
+portrait.webp https://images.unsplash.com/photo-1534528741775-53994a69daeb
+film.webp https://images.unsplash.com/photo-1519608487953-e999c86e7455
+rose.webp https://images.unsplash.com/photo-1490750967868-88aa4486c946
+product.webp https://images.unsplash.com/photo-1523275335684-37898b6baf30
+warm.webp https://images.unsplash.com/photo-1524504388940-b1c1722653e1
+night.webp https://images.unsplash.com/photo-1536098561742-ca998e48cbcc
+outdoor.webp https://images.unsplash.com/photo-1500530855697-b586d89ba3ee
