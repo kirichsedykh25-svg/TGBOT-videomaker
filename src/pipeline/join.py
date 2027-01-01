@@ -55,14 +55,16 @@ def build_filter(infos: list[MediaInfo], *, long: bool = False) -> str:
     width, height, fps = frame_of(infos[0], long=long)
     parts: list[str] = []
     for i, info in enumerate(infos):
+        video = f"{i}:{info.video_stream_index}" if info.video_stream_index is not None else f"{i}:v:0"
+        audio = f"{i}:{info.audio_stream_index}" if info.audio_stream_index is not None else f"{i}:a:0"
         parts.append(
-            f"[{i}:v:0]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"[{video}]scale={width}:{height}:force_original_aspect_ratio=decrease,"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},"
             f"format=yuv420p,setpts=PTS-STARTPTS[v{i}]"
         )
         if info.has_audio:
             parts.append(
-                f"[{i}:a:0]aresample={AUDIO_RATE},"
+                f"[{audio}]aresample={AUDIO_RATE},"
                 f"aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}]"
             )
         else:

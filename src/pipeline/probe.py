@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import subprocess
 from dataclasses import dataclass, asdict
 from fractions import Fraction
@@ -37,6 +38,8 @@ class MediaInfo:
     # Передаточная функция картинки (`color_transfer` ffprobe): у HDR с айфона —
     # `arib-std-b67` (HLG), у HDR10 — `smpte2084` (PQ). Пусто — не указана.
     transfer: str = ""
+    video_stream_index: int | None = None
+    audio_stream_index: int | None = None
 
     @property
     def is_hdr(self) -> bool:
@@ -134,6 +137,51 @@ def _ffprobe(path: Path) -> dict:
     return json.loads(out)
 
 
+def moving_video_track(path: str | Path) -> tuple[int, float]:
+    """Select a real moving track, not a cover or a one-packet preview track."""
+    out = run(
+        ["ffprobe", "-v", "error", "-select_streams", "V", "-count_packets",
+         "-show_entries",
+         "stream=index,codec_name,duration,nb_read_packets,avg_frame_rate,r_frame_rate:stream_disposition=attached_pic",
+         "-print_format", "json", str(path)], timeout=PROBE_TIMEOUT,
+    )
+    for stream in json.loads(out).get("streams") or []:
+        if not _decodable(stream) or _is_cover(stream):
+            continue
+        try:
+            packets = int(stream.get("nb_read_packets") or 0)
+            index = int(stream["index"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if packets <= 1:
+            continue
+        try:
+            seconds = float(stream.get("duration"))
+        except (TypeError, ValueError):
+            seconds = 0.0
+        if not math.isfinite(seconds) or seconds <= 0:
+            rate = _rate(stream, "avg_frame_rate") or _rate(stream, "r_frame_rate")
+            seconds = packets / rate if rate > 0 else 0.0
+        if math.isfinite(seconds) and seconds > 0:
+            return index, round(seconds, 3)
+    raise ValueError("нет читаемой движущейся видеодорожки")
+
+
+def _selected_streams(path: Path, streams: list[dict]) -> tuple[dict | None, dict | None]:
+    video, audio = main_streams(streams)
+    # Most source files have one real video track; avoid counting every packet
+    # again. In multi-video containers the first track can be a still preview.
+    real = [s for s in streams if s.get("codec_type") == "video"
+            and _decodable(s) and not _is_cover(s)]
+    if len(real) > 1:
+        try:
+            index, _ = moving_video_track(path)
+            video = next(s for s in real if s.get("index") == index)
+        except (ProcError, ValueError, StopIteration, subprocess.TimeoutExpired):
+            pass  # the normal admission check still rejects unreadable media
+    return video, audio
+
+
 # Перекладка исходника — копия пакетов без пересжатия: на минутном ролике с
 # телефона это секунды. Крайний срок с запасом на гигабайтный файл.
 CLEAN_TIMEOUT = 900
@@ -160,7 +208,7 @@ def clean_source(src: str | Path, work_dir: str | Path, *, name: str = "source-c
     except (ProcError, ValueError, subprocess.TimeoutExpired):
         return src  # нечитаемый файл — пусть его разберёт `probe` со своей ошибкой
     streams = data.get("streams", [])
-    video, audio = main_streams(streams)
+    video, audio = _selected_streams(src, streams)
     if video is None:
         return src
     keep = [s for s in (video, audio) if s is not None]
@@ -231,7 +279,7 @@ def probe(path: str | Path) -> MediaInfo:
     streams = data.get("streams", [])
     fmt = data.get("format", {})
 
-    video, audio = main_streams(streams)
+    video, audio = _selected_streams(path, streams)
     if video is None:
         raise ValueError(f"в файле нет видеодорожки: {path}")
 
@@ -257,7 +305,7 @@ def probe(path: str | Path) -> MediaInfo:
                 "-v",
                 "error",
                 "-select_streams",
-                "v:0",
+                str(video["index"]) if "index" in video else "v:0",
                 "-show_entries",
                 "packet=pts_time",
                 "-of",
@@ -281,6 +329,8 @@ def probe(path: str | Path) -> MediaInfo:
         video_codec=video.get("codec_name", "?"),
         bitrate=int(fmt.get("bit_rate") or 0),
         transfer=str(video.get("color_transfer") or ""),
+        video_stream_index=video.get("index"),
+        audio_stream_index=(audio or {}).get("index"),
     )
 
 
