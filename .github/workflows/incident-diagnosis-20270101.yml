@@ -67,6 +67,9 @@ jobs:
           SELECT 'video_job_24h', status, CASE WHEN error_code ~ '^[a-z][a-z0-9_.-]{0,47}$' THEN error_code ELSE '' END, count(*)
           FROM jobs WHERE kind='video' AND created_at>=now()-interval '24 hours'
           GROUP BY 1,2,3 ORDER BY 4 DESC LIMIT 25;
+          SELECT 'active_jobs_all', status, kind, count(*)
+          FROM jobs WHERE lower(status::text) IN ('queued','running','pending','processing')
+          GROUP BY 1,2,3 ORDER BY 4 DESC;
           COMMIT;
           SQL
           fi
