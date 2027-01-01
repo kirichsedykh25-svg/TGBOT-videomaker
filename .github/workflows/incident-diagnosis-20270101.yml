@@ -1,0 +1,80 @@
+name: ClipLy read-only incident diagnosis
+on:
+  push:
+    branches: [diagnose/cliply-20270101]
+    paths: ['.github/workflows/incident-diagnosis-20270101.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: reelbot-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned SSH, aggregate-only checks on both nodes
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.REELBOT_DEPLOY_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_KEY"
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/key" "$tmp/known_hosts"; rmdir "$tmp"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$tmp/key"
+          chmod 600 "$tmp/key"
+          install -m 600 deploy/known_hosts "$tmp/known_hosts"
+          unset DEPLOY_SSH_KEY
+          check() {
+            local role=$1 host=$2
+            ssh -F /dev/null -i "$tmp/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o "UserKnownHostsFile=$tmp/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 "reelbot@$host" "bash -s -- $role" <<'REMOTE'
+          set -euo pipefail
+          role=$1
+          export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+          cd "$HOME/reelbot-compose"
+          test "$(cat cluster-role)" = "$role"
+          echo "=== $role ==="
+          date -u
+          echo "Disk avail bytes and percentage:"
+          timeout 8 df -B1 --output=avail,pcent,target / /srv/reelbot/shared || echo 'disk check timed out'
+          free -m | awk '/^Mem:/{print "RAM total=" $2 " available=" $7}'
+          if [[ $role == compute ]]; then
+            if findmnt -rn -t nfs4 -M /srv/reelbot/shared >/dev/null; then echo 'shared mount: nfs4 present'; else echo 'shared mount: absent'; fi
+            containers=(reelbot-worker-1)
+          else
+            containers=(reelbot-bot-1 reelbot-janitor-1 reelbot-postgres-1 reelbot-redis-1)
+          fi
+          for n in "${containers[@]}"; do
+            docker inspect --format '{{.Name}} state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{end}} restart={{.RestartCount}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} image={{.Config.Image}}' "$n" || true
+            docker logs --since 6h --tail 20000 "$n" 2>&1 | awk 'BEGIN{IGNORECASE=1} /no space left|disk quota|render_disk_full/{d++} /out of memory|oomkill|killed process/{m++} /segmentation fault|double free|corruption/{s++} /timed out|timeout|connection refused|network is unreachable|stale file handle|nfs/{n++} /permission denied|insufficientprivilege/{p++} /Traceback|ERROR|CRITICAL/{e++} END{printf "aggregate: disk=%d memory=%d native_crash=%d network=%d permissions=%d errors=%d\n",d,m,s,n,p,e}' || true
+          done
+          if [[ $role == core ]]; then
+            docker exec -i reelbot-postgres-1 psql -X -U reelbot -d reelbot -v ON_ERROR_STOP=1 -At <<'SQL'
+          BEGIN READ ONLY;
+          SET LOCAL statement_timeout = '10s';
+          SELECT 'event_24h', action, outcome,
+            CASE WHEN error_code ~ '^[a-z][a-z0-9_.-]{0,47}$' THEN error_code ELSE '' END,
+            COALESCE(http_status,0), count(*)
+          FROM activity_events
+          WHERE created_at >= now()-interval '24 hours'
+            AND action IN ('upload_start','upload_received','upload_chunk_error','upload_finish','source_stored','job_created','job_running','job_done','job_failed','job_delivered','trial_preview_failed','job_refund','rerender_failed')
+          GROUP BY 1,2,3,4,5 ORDER BY 6 DESC LIMIT 50;
+          SELECT 'video_job_24h', status, CASE WHEN error_code ~ '^[a-z][a-z0-9_.-]{0,47}$' THEN error_code ELSE '' END, count(*)
+          FROM jobs WHERE kind='video' AND created_at>=now()-interval '24 hours'
+          GROUP BY 1,2,3 ORDER BY 4 DESC LIMIT 25;
+          COMMIT;
+          SQL
+          fi
+          REMOTE
+          }
+          compute=0
+          core=0
+          check compute 109.199.115.142 || compute=$?
+          check core 185.93.68.222 || core=$?
+          echo "Read-only connection results: compute=$compute core=$core"
+          test "$compute" = 0 && test "$core" = 0
