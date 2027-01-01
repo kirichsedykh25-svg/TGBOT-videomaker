@@ -14,15 +14,14 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from src.core.config import Settings, settings as default_settings
-from src.core.proc import INTERMEDIATE_PRESET, STAGED_GOP, ffmpeg, run
+from src.core.proc import INTERMEDIATE_PRESET, STAGED_GOP, ffmpeg
 from src.pipeline.crop import autocrop
-from src.pipeline.probe import PROBE_TIMEOUT, probe
+from src.pipeline.probe import moving_video_track, probe
 
 log = logging.getLogger(__name__)
 
@@ -41,34 +40,7 @@ def top_video_seconds(path: str | Path) -> float:
     длина 0, ролик молча вышел бы без верха) и обложка mp3 (`attached_pic`:
     одна картинка на весь ролик).
     """
-    out = run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
-         "-show_entries",
-         "stream=codec_name,duration,nb_read_packets,avg_frame_rate:stream_disposition=attached_pic",
-         "-print_format", "json", str(path)],
-        timeout=PROBE_TIMEOUT,
-    )
-    streams = json.loads(out).get("streams") or []
-    if not streams:
-        raise ValueError(f"в файле нет видеодорожки: {path}")
-    stream = streams[0]
-    if (stream.get("disposition") or {}).get("attached_pic"):
-        raise ValueError(f"обложка аудиофайла, а не видео: {path}")
-    frames = int(stream.get("nb_read_packets") or 0)
-    if frames <= 1:
-        raise ValueError(f"одна картинка, а не видео: {path}")
-    try:
-        seconds = float(stream.get("duration"))
-    except (TypeError, ValueError):
-        seconds = 0.0
-    if seconds <= 0:
-        # У mkv и webm длины на дорожке нет — считаем по кадрам.
-        num, _, den = str(stream.get("avg_frame_rate") or "0/1").partition("/")
-        rate = float(num or 0) / float(den or 1) if float(den or 1) else 0.0
-        seconds = frames / rate if rate > 0 else 0.0
-    if seconds <= 0:
-        raise ValueError(f"длина видеодорожки не определяется: {path}")
-    return round(seconds, 3)
+    return moving_video_track(path)[1]
 
 
 def choose_split_until(
@@ -103,8 +75,10 @@ def top_window(
         f"crop={width}:{height},setsar=1,fps={fps:g},"
         "tpad=stop_mode=clone:stop_duration=0.5"
     )
+    info = probe(src)
+    video_map = f"0:{info.video_stream_index}" if info.video_stream_index is not None else "0:V:0"
     ffmpeg(
-        ["-i", str(src), "-an", "-vf", vf, "-t", f"{duration:.3f}",
+        ["-i", str(src), "-map", video_map, "-an", "-vf", vf, "-t", f"{duration:.3f}",
          "-c:v", "libx264", "-preset", INTERMEDIATE_PRESET, "-crf", "18", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", str(dst)],
         timeout=3600,

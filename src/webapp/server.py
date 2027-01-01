@@ -1580,7 +1580,8 @@ async def upload_finish(request: web.Request) -> web.Response:
                     # Картинка и обложка mp3 проходят ffprobe, а в склейке дали
                     # бы застывший кадр.
                     await asyncio.to_thread(top_video_seconds, extra_folder / "data")
-                except Exception:  # noqa: BLE001 — не видео или ffprobe не прочитал
+                except Exception as exc:  # noqa: BLE001 — не видео или ffprobe не прочитал
+                    log.warning("additional clip validation failed: %s", type(exc).__name__)
                     return await _fail(request, 415, "api.clip_unreadable", n=n)
                 duration += extra_info.duration
                 infos.append(extra_info)
@@ -1611,7 +1612,8 @@ async def upload_finish(request: web.Request) -> web.Response:
                     if reason:
                         event_meta["error_code"] = reason
                         return _json_error(400, error_text(reason, lang, **limits))
-            except Exception:  # noqa: BLE001 — не видео или ffprobe не прочитал
+            except Exception as exc:  # noqa: BLE001 — не видео или ffprobe не прочитал
+                log.warning("top video validation failed: %s", type(exc).__name__)
                 return await _fail(request, 415, "api.top_unreadable")
 
         try:

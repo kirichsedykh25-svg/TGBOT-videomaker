@@ -932,6 +932,26 @@ async def test_several_clips_become_one_job_with_parts(client, finish_ok, monkey
     assert list(Path(cfg.work_dir).glob("*")) == []
 
 
+@pytest.mark.parametrize("split_layout", [False, True])
+async def test_valid_multitrack_clip_upload_is_not_rejected(client, finish_ok, tmp_path, split_layout):
+    """Use actual uploaded bytes and ffprobe for a second video with a still first track."""
+    import subprocess
+
+    still, multi = tmp_path / "still.png", tmp_path / "multi.mkv"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=64x64",
+                    "-frames:v", "1", str(still)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(still), "-f", "lavfi", "-i",
+                    "testsrc=s=128x96:r=24:d=3", "-map", "0:v", "-map", "1:v", "-c:v:0", "ffv1",
+                    "-c:v:1", "libx264", "-pix_fmt:v:1", "yuv420p", str(multi)], check=True)
+    first = await _uploaded(client, b"bottom fixture")
+    second = await _uploaded(client, multi.read_bytes())
+    extra = {"top_upload_id": second} if split_layout else {"extra_upload_ids": [second]}
+    response = await client.post(f"/api/uploads/{first}/finish", headers=auth(),
+                                 json={"preset": "glass", "options": {}, **extra})
+    assert response.status == 200, await response.text()
+    assert len(finish_ok["created"]) == 1
+
+
 async def test_mini_app_queues_a_second_video_before_the_first_finishes(client, finish_ok, monkeypatch):
     import asyncio
 

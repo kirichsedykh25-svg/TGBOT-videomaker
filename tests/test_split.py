@@ -257,3 +257,26 @@ def test_top_length_without_a_stream_duration_comes_from_frames(tmp_path):
     _ff("-f", "lavfi", "-i", "testsrc=s=320x240:r=25:d=4", "-c:v", "libx264", "-pix_fmt", "yuv420p",
         str(tmp_path / "v.mkv"))
     assert top_video_seconds(tmp_path / "v.mkv") == pytest.approx(4.0, abs=0.1)
+
+
+def test_real_video_after_a_one_frame_preview_is_not_rejected(tmp_path):
+    """Some valid containers place a still preview before the actual moving track."""
+    from src.pipeline.join import join_clips
+    from src.pipeline.probe import clean_source
+    from src.pipeline.split import top_video_seconds, top_window
+
+    still, multi = tmp_path / "still.png", tmp_path / "multi.mkv"
+    _ff("-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1", str(still))
+    _ff("-i", str(still), "-f", "lavfi", "-i", "testsrc=s=128x96:r=24:d=3",
+        "-map", "0:v", "-map", "1:v", "-c:v:0", "ffv1", "-c:v:1", "libx264",
+        "-pix_fmt:v:1", "yuv420p", str(multi))
+    info = probe(multi)
+    assert (info.video_stream_index, info.width, info.height) == (1, 128, 96)
+    assert top_video_seconds(multi) == pytest.approx(3.0, abs=0.1)
+    cropped = top_window(multi, tmp_path / "top.mp4", width=128, height=96, fps=24, duration=3)
+    assert top_video_seconds(cropped) == pytest.approx(3.0, abs=0.1)
+    cleaned = clean_source(multi, tmp_path)
+    assert cleaned != multi and probe(cleaned).width == 128
+    assert top_video_seconds(cleaned) == pytest.approx(3.0, abs=0.1)
+    joined = join_clips([cropped, multi], tmp_path / "joined.mp4")
+    assert top_video_seconds(joined) == pytest.approx(6.0, abs=0.25)
