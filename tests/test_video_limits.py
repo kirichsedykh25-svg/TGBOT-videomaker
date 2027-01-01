@@ -5,6 +5,7 @@ from src.core.video_limits import (
     LONG_VIDEO_MAX_MB, MIB, long_profile, long_space_ok, long_video_error,
 )
 from src.pipeline import join
+from src.pipeline.probe import MediaInfo
 
 
 def test_default_duration_and_long_size_boundaries():
@@ -43,13 +44,19 @@ def test_long_join_has_bounded_dimensions_and_encoding(monkeypatch, tmp_path):
     a, b = tmp_path / "a.mp4", tmp_path / "b.mp4"
     a.write_bytes(b"a")
     b.write_bytes(b"b")
-    info = SimpleNamespace(width=1920, height=1080, fps=30, duration=450, has_audio=True)
+    info = MediaInfo(path=str(a), width=1920, height=1080, fps=30, duration=450,
+                     has_audio=True, audio_channels=2, audio_rate=48000, rotation=0,
+                     video_codec="h264", bitrate=1000000, video_stream_index=1,
+                     audio_stream_index=2)
     monkeypatch.setattr(join, "probe", lambda p: info)
     calls = []
     monkeypatch.setattr(join, "ffmpeg", lambda args, **kw: calls.append(args))
     join.join_clips([a, b], tmp_path / "out.mp4")
     [args] = calls
-    assert "scale=1280:720" in args[args.index("-filter_complex") + 1]
+    filters = args[args.index("-filter_complex") + 1]
+    assert "scale=1280:720" in filters
+    assert "[0:1]scale=" in filters and "[1:1]scale=" in filters
+    assert "[0:2]aresample=" in filters and "[1:2]aresample=" in filters
     assert args[args.index("-maxrate") + 1] == "850k"
     assert args[args.index("-r") + 1] == "30"
 
